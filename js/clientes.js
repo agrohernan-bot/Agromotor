@@ -1,5 +1,5 @@
 // AGROMOTOR - clientes.js
-// Catalogo local de clientes, aislado por usuario cuando hay sesion.
+// Catálogo de clientes + Reporte Consolidado Multi-Lote (PDF / WhatsApp).
 (function () {
   'use strict';
 
@@ -93,12 +93,140 @@
         '<div><strong>' + esc(c.nombre) + '</strong>' +
         (meta ? '<span>' + meta + '</span>' : '') + '</div>' +
         '<div class="am-cli-actions">' +
+          '<button class="am-cli-btn-edit" style="background:rgba(37,211,102,.15);color:#146C38;border-color:rgba(37,211,102,.4)" onclick="amClienteEnviarResumenWhatsApp(\'' + escAttr(c.id) + '\')" title="Enviar resumen semanal de todos los lotes de este cliente por WhatsApp">📲 WhatsApp</button>' +
+          '<button class="am-cli-btn-edit" style="background:rgba(200,162,85,.15);color:#785312;border-color:rgba(200,162,85,.45)" onclick="amClienteExportarResumenPDF(\'' + escAttr(c.id) + '\')" title="Descargar PDF consolidado con todos los lotes de este cliente">📄 PDF</button>' +
           '<button class="am-cli-btn-edit" onclick="amClienteEditar(\'' + escAttr(c.id) + '\')">Editar</button>' +
           '<button class="am-cli-btn-del" onclick="amClienteEliminar(\'' + escAttr(c.id) + '\')">Eliminar</button>' +
         '</div>' +
       '</div>';
     }).join('');
   }
+
+  function construirResumenCliente(clienteId) {
+    cargarClientes();
+    var cli = clientePorId(clienteId);
+    if (!cli) return null;
+    var todos = Array.isArray(window.AM_LOTES) ? window.AM_LOTES : [];
+    var lotesCli = todos.filter(function (l) {
+      var d = (l && l.data) || {};
+      return d.clienteId === cli.id || (d.clienteNombre && d.clienteNombre.trim().toLowerCase() === cli.nombre.trim().toLowerCase());
+    });
+    var totalHa = 0;
+    var filas = lotesCli.map(function (l) {
+      var d = l.data || {};
+      var ck = d.calcKeys || {};
+      var ha = parseFloat(d.superficie || 0) || 0;
+      totalHa += ha;
+      var ev = typeof window.amRadarEvaluarLote === 'function' ? window.amRadarEvaluarLote(l) : null;
+      var ndvi = d.ndviSeguimiento;
+      var ndviVal = ndvi && ndvi.mean != null ? Number(ndvi.mean).toFixed(2)
+        : (ndvi && ndvi.estadisticas && ndvi.estadisticas.mean != null ? Number(ndvi.estadisticas.mean).toFixed(2) : '—');
+      var ndmiVal = ndvi && ndvi.ndmi != null ? Number(ndvi.ndmi).toFixed(2) : null;
+      var aguaMm = parseFloat(ck.am_hidrico_agua_actual_mm);
+      var aguaCC = parseFloat(ck.am_hidrico_cap_max_mm);
+      var aguaPct = (d.hydricAutomation && isFinite(Number(d.hydricAutomation.pct)))
+        ? Math.round(Number(d.hydricAutomation.pct)) + '%'
+        : (isFinite(aguaMm) && isFinite(aguaCC) && aguaCC > 0 ? Math.round((aguaMm / aguaCC) * 100) + '%' : '—');
+      return {
+        id: l.id,
+        nombre: l.nombre || 'Lote',
+        cultivo: d.cultivo || ck.am_siembra_cultivo || 'Sin definir',
+        etapa: ck.am_fen_etapa_hoy || (d.seguimientoResumen && d.seguimientoResumen.etapa) || '—',
+        ha: ha,
+        aguaPct: aguaPct,
+        ndvi: ndviVal,
+        ndmi: ndmiVal,
+        semaforo: ev ? ev.nivel : 'ok',
+        motivo: ev ? ev.motivo : 'Seguimiento al día',
+        accion: ev && ev.accion ? ev.accion.label : ''
+      };
+    });
+    return {
+      cliente: cli,
+      fecha: new Date().toLocaleDateString('es-AR'),
+      totalLotes: filas.length,
+      totalHa: Math.round(totalHa * 10) / 10,
+      filas: filas
+    };
+  }
+
+  window.amClienteConstruirResumen = construirResumenCliente;
+
+  window.amClienteEnviarResumenWhatsApp = function (clienteId) {
+    var r = construirResumenCliente(clienteId);
+    if (!r) return;
+    if (!r.filas.length) {
+      if (typeof window.amToast === 'function') window.amToast('Este cliente todavía no tiene lotes asignados.', 'error');
+      return;
+    }
+    var lines = [
+      '🌾 *RESUMEN AGRONÓMICO — ' + r.cliente.nombre + '* (' + r.fecha + ')',
+      '📊 *Cartera:* ' + r.totalLotes + ' lote(s) · ' + r.totalHa + ' ha totales',
+      ''
+    ];
+    r.filas.forEach(function (f) {
+      var ico = f.semaforo === 'visita' ? '🔴' : f.semaforo === 'remoto' ? '🟡' : '🟢';
+      lines.push(ico + ' *' + f.nombre + '* (' + f.cultivo + (f.ha ? ', ' + f.ha + ' ha' : '') + ')');
+      lines.push('   Etapa: ' + f.etapa + ' · Agua: ' + f.aguaPct + ' · NDVI: ' + f.ndvi + (f.ndmi ? (' · NDMI: ' + f.ndmi) : ''));
+      lines.push('   Estado: ' + f.motivo);
+    });
+    lines.push('', '_Generado desde AgroMotor · Monitoreo Remoto Profesional_');
+    var tel = String(r.cliente.telefono || '').replace(/[^\d]/g, '');
+    try { window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener'); } catch (_) {}
+  };
+
+  window.amClienteExportarResumenPDF = function (clienteId) {
+    var r = construirResumenCliente(clienteId);
+    if (!r || !r.filas.length) {
+      if (typeof window.amToast === 'function') window.amToast('Este cliente todavía no tiene lotes asignados.', 'error');
+      return;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      if (typeof window.amToast === 'function') window.amToast('jsPDF no disponible aún.', 'error');
+      return;
+    }
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    var prof = window.AM_PERFIL || window.AM_SESION || {};
+    var ingNom = prof.nombre_completo || prof.nombre || 'Ingeniero Agrónomo';
+    var mat = prof.matricula || '';
+
+    doc.setFillColor(15, 31, 20);
+    doc.rect(0, 0, 210, 36, 'F');
+    doc.setTextColor(253, 250, 245);
+    doc.setFontSize(17);
+    doc.text('RESUMEN EJECUTIVO DE LOTES — ' + r.cliente.nombre, 14, 15);
+    doc.setFontSize(9.5);
+    doc.setTextColor(200, 162, 85);
+    doc.text(r.totalLotes + ' lote(s) · ' + r.totalHa + ' ha totales · Fecha: ' + r.fecha, 14, 24);
+    doc.setTextColor(175, 200, 182);
+    doc.setFontSize(8.5);
+    doc.text('Ing. Agr. ' + ingNom + (mat ? ' · Mat. ' + mat : '') + ' · AgroMotor', 14, 31);
+
+    var y = 46;
+    r.filas.forEach(function (f) {
+      if (y > 260) { doc.addPage(); y = 20; }
+      var col = f.semaforo === 'visita' ? [180, 35, 24] : f.semaforo === 'remoto' ? [168, 118, 22] : [30, 107, 58];
+      doc.setDrawColor(col[0], col[1], col[2]);
+      doc.setLineWidth(0.8);
+      doc.line(14, y - 3, 14, y + 14);
+      doc.setFontSize(11); doc.setTextColor(20, 20, 20);
+      doc.text(f.nombre + '  (' + f.cultivo + (f.ha ? ' · ' + f.ha + ' ha' : '') + ')', 18, y);
+      doc.setFontSize(8.5); doc.setTextColor(col[0], col[1], col[2]);
+      var estLbl = f.semaforo === 'visita' ? 'VERIFICACIÓN REQUERIDA' : f.semaforo === 'remoto' ? 'GESTIÓN REMOTA' : 'SIN NOVEDAD';
+      doc.text(estLbl, 152, y);
+      y += 5.5;
+      doc.setFontSize(8.5); doc.setTextColor(70, 70, 70);
+      doc.text('Etapa: ' + f.etapa + '  ·  Agua útil: ' + f.aguaPct + '  ·  NDVI: ' + f.ndvi + (f.ndmi ? ('  ·  NDMI: ' + f.ndmi) : ''), 18, y);
+      y += 5;
+      doc.setFontSize(8.5); doc.setTextColor(35, 35, 35);
+      doc.text('Estado: ' + String(f.motivo).slice(0, 95), 18, y);
+      y += 10;
+    });
+
+    doc.save('Resumen_' + r.cliente.nombre.replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.pdf');
+    if (typeof window.amToast === 'function') window.amToast('PDF consolidado de ' + r.cliente.nombre + ' descargado.', 'ok');
+  };
 
   window.amMostrarModalClientes = function () {
     cargarClientes();

@@ -696,7 +696,12 @@ window.amCambiarLoteGlobal = function() {
 function amGuardarLotesEstado() {
   amNormalizarEstadoLotes();
   amPersistirLotesLocal();
-  amProgramarGuardarLotesRemotos();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof window.amOfflineEncolar === 'function') {
+    window.amOfflineEncolar({ tipo: 'lotes_sync' });
+  } else {
+    amProgramarGuardarLotesRemotos();
+  }
+  if (typeof window.amSincronizarLotesRemoto !== 'function') window.amSincronizarLotesRemoto = amProgramarGuardarLotesRemotos;
 }
 
 function cacheTieneDatos(obj) {
@@ -1374,3 +1379,5 @@ window.amInputModal = function(titulo, placeholder, callback) {
   document.body.appendChild(overlay);
   setTimeout(function(){ input.focus(); }, 50);
 };
+
+

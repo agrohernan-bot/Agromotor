@@ -103,6 +103,46 @@ function iaConstruirContexto() {
     if (bhKpis) ctx.push(`BALANCE HÍDRICO: ${bhKpis}`);
   }
 
+  // Contexto estructurado del lote activo (Satélite, Sanidad, Bitácora, OTs) + Cartera Multi-Lote
+  const loteAct = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  if (loteAct && loteAct.data) {
+    const ld = loteAct.data;
+    const ndvi = ld.ndviSeguimiento;
+    if (ndvi && (ndvi.mean != null || (ndvi.estadisticas && ndvi.estadisticas.mean != null))) {
+      const mVal = ndvi.mean != null ? ndvi.mean : ndvi.estadisticas.mean;
+      const parts = [`NDVI medio: ${Number(mVal).toFixed(2)}`];
+      if (ndvi.delta != null) parts.push(`Delta: ${Number(ndvi.delta) >= 0 ? '+' : ''}${Number(ndvi.delta).toFixed(2)}`);
+      if (ndvi.cvPct != null) parts.push(`CV espacial: ${Number(ndvi.cvPct).toFixed(1)}%`);
+      if (ndvi.ndmi != null) parts.push(`NDMI humedad canopeo: ${Number(ndvi.ndmi).toFixed(2)}`);
+      if (ndvi.ndre != null) parts.push(`NDRE clorofila/N: ${Number(ndvi.ndre).toFixed(2)}`);
+      if (Array.isArray(ndvi.focos) && ndvi.focos.length) parts.push(`Focos GPS anomalía: ${ndvi.focos.length} (principal ${ndvi.focos[0].lat},${ndvi.focos[0].lon})`);
+      ctx.push(`TELEDETECCIÓN SENTINEL-2 (${(ndvi.fecha || '').slice(0,10)}):\n  - ${parts.join(' · ')}`);
+    }
+    if (ld.hydricAutomation) {
+      ctx.push(`TELEMETRÍA HÍDRICA DIARIA (hydric-daily):\n  - Agua útil: ${ld.hydricAutomation.pct ?? '—'}% · Días hasta estrés: ${ld.hydricAutomation.model_stress_days ?? '—'}`);
+    }
+    const sanAltas = (ld.riesgoSanitario && ld.riesgoSanitario.altas) || [];
+    const plAltas = (ld.riesgoPlagas && ld.riesgoPlagas.altas) || [];
+    if (sanAltas.length || plAltas.length) {
+      ctx.push(`ALERTAS SANITARIAS / PLAGAS ACTIVAS:\n  - ${sanAltas.concat(plAltas).map(x => `${x.name} (${x.score}%)`).join(', ')}`);
+    }
+    if (Array.isArray(ld.bitacora) && ld.bitacora.length) {
+      const ult3 = ld.bitacora.slice(-3).map(b => `[${b.fecha || ''}] (${b.tipo}) ${String(b.nota || '').slice(0,110)}`);
+      ctx.push(`ÚLTIMOS REGISTROS DE BITÁCORA:\n  - ${ult3.join('\n  - ')}`);
+    }
+    if (Array.isArray(ld.ordenesTrabajo) && ld.ordenesTrabajo.length) {
+      const ots = ld.ordenesTrabajo.slice(0, 3).map(o => `${o.id} (${o.tipo}, ${o.estado})`);
+      ctx.push(`ÓRDENES DE TRABAJO RECIENTES:\n  - ${ots.join(' · ')}`);
+    }
+  }
+  if (typeof window.amRadarEvaluarFlota === 'function' && Array.isArray(window.AM_LOTES) && window.AM_LOTES.length > 0) {
+    const fl = window.amRadarEvaluarFlota(window.AM_LOTES);
+    const resumenLotes = fl.ordenados.slice(0, 12).map(r =>
+      `[${r.nivel.toUpperCase()}] ${r.loteNombre}${r.clienteNombre ? ' (' + r.clienteNombre + ')' : ''} · ${r.cultivo || 's/cultivo'} — ${r.motivo}`
+    );
+    ctx.push(`CARTERA COMPLETA (${fl.conteo.total} lotes: ${fl.conteo.visita} visita, ${fl.conteo.remoto} gestión remota, ${fl.conteo.ok} sin novedad):\n  - ${resumenLotes.join('\n  - ')}`);
+  }
+
   return ctx.length > 0
     ? ctx.join('\n\n')
     : 'No hay datos del lote cargados aún. El usuario puede consultarme preguntas generales sobre agronomía pampeana argentina.';
@@ -133,11 +173,83 @@ ESPECIALIDADES: diagnóstico de siembra, riesgo de compactación, balance hídri
 }
 
 // ── FUNCIÓN PRINCIPAL DE ENVÍO ────────────────────────
+let _iaFotoPendiente = null;
+
+function iaAdjuntarFoto(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const maxDim = 1280;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      _iaFotoPendiente = { base64: dataUrl.split(',')[1], mediaType: 'image/jpeg', previewUrl: dataUrl };
+      const prev = document.getElementById('ia-foto-preview');
+      if (prev) {
+        prev.style.display = 'flex';
+        prev.innerHTML = `<img src="${dataUrl}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid rgba(42,122,74,.4)"><span style="font-size:.72rem;color:#1E4D2B;font-weight:700">📸 Foto lista para diagnóstico IA</span><button type="button" onclick="window.iaLimpiarFoto()" style="margin-left:auto;background:none;border:none;color:#B42318;font-weight:800;cursor:pointer">✕</button>`;
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function iaLimpiarFoto() {
+  _iaFotoPendiente = null;
+  const prev = document.getElementById('ia-foto-preview');
+  if (prev) { prev.style.display = 'none'; prev.innerHTML = ''; }
+  const inp = document.getElementById('ia-foto-input');
+  if (inp) inp.value = '';
+}
+
+function iaDictarVoz() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    if (typeof window.amToast === 'function') window.amToast('Tu navegador no soporta dictado por voz.', 'error');
+    return;
+  }
+  const btn = document.getElementById('ia-mic-btn');
+  const rec = new SR();
+  rec.lang = 'es-AR';
+  rec.interimResults = false;
+  if (btn) btn.textContent = '🔴';
+  rec.onresult = function(e) {
+    const txt = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : '';
+    const inp = $('ia-input');
+    if (inp && txt) inp.value = (inp.value ? inp.value + ' ' : '') + txt;
+  };
+  rec.onend = function() { if (btn) btn.textContent = '🎙️'; };
+  rec.onerror = function() { if (btn) btn.textContent = '🎙️'; };
+  rec.start();
+}
+
+function iaGuardarEnBitacora(texto) {
+  if (typeof window.amBitacoraAgregar === 'function') {
+    window.amBitacoraAgregar({ tipo: 'otro', nota: 'Diagnóstico IA: ' + String(texto || '').slice(0, 420) });
+    if (typeof window.amToast === 'function') window.amToast('Recomendación IA guardada en Bitácora', 'ok');
+  }
+}
+
 async function iaEnviar() {
   if (IA_PENSANDO) return;
   const input = $('ia-input');
-  const pregunta = input?.value?.trim();
-  if (!pregunta) return;
+  const foto = _iaFotoPendiente;
+  const preguntaRaw = input?.value?.trim() || '';
+  if (!preguntaRaw && !foto) return;
+  const pregunta = preguntaRaw || 'Analizá esta foto de campo (malezas, plagas, enfermedad foliar, emergencia o daño) cruzando con los datos del lote y decime qué acción concreta recomendás.';
+  iaLimpiarFoto();
+  if (!pregunta) return; // guard mantenido para compatibilidad
 
   input.value = '';
   IA_PENSANDO = true;
@@ -145,10 +257,13 @@ async function iaEnviar() {
   $('ia-btn').innerHTML = '<span style="font-size:1rem">⟳</span><span>...</span>';
 
   // Agregar mensaje del usuario al chat
-  iaAgregarMensaje('user', pregunta);
+  iaAgregarMensaje('user', (foto ? '📸 [Foto de campo adjunta]\n' : '') + pregunta);
 
   // Agregar al historial
-  IA_HISTORIAL.push({ role: 'user', content: pregunta });
+  const userContent = foto
+    ? [{ type: 'image', source: { type: 'base64', media_type: foto.mediaType, data: foto.base64 } }, { type: 'text', text: pregunta }]
+    : pregunta;
+  IA_HISTORIAL.push({ role: 'user', content: userContent });
 
   // Indicador de escritura
   const typingId = iaAgregarTyping();
@@ -670,6 +785,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Exposición a global
   window.iaEnviar = iaEnviar;
+  window.iaConstruirContexto = iaConstruirContexto;
+  window.iaAdjuntarFoto = iaAdjuntarFoto;
+  window.iaLimpiarFoto = iaLimpiarFoto;
+  window.iaDictarVoz = iaDictarVoz;
+  window.iaGuardarEnBitacora = iaGuardarEnBitacora;
   window.iaPreguntar = iaPreguntar;
   window.iaRenderQuickQuestions = iaRenderQuickQuestions;
   window.iaActualizarContextoBanner = iaActualizarContextoBanner;

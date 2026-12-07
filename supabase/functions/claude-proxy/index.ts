@@ -127,6 +127,7 @@ serve(async (req: Request) => {
       max_tokens: Math.min(body.max_tokens ?? 1000, 2000),
       system:     systemBlocks,
       messages:   body.messages,
+      ...(Array.isArray(body.tools) && body.tools.length > 0 && body.tools.length <= 10 ? { tools: body.tools, ...(body.tool_choice ? { tool_choice: body.tool_choice } : {}) } : {}),
     };
 
     const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {

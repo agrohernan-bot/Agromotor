@@ -392,3 +392,100 @@ test('ordenes de trabajo genera OT, link de campo decodificable, WhatsApp y regi
   assert.equal(okEjec, true);
   assert.equal(lote.data.ordenesTrabajo[0].estado, 'ejecutada');
 });
+
+test('clientes genera resumen consolidado multi-lote por productor con hectareas y semaforo', () => {
+  const ls = makeStorage({
+    am_clientes_v1: JSON.stringify([{ id: 'cli-1', nombre: 'Estancia San Pedro', telefono: '5493442999888' }])
+  });
+  const hoy = new Date().toISOString();
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: ls,
+    AM_LOTES: [
+      { id: 'l1', nombre: 'Lote 1', data: { clienteId: 'cli-1', clienteNombre: 'Estancia San Pedro', cultivo: 'soja', superficie: 110, ndviSeguimiento: { fecha: hoy, mean: 0.76, ndmi: 0.25 } } },
+      { id: 'l2', nombre: 'Lote 2', data: { clienteId: 'cli-1', clienteNombre: 'Estancia San Pedro', cultivo: 'maiz', superficie: 90, ndviSeguimiento: { fecha: hoy, mean: 0.51, delta: -0.08 } } },
+      { id: 'l3', nombre: 'Otro Cliente', data: { clienteId: 'cli-2', clienteNombre: 'Otro', cultivo: 'trigo', superficie: 50 } }
+    ],
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/clientes.js'), 'utf8'), ctx);
+
+  const res = ctx.amClienteConstruirResumen('cli-1');
+  assert.equal(res.totalLotes, 2);
+  assert.equal(res.totalHa, 200);
+  assert.equal(res.filas[0].ndvi, '0.76');
+  assert.equal(res.filas[0].ndmi, '0.25');
+  assert.equal(res.filas[1].semaforo, 'visita');
+});
+
+test('cola offline encola cambios sin senal y los sincroniza al volver online', async () => {
+  const ls = makeStorage();
+  let syncCalls = 0;
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout,
+    localStorage: ls,
+    navigator: { onLine: false },
+    amSincronizarLotesRemoto: async () => { syncCalls++; },
+    document: { getElementById() { return null; } },
+    addEventListener() {},
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/offline-queue.js'), 'utf8'), ctx);
+
+  ctx.amOfflineEncolar({ tipo: 'lotes_sync' });
+  ctx.amOfflineEncolar({ tipo: 'lotes_sync' }); // deduplicado
+  assert.equal(ctx.amOfflinePendientes().length, 1);
+
+  const rOffline = await ctx.amOfflineProcesar();
+  assert.equal(rOffline.ok, false);
+  assert.equal(syncCalls, 0);
+
+  ctx.navigator.onLine = true;
+  const rOnline = await ctx.amOfflineProcesar();
+  assert.equal(rOnline.ok, true);
+  assert.equal(rOnline.procesados, 1);
+  assert.equal(syncCalls, 1);
+  assert.equal(ctx.amOfflinePendientes().length, 0);
+});
+
+test('asistente IA incluye contexto multi-lote del Radar de Flota y Sentinel-2 multiespectral', () => {
+  const hoy = new Date().toISOString();
+  const loteAct = {
+    id: 'l-ia-1',
+    nombre: 'Lote Bajo Sur',
+    data: {
+      cultivo: 'soja',
+      coord: '-32.49,-58.26',
+      ndviSeguimiento: { fecha: hoy, mean: 0.64, delta: -0.07, ndmi: 0.01, ndre: 0.28, focos: [{ lat: -32.491, lon: -58.262, valor: 0.35 }] },
+      hydricAutomation: { pct: 44, model_stress_days: 6 },
+      bitacora: [{ fecha: '2026-12-06', tipo: 'visita', nota: 'Aparicion de manchones en cabecera oeste' }]
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    $: () => null,
+    gv: () => '',
+    AM_LOTES: [loteAct, { id: 'l-ia-2', nombre: 'Lote Loma Alta', data: { cultivo: 'maiz', ndviSeguimiento: { fecha: hoy, mean: 0.81 } } }],
+    amGetLoteActivo: () => loteAct,
+    document: { addEventListener() {}, getElementById() { return null; } },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8'), ctx);
+
+  const texto = ctx.iaConstruirContexto();
+  assert.ok(texto.includes('TELEDETECCIÓN SENTINEL-2'));
+  assert.ok(texto.includes('NDMI humedad canopeo: 0.01'));
+  assert.ok(texto.includes('NDRE clorofila/N: 0.28'));
+  assert.ok(texto.includes('CARTERA COMPLETA (2 lotes'));
+  assert.ok(texto.includes('Lote Loma Alta'));
+});

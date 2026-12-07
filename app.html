@@ -1887,6 +1887,13 @@
       <!-- Input de pregunta -->
       <div style="margin-top:.8rem;display:flex;gap:.6rem;align-items:flex-end">
         <div style="flex:1">
+          <div id="ia-foto-preview" style="display:none;align-items:center;gap:.5rem;margin-bottom:.4rem;padding:.35rem .55rem;background:rgba(42,122,74,.08);border:1px solid rgba(42,122,74,.25);border-radius:8px"></div>
+          <div style="display:flex;gap:.35rem;margin-bottom:.35rem;align-items:center">
+            <label for="ia-foto-input" style="display:inline-flex;align-items:center;gap:.3rem;padding:.28rem .6rem;background:#f4faf6;border:1px solid rgba(74,140,92,.35);border-radius:7px;font-size:.72rem;font-weight:700;color:#1E4D2B;cursor:pointer" title="Subir o sacar foto de campo para diagnóstico IA">📸 Foto de campo</label>
+            <input id="ia-foto-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="window.iaAdjuntarFoto&&window.iaAdjuntarFoto(this)">
+            <button id="ia-mic-btn" type="button" onclick="window.iaDictarVoz&&window.iaDictarVoz()" style="padding:.28rem .58rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;font-size:.75rem;cursor:pointer" title="Dictar consulta por voz">🎙️</button>
+            <span style="font-size:.66rem;color:rgba(74,46,26,.45)">Visión + cartera multi-lote activa</span>
+          </div>
           <textarea id="ia-input"
             placeholder="Ej: ¿Puedo sembrar soja esta semana? ¿Cuál es el riesgo de compactación si entro mañana? ¿Qué cultivar me recomendás para este ambiente?"
             style="width:100%;border:1.5px solid rgba(74,140,92,.3);border-radius:10px;padding:.75rem 1rem;font-family:'DM Sans',sans-serif;font-size:.84rem;resize:none;height:72px;background:white;color:var(--ink);outline:none;line-height:1.5"
@@ -5242,7 +5249,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=221"></script>
+<script src="js/config.js?v=222"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
@@ -5278,6 +5285,7 @@ function _fsRender(res, diasTranscurridos) {
 <script src="js/dashboard.js?v=99"></script>
 <script src="js/radar-flota.js?v=1"></script>
 <script src="js/ordenes-trabajo.js?v=1"></script>
+<script src="js/offline-queue.js?v=1"></script>
 <script src="js/dashboard-lotes.js?v=161"></script>
 <script src="js/clientes.js?v=1"></script>
 <script src="js/lote-nuevo.js?v=100"></script>

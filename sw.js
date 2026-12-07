@@ -73,6 +73,7 @@ const ASSETS_LOCAL = [
   './js/dashboard.js',
   './js/radar-flota.js',
   './js/ordenes-trabajo.js',
+  './js/offline-queue.js',
   './js/dashboard-lotes.js',
   './js/dashboard-ux.js',
   './js/lote-nuevo.js',
