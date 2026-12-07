@@ -614,6 +614,7 @@
       riegoAplicadoMm: Math.round(riegoAplicadoEfectivo * 10) / 10,
       etapas:        [],
     };
+    const hidricoCalculadoAt = new Date().toISOString();
     localStorage.setItem("am_hidrico_agua_actual_mm",  String(Math.round(aguaPerf)));
     localStorage.setItem("am_hidrico_agua_final_proyectada_mm", String(Math.round(aguaFinalMm)));
     localStorage.setItem("am_hidrico_cap_max_mm",      String(capMax));
@@ -623,6 +624,7 @@
     localStorage.setItem("am_hidrico_etc_total",       String(Math.round(etcUsar)));
     localStorage.setItem("am_hidrico_riego_aplicado_mm", String(Math.round(riegoAplicadoEfectivo * 10) / 10));
     localStorage.setItem("am_hidrico_ultimo",          JSON.stringify(hidricoObj));
+    localStorage.setItem("am_hidrico_calculado_at",   hidricoCalculadoAt);
     localStorage.setItem("am_enso_fase",               ensoFase);
 
     // Sincronizar resultado con el lote activo en memoria (score lo lee de calcKeys)
@@ -637,6 +639,7 @@
         loteHid.data.calcKeys['am_hidrico_deficit_acum_mm'] = String(Math.round(deficit));
         loteHid.data.calcKeys['am_hidrico_dias_estres']     = String(diasEst);
         loteHid.data.calcKeys['am_hidrico_riego_aplicado_mm'] = String(Math.round(riegoAplicadoEfectivo * 10) / 10);
+        loteHid.data.calcKeys['am_hidrico_calculado_at'] = hidricoCalculadoAt;
         loteHid.data.calcKeys['am_enso_fase']               = ensoFase;
         if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
 

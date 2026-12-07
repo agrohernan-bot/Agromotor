@@ -707,9 +707,12 @@ window.dashGanttRefresh = render;
     var global = Array.isArray(lista) ? lista : [];
     var delLote = lote && lote.data && Array.isArray(lote.data.bitacora) ? lote.data.bitacora : [];
     var map = {};
-    global.concat(delLote).forEach(function(x) {
+    delLote.forEach(function(x) {
       if (!x) return;
-      if (id && x.loteId && String(x.loteId) !== String(id)) return;
+      map[x.id || (x.fecha + '_' + x.hora + '_' + x.tipo)] = x;
+    });
+    global.forEach(function(x) {
+      if (!x || !id || String(x.loteId || '') !== String(id)) return;
       map[x.id || (x.fecha + '_' + x.hora + '_' + x.tipo)] = x;
     });
     return Object.keys(map).map(function(k) { return map[k]; }).sort(function(a,b) {
@@ -760,22 +763,28 @@ window.dashGanttRefresh = render;
     if (!r) return null;
     return { qq: num(r.rendProyectadoQq), t: num(r.rendProyectado), pct: num(r.pctLogro) };
   }
-  function alertasActivas() {
-    var a = lsJSON('am_alertas_activas', []);
+  function jsonValor(raw, fallback) {
+    try { return raw ? JSON.parse(raw) : fallback; }
+    catch(_) { return fallback; }
+  }
+  function alertasActivas(lote, ck) {
+    var a = jsonValor(ck && ck.am_alertas_activas, []);
+    if (!lote) a = [];
     return Array.isArray(a) ? a : [];
   }
   function estadoAgua(ck) {
-    var agua = num(ck.am_hidrico_agua_actual_mm || ls('am_hidrico_agua_actual_mm'));
-    var cap = num(ck.am_hidrico_cap_max_mm || ls('am_hidrico_cap_max_mm')) || 180;
-    var deficit = num(ck.am_hidrico_deficit_acum_mm || ls('am_hidrico_deficit_acum_mm')) || 0;
+    var agua = num(ck.am_hidrico_agua_actual_mm);
+    var cap = num(ck.am_hidrico_cap_max_mm) || 180;
+    var deficit = num(ck.am_hidrico_deficit_acum_mm) || 0;
     var pct = agua != null && cap > 0 ? Math.max(0, Math.min(100, Math.round(agua / cap * 100))) : null;
     var nivel = pct == null ? 'sin-dato' : (pct < 35 || deficit > 45 ? 'alta' : pct < 60 || deficit > 20 ? 'media' : 'ok');
-    return { agua: agua, cap: cap, deficit: deficit, pct: pct, nivel: nivel };
+    return { agua: agua, cap: cap, deficit: deficit, pct: pct, nivel: nivel, ts: ck.am_hidrico_calculado_at || '' };
   }
-  function etapaFen(data) {
-    var etapa = ls('am_fen_etapa_hoy') || val(data, ['etapaFenologica','fenEtapaHoy']);
-    var fecha = val(data, ['fechaSiembraReal','fechaSiembra']) || planFecha(data) || ls('am_siembra_fecha');
-    return { etapa: etapa, fecha: fecha, dias: diasDesde(fecha) };
+  function etapaFen(data, ck) {
+    var seg = data.seguimientoResumen || {};
+    var etapa = seg.etapa || ck.am_fen_etapa_hoy || val(data, ['etapaFenologica','fenEtapaHoy']);
+    var fecha = val(data, ['fechaSiembraReal','fechaSiembra']) || planFecha(data) || ck.am_siembra_fecha || '';
+    return { etapa: etapa, fecha: fecha, dias: diasDesde(fecha), ts: seg.fecha || '' };
   }
   function ultPulv(data) {
     var p = data && data.pulverizacion;
@@ -795,6 +804,33 @@ window.dashGanttRefresh = render;
       usdDias: diasCache(usd && usd.ts),
       pfDias: diasCache(pf && pf.ts)
     };
+  }
+  function calidadDato(key, label, ts, disponible, maxDias, fuente) {
+    var dias = diasCache(ts);
+    var state = !disponible ? 'sin-dato' : (dias == null || dias > maxDias ? 'media' : 'ok');
+    var vigencia = !disponible ? 'Sin dato' : (dias == null ? 'Sin fecha' : dias === 0 ? 'Hoy' : 'Hace ' + dias + ' d');
+    return { key:key, label:label, state:state, dias:dias, vigencia:vigencia, fuente:fuente };
+  }
+  function calidadDatos(lote, data, ck, agua, alerts, fen, ultimaRec) {
+    if (!lote) return { score:0, nivel:'baja', label:'Sin lote', items:[] };
+    var ndvi = data && data.ndviSeguimiento;
+    var ndviTs = (ndvi && (ndvi.fecha || ndvi.ts)) || '';
+    var hydTs = agua.ts || (data && data.hydricAutomation && data.hydricAutomation.run_date) || '';
+    var aguaDisp = agua.pct != null || !!(data && data.hydricAutomation && data.hydricAutomation.pct != null);
+    var items = [
+      calidadDato('agua', 'Agua', hydTs, aguaDisp, 7, data && data.hydricAutomation ? 'Telemetría hídrica' : 'Balance hídrico'),
+      calidadDato('satelite', 'Satélite', ndviTs, !!ndviTs, 12, 'Sentinel-2 real'),
+      calidadDato('alertas', 'Alertas', ck.am_alertas_ts, !!ck.am_alertas_ts || alerts.length > 0, 3, 'Motor de alertas'),
+      calidadDato('seguimiento', 'Seguimiento', fen.ts, !!fen.ts, 7, 'Fenología y rendimiento')
+    ];
+    var puntos = items.reduce(function(total, x) { return total + (x.state === 'ok' ? 25 : x.state === 'media' ? 12 : 0); }, 0);
+    // La recorrida presencial suma respaldo si existe, pero NO penaliza cuando la telemetría remota está vigente
+    if (ultimaRec && puntos < 100) {
+      var diasRec = diasCache(entryTime(ultimaRec));
+      if (diasRec != null && diasRec <= 14) puntos = Math.min(100, puntos + 10);
+    }
+    var nivel = puntos >= 75 ? 'alta' : puntos >= 45 ? 'media' : 'baja';
+    return { score:puntos, nivel:nivel, label:nivel === 'alta' ? 'Monitoreo remoto al día' : nivel === 'media' ? 'Confianza media' : 'Actualizar telemetría', items:items };
   }
   function alerta(p, mod, title, desc, btn) {
     return { p: p, mod: mod, title: title, desc: desc, btn: btn || 'Abrir' };
@@ -934,6 +970,14 @@ window.dashGanttRefresh = render;
     if (!m.fen.fecha) {
       list.push(alerta('alta', 'fen-plan', 'Fecha de siembra pendiente', 'Sin fecha no hay fenología confiable, balance hídrico ordenado ni ventanas críticas.', 'Completar'));
     }
+    var vencidos = (m.calidad && m.calidad.items || []).filter(function(x) { return x.state === 'media'; });
+    if (vencidos.length) {
+      var modDest = vencidos[0].key === 'alertas' ? 'alerta-sanitaria'
+        : vencidos[0].key === 'satelite' ? 'mapa'
+        : vencidos[0].key === 'seguimiento' ? 'fen-seg'
+        : 'hidrico';
+      list.push(alerta('media', modDest, 'Telemetría operativa desactualizada', vencidos.map(function(x) { return x.label + ': ' + x.vigencia.toLowerCase(); }).join(' · ') + '. Refrescar remoto antes de decidir.', 'Actualizar'));
+    }
     if (m.agua.nivel === 'alta') {
       list.push(alerta('alta', 'hidrico', 'Agua en zona crítica', 'Perfil bajo o déficit acumulado relevante. Actualizar balance antes de decidir fertilización o aplicación.', 'Ver agua'));
     } else if (m.agua.nivel === 'media') {
@@ -990,11 +1034,12 @@ window.dashGanttRefresh = render;
     var lote = loteActivo();
     var data = (lote && lote.data) || {};
     var ck = data.calcKeys || {};
-    var cultivo = val(data, ['cultivo','cultivoActual']) || ls('am_siembra_cultivo') || 'Cultivo';
-    var fen = etapaFen(data);
+    var ctxCamp = lote && typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
+    var cultivo = (ctxCamp && (ctxCamp.cultivoLabel || ctxCamp.cultivo)) || val(data, ['cultivo','cultivoActual']) || ck.am_siembra_cultivo || 'Cultivo';
+    var fen = etapaFen(data, ck);
     var agua = estadoAgua(ck);
     var rend = rendimiento(data);
-    var alerts = alertasActivas();
+    var alerts = alertasActivas(lote, ck);
     var bit = bitacoraLote(lote);
     var ultimaBit = bit.length ? bit[bit.length - 1] : null;
     var ultimaRec = ultimaRecorrida(bit);
@@ -1008,6 +1053,7 @@ window.dashGanttRefresh = render;
       hidrica: resolucionVigente(res.hidrica, campo && (campo.aguaAlta || campo.aguaMedia) ? ultimaRec : null),
       nutricion: nutricionVigente(res.nutricion, nutricionPlan)
     };
+    var calidad = calidadDatos(lote, data, ck, agua, alerts, fen, ultimaRec);
     var actions = [];
 
     if (!lote) actions.push({ p:'alta', mod:'lotes', title:'Seleccionar o crear un lote', desc:'El tablero operativo necesita un lote activo.', btn:'Ir a Mis Lotes' });
@@ -1027,7 +1073,7 @@ window.dashGanttRefresh = render;
 
     var order = { alta: 0, media: 1, baja: 2 };
     actions.sort(function(a,b) { return order[a.p] - order[b.p]; });
-    var model = { lote: lote, cultivo: cultivo, fen: fen, agua: agua, rend: rend, alerts: alerts, bit: bit, ultimaBit: ultimaBit, ultimaRec: ultimaRec, campo: campo, pulv: pulv, mercado: mercado, res: res, resVigente: resVigente, nutricionPlan: nutricionPlan, revisionSemanal: data.revisionSemanal || null, actions: actions };
+    var model = { lote: lote, cultivo: cultivo, fen: fen, agua: agua, rend: rend, alerts: alerts, bit: bit, ultimaBit: ultimaBit, ultimaRec: ultimaRec, campo: campo, pulv: pulv, mercado: mercado, res: res, resVigente: resVigente, nutricionPlan: nutricionPlan, revisionSemanal: data.revisionSemanal || null, calidad: calidad, actions: actions };
     model.alertasOperativas = buildAlertasOperativas(model);
     model.pendientes = buildPendientes(model);
     return model;
@@ -1064,6 +1110,16 @@ window.dashGanttRefresh = render;
       html += '</div>';
     });
     html += '</div>';
+    return html;
+  }
+  function renderCalidad(calidad) {
+    if (!calidad || !calidad.items || !calidad.items.length) return '';
+    var cls = calidad.nivel === 'alta' ? 'ok' : calidad.nivel === 'media' ? 'media' : 'alta';
+    var html = '<div class="dop-quality dop-quality-' + cls + '"><div class="dop-quality-head"><div><span>Calidad y vigencia</span><strong>' + esc(calidad.label) + '</strong></div><div class="dop-quality-score">' + calidad.score + '%</div></div><div class="dop-quality-grid">';
+    calidad.items.forEach(function(x) {
+      html += '<div class="dop-quality-item dop-quality-item-' + esc(x.state) + '"><span>' + esc(x.label) + '</span><strong>' + esc(x.vigencia) + '</strong><em>' + esc(x.fuente) + '</em></div>';
+    });
+    html += '</div></div>';
     return html;
   }
   function buildRevisionSemanal(m) {
@@ -1211,7 +1267,7 @@ window.dashGanttRefresh = render;
     html += '<div class="dop-main"><div class="dop-kicker">Qué hago hoy</div><div class="dop-title">' + esc(a.title) + '</div><div class="dop-desc">' + esc(a.desc) + '</div>';
     html += '<div class="dop-meta"><span class="dop-pill dop-pill-' + pr.cls + '">' + pr.txt + '</span><span class="dop-pill">' + esc((m.lote && m.lote.nombre) || 'Sin lote') + '</span><span class="dop-pill">' + esc(m.cultivo) + '</span></div>';
     html += '<button type="button" class="dop-action" onclick="window.dopAbrirModulo&&window.dopAbrirModulo(\'' + esc(a.mod) + '\',\'' + esc(a.action || a.mod) + '\')">' + esc(a.btn) + '</button></div>';
-    html += '<div class="dop-right">' + renderResumenEjecutivo(m, a) + '<div class="dop-grid">';
+    html += '<div class="dop-right">' + renderResumenEjecutivo(m, a) + renderCalidad(m.calidad) + '<div class="dop-grid">';
     html += signal('Fenología', fenVal, m.fen.fecha ? 'ok' : 'media', fenSub);
     html += signal('Agua', aguaVal, m.agua.nivel, aguaSub);
     html += signal('Sanidad', sanVal, (m.alerts.length || (m.campo && (m.campo.sanidadAlta || m.campo.sanidadMedia))) ? (m.campo && m.campo.sanidadAlta ? 'alta' : 'media') : 'ok', m.campo && (m.campo.sanidadAlta || m.campo.sanidadMedia) ? 'Recorrida: ' + campoLabel(m.campo.quick.sanidad) : (m.alerts.length ? 'Revisar detalle' : 'Sin alarmas guardadas'));
@@ -1326,5 +1382,6 @@ window.dashGanttRefresh = render;
     if (typeof window.amToast === 'function') window.amToast('Revision semanal cerrada para ' + (m.lote.nombre || 'el lote'), 'ok');
     render();
   };
+  window.dopBuildModel = buildModel;
   window.dashOperativoRefresh = render;
 })();

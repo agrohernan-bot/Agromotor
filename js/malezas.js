@@ -362,6 +362,10 @@ function _sectionHTML(titulo, lista) {
       '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.35rem">' + hracBadges + '</div>' +
       (m.resistencias.length ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.3rem">' + resBadges + '</div>' : '') +
       '<div style="font-size:.69rem;color:#4b5563;background:#f9fafb;border-radius:5px;padding:.3rem .5rem;border-left:3px solid #3A7A4A">💡 ' + _esc(m.tip) + '</div>' +
+      '<div style="margin-top:.55rem;padding-top:.5rem;border-top:1px solid #f1f5f9;display:flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end">' +
+        '<button type="button" onclick="window.mzRegistrarEnBitacora&&window.mzRegistrarEnBitacora(\'' + _esc(m.id) + '\')" style="background:#f8fafc;color:#1f2937;border:1px solid #d1d5db;border-radius:7px;padding:.35rem .7rem;font-size:.71rem;font-weight:700;cursor:pointer">📝 Anotar en Bitácora</button>' +
+        '<button type="button" onclick="window.mzEnviarAPulverizacion&&window.mzEnviarAPulverizacion(\'' + _esc(m.id) + '\')" style="background:linear-gradient(135deg,#2A6D4E,#1A4D2E);color:#fff;border:none;border-radius:7px;padding:.35rem .75rem;font-size:.71rem;font-weight:700;cursor:pointer">💦 Receta de Pulverización</button>' +
+      '</div>' +
     '</div>';
   });
   html += '</div>';
@@ -435,6 +439,51 @@ function _esc(s) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 window.malezasRender = renderModulo;
+
+window.mzEnviarAPulverizacion = function(malezaId) {
+  var m = MALEZAS.find(function(x) { return x.id === malezaId; });
+  if (!m) return;
+  var hracMap = {
+    'A':  { nombre: 'Cletodim 24%', dosis: 0.8 },
+    'B':  { nombre: 'Metsulfurón metil 60%', dosis: 0.008 },
+    'C1': { nombre: 'Atrazina 50%', dosis: 2.0 },
+    'E':  { nombre: 'Fomesafén 25%', dosis: 1.0 },
+    'G':  { nombre: 'Glifosato 48%', dosis: 2.5 },
+    'H':  { nombre: 'Biciclopirona / Mesotriona', dosis: 0.35 },
+    'K3': { nombre: 'S-Metolacloro 96%', dosis: 1.2 },
+    'N':  { nombre: 'Glufosinato de amonio 20%', dosis: 2.0 },
+    'O':  { nombre: '2,4-D éster 60%', dosis: 0.8 }
+  };
+  var elegido = null;
+  for (var i = 0; i < (m.hrac || []).length; i++) {
+    if (hracMap[m.hrac[i]]) { elegido = hracMap[m.hrac[i]]; break; }
+  }
+  elegido = elegido || { nombre: 'Herbicida selectivo (' + (m.hrac && m.hrac[0] ? m.hrac[0] : 'HRAC') + ')', dosis: 1.0 };
+  if (typeof window.pulvPrepararOrdenRapida === 'function') {
+    window.pulvPrepararOrdenRapida({
+      tipo: 'herbicida',
+      productoNombre: elegido.nombre + ' — ' + m.nombre,
+      dosis: elegido.dosis
+    });
+  } else if (typeof window.switchMod === 'function') {
+    window.switchMod('pulverizacion');
+  }
+};
+
+window.mzRegistrarEnBitacora = function(malezaId) {
+  var m = MALEZAS.find(function(x) { return x.id === malezaId; });
+  if (!m) return;
+  var nota = 'Maleza detectada: ' + m.nombre + ' (' + m.lat + ') · Control sugerido: ' + m.momento + ' · Modos HRAC: ' + (m.hrac || []).join(', ');
+  if (typeof window.amBitacoraAgregar === 'function') {
+    window.amBitacoraAgregar({
+      tipo: 'incidencia',
+      nota: nota,
+      quick: { estado: 'Regular', stand: 'Bueno', malezas: 'Presencia media/alta', sanidad: 'Monitorear', agua: 'Adecuada', prioridad: m.peligrosidad >= 3 ? 'Alta' : 'Atencion' },
+      extra: { malezaId: m.id, hrac: m.hrac }
+    });
+    if (typeof window.amToast === 'function') window.amToast('Maleza registrada en Bitácora del lote', 'ok');
+  }
+};
 
 document.addEventListener('am:malezas-activado', renderModulo);
 

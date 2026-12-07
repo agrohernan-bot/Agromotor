@@ -1,0 +1,247 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function makeStorage(initial = {}) {
+  const store = new Map(Object.entries(initial).map(([k, v]) => [k, String(v)]));
+  return {
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+    clear() { store.clear(); },
+    key(i) { return Array.from(store.keys())[i] || null; },
+    get length() { return store.size; },
+  };
+}
+
+function makeEl(id, extra = {}) {
+  return Object.assign({
+    id,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    checked: false,
+    style: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+  }, extra);
+}
+
+test('cacheGuardar preserva bitacora, cliente, nutricionPlan, pulverizacion y resoluciones', () => {
+  const ls = makeStorage();
+  const elements = {
+    's-coord': makeEl('s-coord', { value: '-32.49,-58.26' }),
+    's-cultivo': makeEl('s-cultivo', { value: 'soja' }),
+    's-fecha': makeEl('s-fecha', { value: '2026-10-20' }),
+    's-suelo': makeEl('s-suelo', { value: 'vertisol' }),
+  };
+  const ctx = {
+    console,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    parseFloat,
+    parseInt,
+    isNaN,
+    isFinite,
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    localStorage: ls,
+    sessionStorage: makeStorage(),
+    document: {
+      getElementById(id) { return elements[id] || null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      dispatchEvent() {},
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cache.js'), 'utf8'), ctx);
+
+  const lote = {
+    id: 'lote-1',
+    nombre: 'Lote Norte',
+    data: {
+      coord: '-32.49,-58.26',
+      cultivo: 'soja',
+      clienteId: 'cli-99',
+      clienteNombre: 'Estancia San Pedro',
+      bitacora: [{ id: 'b1', tipo: 'visita', nota: 'Stand parejo' }],
+      nutricionPlan: { estrategia: 'productiva', urea: 120 },
+      pulverizacion: { aplicaciones: [{ id: 1, producto: 'Glifosato' }] },
+      ultimaResolucionSanitaria: { accion: 'monitorear', ts: '2026-12-01' },
+      estadoCobertura: 'cultivo',
+      calcKeys: { am_alertas_activas: '[{"id":"a1"}]' }
+    }
+  };
+  ctx.AM_LOTES = [lote];
+  ctx.AM_LOTE_ACTIVO = 'lote-1';
+  ctx.amRenderSelectLotes = () => {};
+
+  ctx.cacheGuardar();
+
+  assert.equal(lote.data.clienteId, 'cli-99');
+  assert.equal(lote.data.clienteNombre, 'Estancia San Pedro');
+  assert.equal(lote.data.bitacora.length, 1);
+  assert.equal(lote.data.nutricionPlan.urea, 120);
+  assert.equal(lote.data.pulverizacion.aplicaciones.length, 1);
+  assert.equal(lote.data.ultimaResolucionSanitaria.accion, 'monitorear');
+  assert.equal(lote.data.estadoCobertura, 'cultivo');
+  assert.equal(lote.data.calcKeys.am_alertas_activas, '[{"id":"a1"}]');
+});
+
+test('dashboard calidadDatos pondera telemetria remota (Sentinel-2 + hidrico) sin penalizar ausencia de visita presencial', () => {
+  const ls = makeStorage();
+  const hoy = new Date().toISOString();
+  const lote = {
+    id: 'lote-remoto',
+    nombre: 'Lote Remoto',
+    data: {
+      cultivo: 'soja',
+      fechaSiembra: '2026-10-15',
+      ndviSeguimiento: { fecha: hoy, mean: 0.72 },
+      seguimientoResumen: { fecha: hoy, etapa: 'R1' },
+      calcKeys: {
+        am_hidrico_agua_actual_mm: '145',
+        am_hidrico_cap_max_mm: '200',
+        am_hidrico_calculado_at: hoy,
+        am_alertas_ts: hoy,
+        am_alertas_activas: '[]'
+      }
+    }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    localStorage: ls,
+    amGetLoteActivo: () => lote,
+    document: {
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      dispatchEvent() {},
+    },
+    addEventListener() {},
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8'), ctx);
+
+  const model = ctx.dopBuildModel();
+  assert.equal(model.calidad.score, 100);
+  assert.equal(model.calidad.nivel, 'alta');
+  assert.ok(model.calidad.items.some((i) => i.key === 'satelite' && i.state === 'ok'));
+});
+
+test('malezas conecta con Pulverizacion y Bitacora en 1 clic', () => {
+  const ls = makeStorage();
+  let pulvPayload = null;
+  let bitPayload = null;
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: ls,
+    pulvPrepararOrdenRapida: (p) => { pulvPayload = p; },
+    amBitacoraAgregar: (b) => { bitPayload = b; },
+    amToast: () => {},
+    document: {
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/malezas.js'), 'utf8'), ctx);
+
+  ctx.mzEnviarAPulverizacion('ryegrass');
+  assert.ok(pulvPayload, 'debe invocar pulvPrepararOrdenRapida');
+  assert.equal(pulvPayload.tipo, 'herbicida');
+  assert.ok(pulvPayload.productoNombre.includes('Raigrás anual'));
+  assert.ok(pulvPayload.productoNombre.includes('Cletodim'));
+
+  ctx.mzRegistrarEnBitacora('ryegrass');
+  assert.ok(bitPayload, 'debe invocar amBitacoraAgregar');
+  assert.equal(bitPayload.tipo, 'incidencia');
+  assert.ok(bitPayload.nota.includes('Raigrás anual'));
+});
+
+test('cosecha hereda superficie, cultivo y rendimiento proyectado desde el lote activo', () => {
+  const ls = makeStorage();
+  const els = {
+    cultivo: makeEl('cultivo', { value: 'soja' }),
+    superficie: makeEl('superficie', { value: '100' }),
+    rendimiento: makeEl('rendimiento', { value: '35' }),
+    retenciones: makeEl('retenciones', { value: '33' }),
+    'humedad-grano': makeEl('humedad-grano', { value: '14' }),
+    'precio-usd': makeEl('precio-usd', { value: '0' }),
+    'tipo-cambio': makeEl('tipo-cambio', { value: '0' }),
+    'tarifa-cosecha': makeEl('tarifa-cosecha', { value: '9' }),
+    'tarifa-modo': makeEl('tarifa-modo', { value: 'pct' }),
+    gcom: makeEl('gcom', { value: '3.5' }),
+    'flete-corto': makeEl('flete-corto', { value: '8' }),
+    'flete-largo': makeEl('flete-largo', { value: '22' }),
+    'precio-futuro': makeEl('precio-futuro', { value: '0' }),
+    'tasa-ref': makeEl('tasa-ref', { value: '3.5' }),
+    'sb-costo-bolsa': makeEl('sb-costo-bolsa', { value: '5.5' }),
+    'sb-mo': makeEl('sb-mo', { value: '2.5' }),
+    'sb-merma': makeEl('sb-merma', { value: '0.1' }),
+    'sc-amort': makeEl('sc-amort', { value: '1.2' }),
+    'sc-seguro': makeEl('sc-seguro', { value: '0.5' }),
+    'sc-merma': makeEl('sc-merma', { value: '0.05' }),
+    'ac-tarifa': makeEl('ac-tarifa', { value: '2' }),
+    'ac-zar': makeEl('ac-zar', { value: '3' }),
+  };
+  const lote = {
+    id: 'lote-maiz',
+    nombre: 'El Bajo 85ha',
+    data: {
+      cultivo: 'maiz',
+      superficie: 85.4,
+      rendimientoProyectado: { p50: 94.5 }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: ls,
+    sessionStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    document: {
+      getElementById(id) { return els[id] || null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8'), ctx);
+
+  ctx.cosPrepararAutoLote();
+  assert.equal(els.cultivo.value, 'maiz');
+  assert.equal(els.superficie.value, 85.4);
+  assert.equal(els.rendimiento.value, 94.5);
+  assert.equal(els.retenciones.value, 12);
+});

@@ -301,10 +301,16 @@ function _quickSelect(id, label, opts) {
   `;
 }
 
+var _btFiltroSoloLote = true;
+window.btSetFiltroLote = function(soloLote) { _btFiltroSoloLote = !!soloLote; renderLista(); };
+
 function _htmlLista() {
-  var entradas = leerEntradas().slice().reverse(); // newest first
+  var loteAct = loteActivoObj();
+  var todas = leerEntradas().slice().reverse();
+  var entradas = (_btFiltroSoloLote && loteAct) ? todas.filter(function(e) { return e.loteId === loteAct.id || (!e.loteId && e.loteNombre === loteAct.nombre); }) : todas;
+  var filterBar = loteAct ? ('<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.85rem;margin-bottom:.35rem;flex-wrap:wrap"><div style="display:flex;gap:.35rem"><button type="button" onclick="window.btSetFiltroLote(true)" style="border:1px solid ' + (_btFiltroSoloLote ? '#1f4d7a' : '#d1d5db') + ';background:' + (_btFiltroSoloLote ? '#1f4d7a' : '#fff') + ';color:' + (_btFiltroSoloLote ? '#fff' : '#374151') + ';border-radius:7px;padding:.28rem .65rem;font-size:.72rem;font-weight:700;cursor:pointer">📂 Solo ' + _esc(loteAct.nombre || 'lote activo') + '</button><button type="button" onclick="window.btSetFiltroLote(false)" style="border:1px solid ' + (!_btFiltroSoloLote ? '#1f4d7a' : '#d1d5db') + ';background:' + (!_btFiltroSoloLote ? '#1f4d7a' : '#fff') + ';color:' + (!_btFiltroSoloLote ? '#fff' : '#374151') + ';border-radius:7px;padding:.28rem .65rem;font-size:.72rem;font-weight:700;cursor:pointer">🗂️ Todos los lotes (' + todas.length + ')</button></div><span style="font-size:.68rem;color:#6b7280">Mostrando ' + entradas.length + ' registro(s)</span></div>') : '';
   if (entradas.length === 0) {
-    return `
+    return filterBar + `
       <div style="text-align:center;padding:3rem 1rem;color:rgba(28,18,8,.3)">
         <div style="font-size:3rem;margin-bottom:.75rem">📓</div>
         <div style="font-size:.9rem">Sin entradas todavía.</div>
@@ -320,7 +326,7 @@ function _htmlLista() {
     porFecha[e.fecha].push(e);
   });
 
-  var html = '<div class="bt-lista" style="display:flex;flex-direction:column;gap:.5rem;margin-top:1rem">';
+  var html = filterBar + '<div class="bt-lista" style="display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem">';
 
   Object.keys(porFecha).forEach(function(fecha) {
     var label = _labelFecha(fecha);
@@ -534,6 +540,22 @@ function _esc(str) {
 }
 
 window.bitacoraRender = renderModulo;
+window.amBitacoraAgregar = function(opts) {
+  opts = opts || {};
+  var ctx = capturarContexto();
+  var entrada = Object.assign({}, ctx, {
+    tipo: opts.tipo || 'otro',
+    nota: (opts.nota || '').trim()
+  });
+  if (opts.quick) entrada.quick = opts.quick;
+  if (opts.extra && typeof opts.extra === 'object') entrada.extra = opts.extra;
+  if (opts.foto) entrada.foto = opts.foto;
+  if (opts.gps) entrada.gps = opts.gps;
+  agregarEntrada(entrada);
+  if (document.getElementById('bt-lista-wrap')) renderLista();
+  if (typeof window.dashOperativoRefresh === 'function') window.dashOperativoRefresh();
+  return entrada;
+};
 
 // Auto-render cuando el módulo ya está activo (carga lazy)
 document.addEventListener('DOMContentLoaded', function() {

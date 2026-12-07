@@ -1117,6 +1117,23 @@ function guardarRegistro() {
   historial.unshift(r);
   localStorage.setItem('pulv-historial', JSON.stringify(historial));
   pulvGuardarHistorialLote(historial);
+  try {
+    if (typeof window.amBitacoraAgregar === 'function') {
+      const resumenPulv = [
+        r.producto ? ('Producto: ' + r.producto) : null,
+        r.dosis ? ('Dosis: ' + r.dosis) : null,
+        r.volha ? ('Caldo: ' + r.volha + ' L/ha') : null,
+        r.ha ? (r.ha + ' ha') : null,
+        r.operador ? ('Operador: ' + r.operador) : null,
+        r.obs ? r.obs : null
+      ].filter(Boolean).join(' · ');
+      window.amBitacoraAgregar({
+        tipo: 'fitosanitario',
+        nota: 'Aplicación registrada — ' + (resumenPulv || 'Pulverización en lote'),
+        extra: { pulverizacionId: r.id, condicion: r.condicion, temp: r.temp, viento: r.viento, hr: r.hr }
+      });
+    }
+  } catch (_) {}
   renderHistorial();
   toast('✅ Ficha guardada correctamente');
 }

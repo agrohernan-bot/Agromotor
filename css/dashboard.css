@@ -1855,6 +1855,63 @@ body.dl-modo-clasico #dl-btn-nueva-vista {
 .dop-signal.dop-alta .dop-signal-value { color: #B33A1B; }
 .dop-signal.dop-media .dop-signal-value { color: #8A5A12; }
 .dop-signal.dop-ok .dop-signal-value { color: #1E6B3A; }
+.dop-quality {
+  border: 1px solid rgba(42,90,140,.14);
+  border-radius: 12px;
+  background: rgba(255,253,248,.72);
+  padding: .72rem .78rem;
+}
+.dop-quality-ok { border-color: rgba(42,122,74,.22); }
+.dop-quality-media { border-color: rgba(184,122,32,.28); }
+.dop-quality-alta { border-color: rgba(212,82,42,.28); }
+.dop-quality-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  margin-bottom: .55rem;
+}
+.dop-quality-head span {
+  display: block;
+  font-size: .62rem;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: rgba(28,18,8,.45);
+}
+.dop-quality-head strong {
+  display: block;
+  margin-top: .12rem;
+  color: #0F1F14;
+  font-size: .82rem;
+}
+.dop-quality-score {
+  font-family: 'DM Mono', monospace;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #1F4D7A;
+}
+.dop-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .45rem;
+}
+.dop-quality-item {
+  border-left: 3px solid rgba(42,90,140,.3);
+  background: rgba(42,90,140,.04);
+  border-radius: 7px;
+  padding: .45rem .55rem;
+  min-width: 0;
+}
+.dop-quality-item-ok { border-left-color: #2A7A4A; background: rgba(42,122,74,.05); }
+.dop-quality-item-media { border-left-color: #B87A20; background: rgba(184,122,32,.06); }
+.dop-quality-item-sin-dato { border-left-color: #D4522A; background: rgba(212,82,42,.05); }
+.dop-quality-item span,
+.dop-quality-item strong,
+.dop-quality-item em { display: block; overflow-wrap: anywhere; }
+.dop-quality-item span { font-size: .62rem; font-weight: 850; color: rgba(28,18,8,.48); }
+.dop-quality-item strong { margin-top: .08rem; font-size: .78rem; color: #0F1F14; }
+.dop-quality-item em { margin-top: .08rem; font-size: .61rem; font-style: normal; color: rgba(28,18,8,.48); }
 .dop-alerts {
   border: 1px solid rgba(60,34,16,.08);
   border-radius: 11px;
@@ -2082,6 +2139,9 @@ body.dl-modo-clasico #dl-btn-nueva-vista {
     padding: .8rem;
   }
   .dop-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dop-quality-grid {
     grid-template-columns: 1fr 1fr;
   }
   .dop-main {

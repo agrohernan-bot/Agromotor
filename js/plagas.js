@@ -697,7 +697,7 @@ function renderMain(params) {
   html+='<div class="weather-strip">';
   html+='<div class="weather-item"><span class="w-val">'+Math.round(wSummary.tmean)+'°C</span><span class="w-lbl">T° Media</span></div>';
   html+='<div class="weather-item"><span class="w-val">'+Math.round(wSummary.tmin)+'°C</span><span class="w-lbl">T° Mín</span></div>';
-  html+='<div class="weather-item"><span class="w-val">'+Math.round(wSummary.hrMean)+'%%</span><span class="w-lbl">HR Media</span></div>';
+  html+='<div class="weather-item"><span class="w-val">'+Math.round(wSummary.hrMean)+'%</span><span class="w-lbl">HR Media</span></div>';
   html+='<div class="weather-item"><span class="w-val">'+wSummary.precip.toFixed(0)+'mm</span><span class="w-lbl">Lluvia 7d</span></div>';
   html+='<div class="weather-item"><span class="w-val">📍'+intaNear.distKm+'km</span><span class="w-lbl">'+intaNear.zona.nombre.split(' ').slice(-1)[0]+'</span></div>';
   html+='</div>';
@@ -708,7 +708,7 @@ function renderMain(params) {
   html+='<div class="feno-cultivo">'+cultivo.toUpperCase()+'</div>';
   html+='<div class="feno-estado">'+stage.code+' — '+stage.name+'</div>';
   html+='<div class="feno-gdd">'+stageInfo.cumGDD+' GDD acumulados (base '+PHENOLOGY[cultivo].base+'°C)</div>';
-  html+='<div class="feno-progbar"><div class="feno-progbar-fill" style="width:'+stageInfo.pct+'%%"></div></div>';
+  html+='<div class="feno-progbar"><div class="feno-progbar-fill" style="width:'+stageInfo.pct+'%"></div></div>';
   html+='</div></div>';
 
   // Summary
@@ -727,7 +727,7 @@ function renderMain(params) {
     html+='<div class="pc-name">'+pest.icon+' '+pest.name+'</div>';
     html+='<div class="pc-sci">'+pest.sci+'</div>';
     html+='</div><div class="risk-badge rb-'+pest.riskClass+'">'+riskLabel(pest.riskClass)+'</div></div>';
-    html+='<div class="pc-score-bar"><div class="pc-score-fill" style="width:'+pest.score+'%%"></div></div>';
+    html+='<div class="pc-score-bar"><div class="pc-score-fill" style="width:'+pest.score+'%"></div></div>';
     html+='<div class="pc-reason">'+pest.reason;
     if(!pest.inSeason) html+='<br><span class="pc-feno-warn">Fuera de epoca estacional esperada - sin alarma</span>';
     else if(!pest.inVuln) html+='<br><span class="pc-feno-warn">⏱ Cultivo fuera de la ventana vulnerable - sin alarma ('+pest.vulnStages.join(', ')+')</span>';
@@ -1002,6 +1002,40 @@ window.amAnalizarPlagas = function() {
     var stageCode=stageResult.stage.code;
     var pestRisks=calcPestRisks(histDays,stageCode,cultivo);
     var forecast=calcForecastRisks(dailySummaries,stageCode,cultivo);
+    try {
+      var lotePl = loteActivoAM();
+      if (lotePl) {
+        lotePl.data = lotePl.data || {};
+        lotePl.data.calcKeys = lotePl.data.calcKeys || {};
+        var activasPl = pestRisks.filter(function(p) { return (p.riskClass === 'high' || p.riskClass === 'med') && p.inSeason && p.inVuln; });
+        lotePl.data.riesgoPlagas = {
+          ts: new Date().toISOString(),
+          cultivo: cultivo,
+          etapa: stageCode,
+          altas: activasPl.filter(function(p) { return p.riskClass === 'high'; }).map(function(p) { return { id: p.id, name: p.name, score: p.score }; }),
+          medias: activasPl.filter(function(p) { return p.riskClass === 'med'; }).map(function(p) { return { id: p.id, name: p.name, score: p.score }; })
+        };
+        var prevAl = [];
+        try { prevAl = JSON.parse(lotePl.data.calcKeys.am_alertas_activas || '[]'); } catch(_) { prevAl = []; }
+        if (!Array.isArray(prevAl)) prevAl = [];
+        var sinPl = prevAl.filter(function(a) { return a && a.origen !== 'plagas'; });
+        activasPl.forEach(function(p) {
+          sinPl.push({
+            id: 'plaga_' + p.id,
+            origen: 'plagas',
+            categoria: 'sanidad',
+            nivel: p.riskClass === 'high' ? 'CRITICO' : 'ATENCION',
+            titulo: 'Plaga: ' + p.name,
+            detalle: p.reason,
+            accion: p.rec,
+            modulo: 'plagas'
+          });
+        });
+        lotePl.data.calcKeys.am_alertas_activas = JSON.stringify(sinPl);
+        lotePl.data.calcKeys.am_alertas_ts = new Date().toISOString();
+        if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+      }
+    } catch(_) {}
 
     renderMain({
       stageInfo:stageResult, wSummary:wSummary, pestRisks:pestRisks,

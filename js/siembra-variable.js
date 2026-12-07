@@ -538,7 +538,7 @@
     btn.disabled = true; btn.textContent = '⏳ Buscando escena real...';
     if (svNdviLayer) { svMap.removeLayer(svNdviLayer); svNdviLayer = null; }
     if (svZonaLayer) { svMap.removeLayer(svZonaLayer); svZonaLayer = null; }
-    var useElev = false;
+    var useElev = !!(el('use-elev') && el('use-elev').checked);
     var gridInfo = buildGrid(svLoteGeoJSON);
     var historial, gridValues, fuente, payload;
     el('btn-zonificar').disabled = true;
@@ -716,7 +716,7 @@
     if (!svLastGridValues || !svLastGridInfo) return;
     var wN = +el('w-ndvi').value || 60;
     var wE = 100 - wN;
-    var useElev = false;
+    var useElev = !!(el('use-elev') && el('use-elev').checked && Array.isArray(svLastElevValues) && svLastElevValues.some(function (v) { return v !== null && isFinite(v); }));
     var normN = normalize(svLastGridValues);
     var normE = useElev ? normalize(svLastElevValues.map(function (v) { return v === null ? 0 : v; })) : null;
     var normY = null;
@@ -743,6 +743,20 @@
     el('panel-prescripcion').style.display = 'block';
     el('panel-exportar').style.display = 'block';
     renderPrescrip(svZonaData);
+    try {
+      var loteSv = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+      if (loteSv) {
+        loteSv.data = loteSv.data || {};
+        loteSv.data.siembraVariableResumen = {
+          ts: new Date().toISOString(),
+          zonas: svNumZonas,
+          useElev: useElev,
+          escenaFecha: (svEscenaActual && svEscenaActual.escena && svEscenaActual.escena.fecha) || '',
+          proveedor: (svEscenaActual && svEscenaActual.proveedor) || 'Sentinel-2 L2A'
+        };
+        if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+      }
+    } catch (_) {}
     setTimeout(function () { el('panel-prescripcion').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 200);
   }
   function dibujarZonas(zd) {

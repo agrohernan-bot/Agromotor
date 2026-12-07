@@ -422,6 +422,19 @@ async function evaluarAlertas({
   guardarLS(LS_KEY_ALERTAS, JSON.stringify(final));
   guardarLS(LS_KEY_ALERTAS_TS,      ts);
 
+  // Mantener la señal ligada al lote que la originó. Así el centro de
+  // decisiones no reutiliza alertas globales al cambiar de lote.
+  try {
+    const lote = typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
+    if (lote) {
+      lote.data = lote.data || {};
+      lote.data.calcKeys = lote.data.calcKeys || {};
+      lote.data.calcKeys[LS_KEY_ALERTAS] = JSON.stringify(final);
+      lote.data.calcKeys[LS_KEY_ALERTAS_TS] = ts;
+      if (typeof window.amGuardarLotesEstado === "function") window.amGuardarLotesEstado();
+    }
+  } catch { /* la persistencia global ya quedó disponible */ }
+
   return final;
 }
 

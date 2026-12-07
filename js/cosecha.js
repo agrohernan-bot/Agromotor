@@ -1330,9 +1330,41 @@ function exportHistorialCSV() {
 
 
 // ── INIT ──
+function heredarContextoLote() {
+  try {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote) return;
+    const d = lote.data || {};
+    const ctx = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
+    const cultRaw = String((ctx && ctx.cultivo) || d.cultivo || '').toLowerCase();
+    let cultKey = null;
+    if (cultRaw.includes('maiz') || cultRaw.includes('maíz')) cultKey = 'maiz';
+    else if (cultRaw.includes('trigo')) cultKey = 'trigo';
+    else if (cultRaw.includes('girasol')) cultKey = 'girasol';
+    else if (cultRaw.includes('sorgo')) cultKey = 'sorgo';
+    else if (cultRaw.includes('soja')) cultKey = 'soja';
+    if (cultKey && $('cultivo') && $('cultivo').value !== cultKey) {
+      $('cultivo').value = cultKey;
+      S.cultivo = cultKey;
+      if (CULTIVOS[cultKey] && $('retenciones')) $('retenciones').value = CULTIVOS[cultKey].retDef;
+    }
+    const sup = parseFloat(d.superficie || d.supEc || 0);
+    if (sup > 0 && $('superficie')) { $('superficie').value = Math.round(sup * 10) / 10; S.superficie = sup; }
+    const rendProj = (d.rendimientoProyectado && parseFloat(d.rendimientoProyectado.p50 || d.rendimientoProyectado.qq))
+      || parseFloat((ctx && ctx.rendimientoObjetivo) || d.rendimientoObjetivo || 0);
+    if (rendProj > 0 && $('rendimiento')) {
+      const qq = rendProj < 20 ? rendProj * 10 : rendProj;
+      $('rendimiento').value = Math.round(qq * 10) / 10;
+      S.rendimiento = qq;
+    }
+    if (lote.nombre && $('lote-nombre-input')) $('lote-nombre-input').value = lote.nombre;
+  } catch (_) {}
+}
+
 function init() {
   const hoy = new Date();
   if ($('badge-date')) $('badge-date').textContent = '📅 ' + hoy.toLocaleDateString('es-AR', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  heredarContextoLote();
 
   buildMonthPills();
   buildEscenarioMesesPills();
@@ -1347,7 +1379,7 @@ function init() {
 }
 
 window.cosInit = function() {
-  if (window._cosInitDone) return;
+  if (window._cosInitDone) { heredarContextoLote(); calcLive(); return; }
   window._cosInitDone = true;
   init();
 };
@@ -1367,6 +1399,7 @@ window.cosInit = function() {
   window.saveBcraToken = saveBcraToken;
   window.runIA = runIA;
   window.cosExportPDF = exportPDF;
+  window.cosPrepararAutoLote = function() { heredarContextoLote(); calcLive(); };
   window.buildEscenarios = buildEscenarios;
   window.guardarLote = guardarLote;
   window.eliminarLote = eliminarLote;

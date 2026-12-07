@@ -854,6 +854,40 @@
         var dsr=daysSinceRain(histDays,1.0);
         var risks=calcDiseaseRisks(histDays,stageResult.stage.code,cultivo);
         var forecast=calcForecastRisks(summaries,stageResult.stage.code,cultivo);
+        try {
+          var loteAs = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+          if (loteAs) {
+            loteAs.data = loteAs.data || {};
+            loteAs.data.calcKeys = loteAs.data.calcKeys || {};
+            var activasAs = risks.filter(function(d) { return (d.riskClass === 'high' || d.riskClass === 'med') && d.inSeason && d.inVuln; });
+            loteAs.data.riesgoSanitario = {
+              ts: new Date().toISOString(),
+              cultivo: cultivo,
+              etapa: stageResult.stage.code,
+              altas: activasAs.filter(function(d) { return d.riskClass === 'high'; }).map(function(d) { return { id: d.id, name: d.name, score: d.score }; }),
+              medias: activasAs.filter(function(d) { return d.riskClass === 'med'; }).map(function(d) { return { id: d.id, name: d.name, score: d.score }; })
+            };
+            var prevAl = [];
+            try { prevAl = JSON.parse(loteAs.data.calcKeys.am_alertas_activas || '[]'); } catch(_) { prevAl = []; }
+            if (!Array.isArray(prevAl)) prevAl = [];
+            var sinAs = prevAl.filter(function(a) { return a && a.origen !== 'alerta-sanitaria'; });
+            activasAs.forEach(function(d) {
+              sinAs.push({
+                id: 'enf_' + d.id,
+                origen: 'alerta-sanitaria',
+                categoria: 'sanidad',
+                nivel: d.riskClass === 'high' ? 'CRITICO' : 'ATENCION',
+                titulo: 'Sanidad: ' + d.name,
+                detalle: d.reason,
+                accion: d.rec,
+                modulo: 'alerta-sanitaria'
+              });
+            });
+            loteAs.data.calcKeys.am_alertas_activas = JSON.stringify(sinAs);
+            loteAs.data.calcKeys.am_alertas_ts = new Date().toISOString();
+            if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+          }
+        } catch(_) {}
         renderMain(stageResult,wSummary,risks,dsr,forecast,cultivo);
       })
       .catch(function(err){
