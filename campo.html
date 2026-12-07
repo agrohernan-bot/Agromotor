@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgroMotor — Portal de Campo (Sin Login)</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0F1F14;
+      color: #F5F0E6;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .card {
+      background: #162B1E;
+      border: 1px solid rgba(200, 162, 85, .32);
+      border-radius: 16px;
+      padding: 1.1rem 1.2rem;
+      margin-bottom: .9rem;
+    }
+    .kicker { font-size: .68rem; font-weight: 800; letter-spacing: .1em; color: #C8A255; text-transform: uppercase; }
+    h1 { margin: .25rem 0 .2rem; font-size: 1.35rem; }
+    .sub { font-size: .82rem; color: rgba(245, 240, 230, .74); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: .85rem; }
+    .kv { background: rgba(255,255,255,.05); border-radius: 10px; padding: .55rem .7rem; }
+    .kv span { display: block; font-size: .65rem; color: rgba(245,240,230,.58); text-transform: uppercase; font-weight: 700; }
+    .kv strong { display: block; margin-top: .15rem; font-size: .9rem; }
+    .prod {
+      display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+      padding: .55rem .7rem; background: rgba(255,255,255,.06); border-left: 3px solid #6DBF82;
+      border-radius: 9px; margin-top: .45rem; font-size: .84rem;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+      width: 100%; border: none; border-radius: 10px; padding: .75rem 1rem;
+      font-size: .9rem; font-weight: 800; cursor: pointer; text-decoration: none;
+    }
+    .btn-wa { background: #25D366; color: #072111; }
+    .btn-map { background: rgba(200, 162, 85, .2); color: #F4D694; border: 1px solid rgba(200, 162, 85, .45); margin-top: .6rem; }
+    .btn-sec { background: rgba(255,255,255,.1); color: #fff; margin-top: .45rem; }
+    label { display: block; font-size: .74rem; font-weight: 700; color: rgba(245,240,230,.8); margin-top: .65rem; }
+    select, input, textarea {
+      width: 100%; margin-top: .25rem; padding: .58rem .7rem; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,.2); background: #0C1A11; color: #fff; font-size: .88rem;
+    }
+    .pill { display: inline-block; padding: .2rem .55rem; border-radius: 99px; font-size: .7rem; font-weight: 800; background: rgba(109,191,130,.18); color: #8DD8A0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="root"></div>
+  </div>
+  <script>
+    (function () {
+      var gpsCoords = null;
+
+      function decodePayload() {
+        try {
+          var hash = location.hash || '';
+          var m = hash.match(/d=([^&]+)/);
+          if (!m) return null;
+          var b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return JSON.parse(new TextDecoder().decode(bytes));
+        } catch (_) { return null; }
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
+
+      var ot = decodePayload();
+      var root = document.getElementById('root');
+      if (!ot) {
+        root.innerHTML = '<div class="card"><div class="kicker">AgroMotor · Portal de Campo</div><h1>Enlace inválido o incompleto</h1><p class="sub">Pedile al ingeniero agrónomo que te reenvíe el link de la Orden de Trabajo.</p></div>';
+        return;
+      }
+
+      var prodsHtml = (ot.prods || []).map(function (p, i) {
+        return '<div class="prod"><div><strong>' + (i + 1) + '. ' + esc(p.n) + '</strong>' + (p.s ? ' <span class="pill">' + esc(p.s) + '</span>' : '') +
+          '<div class="sub">' + esc(p.d) + ' ' + esc(p.u || '') + '</div></div>' +
+          '<div style="text-align:right"><strong>' + esc(p.t || '—') + '</strong>' + (p.q ? '<div class="sub">' + esc(p.q) + '/tanque</div>' : '') + '</div></div>';
+      }).join('');
+
+      var mapsHref = ot.coord ? ('https://maps.google.com/?q=' + encodeURIComponent(String(ot.coord).replace(/\s+/g, ''))) : '';
+      var focosHtml = (ot.focos || []).map(function (f, i) {
+        var url = f.mapsUrl || ('https://maps.google.com/?q=' + f.lat + ',' + f.lon);
+        return '<a class="btn btn-map" href="' + esc(url) + '" target="_blank" rel="noopener">📍 Ir al Foco #' + (i + 1) + ' (' + esc(f.valor || '') + ')</a>';
+      }).join('');
+
+      root.innerHTML =
+        '<div class="card">' +
+          '<div class="kicker">🌾 AGROMOTOR · ORDEN ' + esc(ot.id) + '</div>' +
+          '<h1>' + esc(ot.lote) + '</h1>' +
+          '<div class="sub">Ing. Agr. ' + esc(ot.ing || 'Profesional') + (ot.mat ? ' · Mat. ' + esc(ot.mat) : '') + ' · ' + esc(ot.fecha || '') + '</div>' +
+          '<div class="grid">' +
+            '<div class="kv"><span>Cultivo</span><strong>' + esc(ot.cultivo || '—') + '</strong></div>' +
+            '<div class="kv"><span>Superficie</span><strong>' + (ot.ha ? esc(ot.ha) + ' ha' : '—') + '</strong></div>' +
+            (ot.caldo ? '<div class="kv"><span>Volumen de caldo</span><strong>' + esc(ot.caldo) + ' L/ha</strong></div>' : '') +
+            (ot.tanques ? '<div class="kv"><span>Tanques aprox.</span><strong>' + esc(ot.tanques) + '</strong></div>' : '') +
+          '</div>' +
+          (ot.ventana ? '<div class="kv" style="margin-top:.6rem"><span>🌤️ Ventana operativa</span><strong>' + esc(ot.ventana) + '</strong></div>' : '') +
+          (ot.notas ? '<div class="kv" style="margin-top:.6rem"><span>📝 Indicaciones</span><strong>' + esc(ot.notas) + '</strong></div>' : '') +
+          (mapsHref ? '<a class="btn btn-map" href="' + mapsHref + '" target="_blank" rel="noopener">🗺️ Abrir ubicación del lote en Google Maps</a>' : '') +
+          focosHtml +
+        '</div>' +
+        (prodsHtml ? '<div class="card"><div class="kicker">🧪 ORDEN DE CARGA Y DOSIS</div>' + prodsHtml + '</div>' : '') +
+        '<div class="card">' +
+          '<div class="kicker">✅ CONFIRMACIÓN DE CAMPO / PLUVIÓMETRO</div>' +
+          '<label>Estado de la tarea<select id="cf-estado">' +
+            '<option value="Ejecutada completa">✅ Ejecutada completa</option>' +
+            '<option value="En curso">🚜 En curso</option>' +
+            '<option value="Postergada por clima">🌧️ Postergada por clima (viento/lluvia)</option>' +
+            '<option value="Verificación enviada">📸 Verificación / recorrida enviada</option>' +
+          '</select></label>' +
+          '<label>Lluvia medida en pluviómetro local (mm — opcional)<input id="cf-lluvia" type="number" step="0.5" min="0" placeholder="Ej: 18"></label>' +
+          '<label>Observaciones de campo (viento, suelo, malezas, etc.)<textarea id="cf-nota" rows="3" placeholder="Ej: Aplicado de 06:30 a 10:15 con viento suave del NE."></textarea></label>' +
+          '<button type="button" id="cf-gps-btn" class="btn btn-sec">📍 Adjuntar mi ubicación GPS actual</button>' +
+          '<button type="button" id="cf-send-btn" class="btn btn-wa" style="margin-top:.65rem">📲 Enviar confirmación al Ingeniero (WhatsApp)</button>' +
+        '</div>';
+
+      document.getElementById('cf-gps-btn').onclick = function () {
+        var btn = this;
+        if (!navigator.geolocation) { btn.textContent = 'GPS no disponible en este dispositivo'; return; }
+        btn.textContent = '⏳ Obteniendo GPS...';
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          gpsCoords = pos.coords.latitude.toFixed(5) + ',' + pos.coords.longitude.toFixed(5);
+          btn.textContent = '✅ GPS adjunto (' + gpsCoords + ')';
+        }, function () {
+          btn.textContent = '⚠️ No se pudo leer GPS (continuar sin GPS)';
+        }, { enableHighAccuracy: true, timeout: 8000 });
+      };
+
+      document.getElementById('cf-send-btn').onclick = function () {
+        var estado = document.getElementById('cf-estado').value;
+        var lluvia = document.getElementById('cf-lluvia').value;
+        var nota = document.getElementById('cf-nota').value.trim();
+        var msg = [
+          '✅ *CONFIRMACIÓN DE CAMPO — ' + ot.id + '*',
+          '📍 *Lote:* ' + ot.lote,
+          '📌 *Estado:* ' + estado,
+          lluvia ? ('🌧️ *Pluviómetro local:* ' + lluvia + ' mm') : '',
+          nota ? ('📝 *Nota:* ' + nota) : '',
+          gpsCoords ? ('🗺️ *GPS de campo:* https://maps.google.com/?q=' + gpsCoords) : ''
+        ].filter(Boolean).join('\n');
+        var tel = String(ot.ingTel || '').replace(/[^\d]/g, '');
+        window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      };
+    })();
+  </script>
+</body>
+</html>

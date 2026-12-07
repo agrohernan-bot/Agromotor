@@ -3911,6 +3911,8 @@
       <div class="sv-ph" onclick="svTogglePanel(this)"><span>📤 Exportar al monitor</span><span class="sv-arr">▾</span></div>
       <div class="sv-pb">
         <button class="sv-btn sv-btn-primary sv-btn-full" onclick="svExportarShapefile()">📦 Shapefile (.zip)</button>
+        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarISOXML()" style="margin-top:5px;border-color:rgba(200,162,85,.45);color:#1E4D2B;font-weight:700" title="Estándar ISO 11783-10 compatible con John Deere, Trimble y CNH">📡 ISOXML (TASKDATA.XML)</button>
+        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svEmitirOT()" style="margin-top:5px;background:rgba(37,211,102,.12);border-color:rgba(37,211,102,.45);color:#12592B;font-weight:700">📋 Emitir Orden de Trabajo (WhatsApp)</button>
         <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarGeoJSON()" style="margin-top:5px">🌐 GeoJSON</button>
         <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarCSVPresc()" style="margin-top:5px">📊 CSV prescripción</button>
         <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarCSVMonitor()" style="margin-top:5px; background:rgba(26,107,60,.12); border-color:rgba(26,107,60,.4); color:#1a6b3c;" title="Exportar grilla punto por punto para cargadores de sembradoras">🚜 Exportar CSV Monitor (VRA)</button>
@@ -5240,7 +5242,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=220"></script>
+<script src="js/config.js?v=221"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
@@ -5275,6 +5277,7 @@ function _fsRender(res, diasTranscurridos) {
 <script src="js/dashboard-ux.js?v=85"></script>
 <script src="js/dashboard.js?v=99"></script>
 <script src="js/radar-flota.js?v=1"></script>
+<script src="js/ordenes-trabajo.js?v=1"></script>
 <script src="js/dashboard-lotes.js?v=161"></script>
 <script src="js/clientes.js?v=1"></script>
 <script src="js/lote-nuevo.js?v=100"></script>

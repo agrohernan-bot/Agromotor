@@ -1152,6 +1152,88 @@
     });
     dl(lines.join('\n'), 'prescripcion_monitor_' + hoy() + '.csv', 'text/csv');
   }
+  function generarISOXML() {
+    if (!svZonaData || !svZonaData.gridInfo || !svZonaData.gridInfo.points.length) return '';
+    var lote = _loteActivo();
+    var info = svGetActiveCropAndGroup(lote);
+    var cultivo = info.cultivo || 'Cultivo';
+    var cKey = svMapCultivoReTAA(cultivo);
+    var esFino = (cKey === 'trigo' || cKey === 'cebada' || cKey === 'soja');
+    var pts = svZonaData.gridInfo.points;
+    var cd = svZonaData.gridInfo.cellDeg || 0.0002;
+    var minLat = Infinity, minLon = Infinity, maxLat = -Infinity, maxLon = -Infinity;
+    pts.forEach(function (p) {
+      if (p[1] < minLat) minLat = p[1];
+      if (p[1] > maxLat) maxLat = p[1];
+      if (p[0] < minLon) minLon = p[0];
+      if (p[0] > maxLon) maxLon = p[0];
+    });
+    var cols = Math.max(1, Math.round((maxLon - minLon) / cd) + 1);
+    var rows = Math.max(1, Math.round((maxLat - minLat) / cd) + 1);
+    var areaM2 = svLoteGeoJSON && typeof turf !== 'undefined' ? Math.round(turf.area(svLoteGeoJSON)) : 0;
+    var escXml = function (s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+
+    var tznXml = '';
+    for (var z = 0; z < svZonaData.k; z++) {
+      var semVal = +(document.getElementById('sv-sem-' + z) || { value: 0 }).value || 0;
+      // ISO 11783-10 DDI 0006 (mg/m2 -> kg/ha * 100) o 000B (seeds/m2 * 10000)
+      var semDdi = esFino ? '0006' : '000B';
+      var semIsoVal = esFino ? Math.round(semVal * 100) : Math.round(semVal * 10000);
+      tznXml += '      <TZN A="' + (z + 1) + '" B="' + escXml(ZONE_NAMES[z] || ('Zona ' + (z + 1))) + '">\n';
+      tznXml += '        <PDV A="' + semDdi + '" B="' + semIsoVal + '" C="PDT1"/>\n';
+      svPlanFertilizantes.forEach(function (f, fi) {
+        var fVal = +(document.getElementById('sv-fer-' + f.nutriente + '-' + z) || { value: 0 }).value || 0;
+        tznXml += '        <PDV A="0006" B="' + Math.round(fVal * 100) + '" C="PDT' + (fi + 2) + '"/>\n';
+      });
+      tznXml += '      </TZN>\n';
+    }
+
+    var pdtXml = '  <PDT A="PDT1" B="Semilla ' + escXml(cultivo) + '"/>\n';
+    svPlanFertilizantes.forEach(function (f, fi) {
+      pdtXml += '  <PDT A="PDT' + (fi + 2) + '" B="' + escXml(f.producto || f.nutriente) + '"/>\n';
+    });
+
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<ISO11783_TaskFile VersionMajor="4" VersionMinor="2" ManagementSoftwareManufacturer="AgroMotor" ManagementSoftwareVersion="2.0" DataTransferOrigin="1">\n' +
+      pdtXml +
+      '  <PFD A="PFD1" C="' + escXml((lote && lote.nombre) || 'Lote AgroMotor') + '" D="' + areaM2 + '"/>\n' +
+      '  <TSK A="TSK1" B="Prescripcion ' + escXml(cultivo) + ' ' + hoy() + '" E="PFD1" G="1">\n' +
+      '    <GRD A="' + minLat.toFixed(7) + '" B="' + minLon.toFixed(7) + '" C="' + cd.toFixed(7) + '" D="' + cd.toFixed(7) + '" E="' + cols + '" F="' + rows + '" G="GRD00001" I="1"/>\n' +
+      tznXml +
+      '  </TSK>\n' +
+      '</ISO11783_TaskFile>\n';
+  }
+  function exportarISOXML() {
+    var xml = generarISOXML();
+    if (!xml) return;
+    dl(xml, 'TASKDATA_' + hoy() + '.XML', 'application/xml');
+  }
+  function emitirOTVariable() {
+    if (!svZonaData || typeof window.amOTAbrirModal !== 'function') return;
+    var lote = _loteActivo();
+    var info = svGetActiveCropAndGroup(lote);
+    var cKey = svMapCultivoReTAA(info.cultivo);
+    var esFino = (cKey === 'trigo' || cKey === 'cebada' || cKey === 'soja');
+    var area = svLoteGeoJSON && typeof turf !== 'undefined' ? (turf.area(svLoteGeoJSON) / 10000) : 0;
+    var prods = [];
+    for (var z = 0; z < svZonaData.k; z++) {
+      var semVal = +(document.getElementById('sv-sem-' + z) || { value: 0 }).value || 0;
+      prods.push({
+        nombre: 'Semilla ' + (info.cultivo || '') + ' (' + (ZONE_NAMES[z] || ('Zona ' + (z + 1))) + ')',
+        dosis: semVal,
+        unidad: esFino ? 'kg/ha' : 'sem/m²',
+        sigla: 'VRA'
+      });
+    }
+    window.amOTAbrirModal({
+      tipo: 'siembra-variable',
+      loteNombre: (lote && lote.nombre) || 'Lote',
+      cultivo: info.cultivo || '',
+      superficieHa: area ? Math.round(area * 10) / 10 : '',
+      productos: prods,
+      notas: 'Prescripción variable (' + svZonaData.k + ' ambientes). Adjuntar TASKDATA.XML / Shapefile en monitor.'
+    });
+  }
   function exportarShapefile() {
     if (!svZonaData) return;
     var geojson = { type: 'FeatureCollection', features: _features() };
@@ -1220,6 +1302,9 @@
   window.svExportarCSVPresc = function () { exportarCSVPresc(); };
   window.svExportarCSVMonitor = function () { exportarCSVMonitor(); };
   window.svExportarShapefile= function () { exportarShapefile(); };
+  window.svExportarISOXML  = function () { exportarISOXML(); };
+  window.svGenerarISOXML   = function () { return generarISOXML(); };
+  window.svEmitirOT        = function () { emitirOTVariable(); };
   window.svTogglePanel     = function (h) { svTogglePanel(h); };
   
   // Getter y Setter de svZonaData para testing

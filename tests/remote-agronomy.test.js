@@ -336,3 +336,59 @@ test('api/ndvi calcula indices multiespectrales (NDMI/NDRE) y detecta focos GPS 
   assert.ok(focos[0].mapsUrl.includes('-32.495000,-58.265000'));
   assert.equal(focos[1].valor, 0.42);
 });
+
+test('ordenes de trabajo genera OT, link de campo decodificable, WhatsApp y registra en Bitacora', () => {
+  const ls = makeStorage();
+  let bitEntrada = null;
+  let guardado = false;
+  const lote = {
+    id: 'l-ot',
+    nombre: 'Lote La Loma',
+    data: { cultivo: 'soja', superficie: 120, coord: '-32.49,-58.26', clienteNombre: 'Estancia Norte' }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    TextEncoder, TextDecoder, Buffer, encodeURIComponent,
+    localStorage: ls,
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { guardado = true; },
+    amBitacoraAgregar: (e) => { bitEntrada = e; },
+    AM_PERFIL: { nombre_completo: 'Ing. Hernan Ferrari', matricula: 'MP 1234', telefono: '5493442000000' },
+    location: { origin: 'https://agromotor.com.ar' },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ordenes-trabajo.js'), 'utf8'), ctx);
+
+  const ot = ctx.amOTCrear({
+    tipo: 'pulverizacion',
+    caldoLha: 70,
+    tanques: 3,
+    destinatarioNombre: 'Carlos Aplicador',
+    destinatarioTel: '5493442111222',
+    ventanaOptima: 'Mañana 06:00 a 10:30 (viento 9 km/h)',
+    productos: [
+      { nombre: 'Glifosato 48%', dosis: 2.5, unidad: 'L/ha', sigla: 'SL', total: '300 L', porTanque: '100 L' },
+      { nombre: 'Cletodim 24%', dosis: 0.8, unidad: 'L/ha', sigla: 'EC', total: '96 L', porTanque: '32 L' }
+    ]
+  });
+
+  assert.ok(ot.id.startsWith('OT-'));
+  assert.equal(guardado, true);
+  assert.equal(lote.data.ordenesTrabajo.length, 1);
+  assert.ok(ot.fieldUrl.startsWith('https://agromotor.com.ar/campo.html#d='));
+  const decoded = ctx.amOTUtils.fromBase64Url(ot.fieldUrl.split('#d=')[1]);
+  assert.equal(decoded.lote, 'Lote La Loma');
+  assert.equal(decoded.prods.length, 2);
+  assert.equal(decoded.ing, 'Ing. Hernan Ferrari');
+
+  const wa = ctx.amOTBuildWhatsAppText(ot, ot.fieldUrl);
+  assert.ok(wa.includes('Glifosato 48%'));
+  assert.ok(wa.includes('campo.html#d='));
+  assert.ok(bitEntrada && bitEntrada.tipo === 'fitosanitario');
+
+  const okEjec = ctx.amOTMarcarEjecutada(ot.id, 'Aplicado sin deriva');
+  assert.equal(okEjec, true);
+  assert.equal(lote.data.ordenesTrabajo[0].estado, 'ejecutada');
+});

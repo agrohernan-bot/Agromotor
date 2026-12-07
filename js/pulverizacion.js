@@ -835,6 +835,40 @@ function pulvRenderDetalleProductos(productos, ha, volha, autonomia) {
   }).join('') + '</div>';
 }
 
+window.pulvEmitirOTDesdeCaldo = function() {
+  if (typeof window.amOTAbrirModal !== 'function') return;
+  var lote = pulvGetLoteActivo();
+  var ha = parseFloat(pulvGetValue('c-ha')) || (lote && lote.data && parseFloat(lote.data.superficie)) || 0;
+  var volha = parseFloat(pulvGetValue('c-volha')) || 60;
+  var tanq = parseFloat(pulvGetValue('c-tanque')) || 3000;
+  var autonomia = volha > 0 ? (tanq / volha) : 0;
+  var tanques = autonomia > 0 && ha > 0 ? Math.ceil((ha / autonomia) * 10) / 10 : 0;
+  var prods = (caldoMezclaSeleccionada || []).map(function(p) {
+    var c = pulvCantidadProductoCaldo(p, ha, volha, autonomia);
+    return {
+      nombre: p.nombre,
+      dosis: p.dosis,
+      unidad: p.unidad || 'L/ha',
+      sigla: p.sigla || p.formulacion || '',
+      total: c.total ? (pulvFmtNumero(c.total) + ' ' + c.unidad) : '',
+      porTanque: c.tanque ? (pulvFmtNumero(c.tanque) + ' ' + c.unidad) : ''
+    };
+  });
+  var semEl = document.getElementById('sem-title');
+  var ventana = semEl ? semEl.textContent.trim() : 'Verificar viento <15 km/h y HR >55%';
+  window.amOTAbrirModal({
+    tipo: 'pulverizacion',
+    loteNombre: (lote && lote.nombre) || pulvGetValue('reg-lote') || 'Lote',
+    cultivo: (lote && lote.data && lote.data.cultivo) || pulvGetValue('reg-cultivo') || '',
+    superficieHa: ha,
+    caldoLha: volha,
+    tanques: tanques,
+    productos: prods,
+    ventanaOptima: ventana,
+    coord: (lote && lote.data && lote.data.coord) || ''
+  });
+};
+
 function pulvRenderMezclaCaldo() {
   var cont = document.getElementById('pc-mix-list');
   if (!cont) return;
@@ -1036,6 +1070,10 @@ function calcCaldo() {
   }
 
   pulvRenderDetalleProductos(productosCalc, ha, volha, autonomia);
+  var _otBody = pulvEl('pc-detalle-body') || document.getElementById('pc-detalle-body');
+  if (_otBody && productosCalc.length > 0 && ha > 0) {
+    _otBody.innerHTML += '<div style="margin-top:.75rem;display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" onclick="window.pulvEmitirOTDesdeCaldo&&window.pulvEmitirOTDesdeCaldo()" class="btn btn-p" style="flex:1;font-size:.78rem">📋 Emitir Orden de Trabajo (WhatsApp / Link Campo / PDF)</button></div>';
+  }
 
   // Alertas de concentración
   const alBox = pulvEl('caldo-alerta-box');
