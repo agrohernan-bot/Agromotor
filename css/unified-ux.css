@@ -1,0 +1,179 @@
+/* ═══════════════════════════════════════════════════════════════
+   AGROMOTOR — unified-ux.css
+   Shell Contextual Unificado + Cohesión Visual para los 15 Módulos
+   Mantiene la experiencia dentro de la nueva UX de lote sin
+   resucitar la barra clásica de 26 pestañas ni romper contrastes.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Control de visibilidad de la barra clásica de pestañas ── */
+body.dl-modo-nuevo.dl-en-modulo .module-nav {
+  display: none !important;
+}
+body.dl-modo-nuevo.dl-en-modulo.dl-nav-visible .module-nav {
+  display: block !important;
+  animation: dlFadeIn .18s ease;
+}
+
+/* Ocultar botones flotantes redundantes cuando el topbar unificado está activo */
+body.dl-en-modulo #btn-volver-dash,
+body.dl-en-modulo #btn-pdf-modulo {
+  display: none !important;
+}
+
+/* ── Barra contextual unificada arriba de cada módulo ── */
+.dl-mod-topbar {
+  position: sticky;
+  top: 8px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin: .9rem 1.25rem .4rem;
+  padding: .68rem .95rem;
+  background: linear-gradient(135deg, rgba(14, 34, 22, .96) 0%, rgba(22, 50, 34, .96) 100%);
+  border: 1px solid rgba(109, 191, 130, .34);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .34);
+  backdrop-filter: blur(10px);
+  color: #F5F0E6;
+}
+.dl-mod-topbar.hidden {
+  display: none !important;
+}
+
+.dl-mtb-left,
+.dl-mtb-ctx,
+.dl-mtb-actions {
+  display: flex;
+  align-items: center;
+  gap: .42rem;
+  flex-wrap: wrap;
+}
+
+.dl-mtb-back {
+  background: linear-gradient(135deg, #2A6D4E, #1E4D2B);
+  color: #F5F0E6;
+  border: 1px solid rgba(109, 191, 130, .5);
+  border-radius: 9px;
+  padding: .44rem .88rem;
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .12s ease, background .15s ease, box-shadow .15s ease;
+}
+.dl-mtb-back:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #33825D, #255E35);
+  box-shadow: 0 4px 14px rgba(42, 109, 78, .38);
+}
+
+.dl-mtb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .24rem .62rem;
+  border-radius: 999px;
+  font-size: .71rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(245, 240, 230, .9);
+}
+.dl-mtb-lote {
+  background: rgba(200, 162, 85, .18);
+  border-color: rgba(200, 162, 85, .44);
+  color: #F4D694;
+}
+.dl-mtb-mod {
+  background: rgba(109, 191, 130, .18);
+  border-color: rgba(109, 191, 130, .4);
+  color: #A8E6BB;
+}
+
+.dl-mtb-btn {
+  background: rgba(255, 255, 255, .08);
+  color: #F5F0E6;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 8px;
+  padding: .36rem .68rem;
+  font-family: inherit;
+  font-size: .73rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.dl-mtb-btn:hover {
+  background: rgba(200, 162, 85, .2);
+  border-color: rgba(200, 162, 85, .48);
+  color: #F4D694;
+}
+
+/* ── Envoltorio visual cohesivo para todos los módulos abiertos desde un lote ── */
+body.dl-en-modulo main {
+  max-width: 1240px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-bottom: 3rem;
+}
+
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) {
+  margin: .65rem 1.25rem 1.5rem;
+  padding: 1.35rem 1.4rem 1.8rem;
+  background: linear-gradient(180deg, rgba(16, 36, 24, .74) 0%, rgba(12, 27, 18, .86) 100%);
+  border: 1px solid rgba(109, 191, 130, .2);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .28);
+}
+
+/* Títulos unificados con la tipografía editorial de Mis Lotes */
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .module-title {
+  color: #F5F0E6;
+  letter-spacing: -.01em;
+}
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .module-title em {
+  color: #7ED495;
+}
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .module-subtitle {
+  color: rgba(237, 224, 196, .72);
+}
+
+/* Tarjetas internas armonizadas (alto contraste legible garantizado en todos los módulos) */
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .card,
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .panel-card {
+  background: #FAF7F0;
+  border: 1px solid rgba(109, 191, 130, .28);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+}
+
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) .card-title {
+  color: #163322;
+}
+
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) input:focus,
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) select:focus,
+body.dl-en-modulo .module-panel.active:not(#mod-lotes) textarea:focus {
+  border-color: #2A7A4A !important;
+  box-shadow: 0 0 0 3px rgba(42, 122, 74, .18) !important;
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .dl-mod-topbar {
+    margin: .55rem .65rem .3rem;
+    padding: .58rem .72rem;
+    top: 4px;
+  }
+  .dl-mtb-ctx {
+    order: 3;
+    width: 100%;
+  }
+  body.dl-en-modulo .module-panel.active:not(#mod-lotes) {
+    margin: .45rem .65rem 1.2rem;
+    padding: 1rem .9rem 1.4rem;
+    border-radius: 14px;
+  }
+}

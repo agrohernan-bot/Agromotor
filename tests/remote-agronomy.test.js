@@ -489,3 +489,190 @@ test('asistente IA incluye contexto multi-lote del Radar de Flota y Sentinel-2 m
   assert.ok(texto.includes('CARTERA COMPLETA (2 lotes'));
   assert.ok(texto.includes('Lote Loma Alta'));
 });
+
+test('cultivares cvActualizar no lanza ReferenceError por scope de lote en cvRenderReTAA', () => {
+  const els = {
+    'cv-cultivo': makeEl('cv-cultivo', { value: 'Soja' }),
+    'cv-fecha': makeEl('cv-fecha', { value: '2026-11-15' }),
+    'cv-retaa-card': makeEl('cv-retaa-card'),
+    'cv-retaa-dens-edit': makeEl('cv-retaa-dens-edit'),
+    'cv-calc-result': makeEl('cv-calc-result'),
+  };
+  const lote = {
+    id: 'l-cv',
+    nombre: 'La Pocha',
+    data: { coord: '-31.8,-58.4', cultivo: 'Soja', semillaPMS: 160, semillaPG: 92, semillaLogro: 85 }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    gv: (id) => (els[id] ? els[id].value : ''),
+    $: (id) => els[id] || makeEl(id),
+    parsCoord: (s) => s.split(',').map(Number),
+    amGetLoteActivo: () => lote,
+    amGrupoPorCultivo: () => 'verano',
+    amGuardarLotesEstado: () => {},
+    AM_RETAA: {
+      calcular: () => ({
+        subregion: { nombre: 'NEA' }, campania: '2025/26', informe: 'ReTAA',
+        densidad: { valor: 65, ajustada: 68, fuente: '◉', fuenteLabel: 'Observado' },
+        unidad: 'kg/ha', fertilN: 0, fertilP: 20, nota: 'OK', esFallback: false
+      }),
+      renderTendencia: () => {}
+    },
+    document: {
+      activeElement: els['cv-retaa-dens-edit'], // fuerza no entrar al if(edit && activeElement !== edit)
+      getElementById: (id) => els[id] || null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares.js'), 'utf8'), ctx);
+
+  assert.doesNotThrow(() => ctx.cvActualizar());
+});
+
+test('nav normaliza select de cultivo y evita heredar fecha de Fina al abrir Planificacion Gruesa', () => {
+  const cvCult = makeEl('cv-cultivo', {
+    value: '',
+    options: [
+      { value: 'Soja', textContent: 'Soja' },
+      { value: 'Maíz', textContent: 'Maíz' },
+      { value: 'Trigo', textContent: 'Trigo' },
+      { value: 'Sorgo', textContent: 'Sorgo' },
+    ]
+  });
+  const cvFecha = makeEl('cv-fecha', { value: '' });
+  const els = {
+    'cv-cultivo': cvCult,
+    'cv-fecha': cvFecha,
+    'mod-cultivares': makeEl('mod-cultivares', { children: [{}] }),
+    'btn-volver-dash': makeEl('btn-volver-dash'),
+  };
+  const lote = {
+    id: 'pocha',
+    nombre: 'La Pocha',
+    data: {
+      cultivo: 'Trigo',
+      fechaSiembra: '2026-06-16',
+      planificacionSiembra: {
+        invierno: { cultivo: 'Trigo', fechaSiembraConf: '2026-06-16' },
+        verano: { cultivo: 'soja 2ª' } // sin fecha aún en Gruesa
+      }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout() { return 1; }, clearTimeout() {}, scrollTo() {},
+    amGetLoteActivo: () => lote,
+    dlGetSeccionAbierta: () => 'plangruesa',
+    amGetContextoCampania: () => ({ cultivo: 'soja 2ª', cultivoLabel: 'soja 2ª', fechaSiembra: '2026-06-16', grupo: 'verano' }),
+    document: {
+      scripts: [
+        { src: '/js/densidad-retaa-db.js' },
+        { src: '/js/densidad-retaa.js' },
+        { src: '/js/cultivares.js' },
+        { src: '/js/cultivares-extra.js' }
+      ],
+      body: makeEl('body'),
+      documentElement: makeEl('html'),
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      dispatchEvent() {},
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8'), ctx);
+
+  ctx.switchMod('cultivares');
+  assert.equal(cvCult.value, 'Soja');
+  assert.equal(cvFecha.value, ''); // no heredó 2026-06-16 (Trigo) a Gruesa
+});
+
+test('shell unificado mantiene nueva UX al abrir modulo y dlVolverAnterior limpia modal-open y overlays', () => {
+  const mkNode = (id) => {
+    const cls = new Set();
+    return {
+      id, innerHTML: '', textContent: '', value: '', style: { overflow: 'hidden' }, dataset: {}, children: [],
+      firstChild: null,
+      insertBefore(node) { this.children.unshift(node); this.firstChild = node; els[node.id] = node; return node; },
+      remove() { this._removed = true; },
+      classList: {
+        add(...a) { a.forEach((x) => cls.add(x)); },
+        remove(...a) { a.forEach((x) => cls.delete(x)); },
+        toggle(x, f) { if (f === undefined) { cls.has(x) ? cls.delete(x) : cls.add(x); } else if (f) cls.add(x); else cls.delete(x); },
+        contains(x) { return cls.has(x); }
+      }
+    };
+  };
+  const body = mkNode('body');
+  const html = mkNode('html');
+  const main = mkNode('main');
+  const modLotes = mkNode('mod-lotes');
+  const amModal = mkNode('am-modal');
+  const btnVolver = mkNode('btn-volver-dash');
+  const els = { 'mod-lotes': modLotes, 'am-modal': amModal, 'btn-volver-dash': btnVolver };
+  const lote = {
+    id: 'pocha-1',
+    nombre: 'La Pocha',
+    data: { coord: '-31.8,-58.4', cultivo: 'Soja', superficie: 120, planificacionSiembra: { verano: { cultivo: 'Soja' } } }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout() { return 1; }, clearTimeout() {},
+    scrollTo() {},
+    AM_LOTES: [lote],
+    AM_LOTE_ACTIVO: 'pocha-1',
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => {},
+    switchMod: () => {},
+    document: {
+      body,
+      documentElement: html,
+      getElementById: (id) => els[id] || null,
+      querySelector: (sel) => (sel === 'main' ? main : null),
+      querySelectorAll: () => [],
+      createElement: (tag) => mkNode(tag),
+      addEventListener() {},
+    },
+    addEventListener() {},
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8'), ctx);
+
+  ctx.dlInit();
+  ctx.dlAbrirLote('pocha-1');
+  ctx.dlAbrirSeccion('plangruesa');
+  ctx.dlAbrirModulo('cultivares', 'pocha-1');
+
+  // Debe permanecer en nueva UX con dl-en-modulo y topbar contextual
+  assert.equal(body.classList.contains('dl-modo-nuevo'), true);
+  assert.equal(body.classList.contains('dl-en-modulo'), true);
+  assert.equal(body.classList.contains('dl-modo-clasico'), false);
+  assert.ok(els['dl-mod-topbar'], 'debe crear topbar unificado #dl-mod-topbar');
+  assert.ok(els['dl-mod-topbar'].innerHTML.includes('La Pocha'));
+  assert.ok(els['dl-mod-topbar'].innerHTML.includes('Volver a Planificación Gruesa'));
+
+  // Simular bloqueo por modal-open + overflow hidden antes de volver
+  body.classList.add('modal-open');
+  html.classList.add('modal-open');
+  body.style.overflow = 'hidden';
+  amModal.classList.remove('hidden');
+
+  ctx.dlVolverAnterior();
+  assert.equal(body.classList.contains('modal-open'), false);
+  assert.equal(html.classList.contains('modal-open'), false);
+  assert.equal(body.style.overflow, '');
+  assert.equal(amModal.classList.contains('hidden'), true);
+  assert.equal(body.classList.contains('dl-en-modulo'), false);
+  assert.equal(modLotes.classList.contains('active'), true);
+});

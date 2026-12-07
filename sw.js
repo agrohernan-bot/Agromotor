@@ -26,6 +26,7 @@ const ASSETS_LOCAL = [
   './css/clientes.css',
   './css/lote-nuevo.css',
   './css/siembra-variable.css',
+  './css/unified-ux.css',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

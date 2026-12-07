@@ -1248,9 +1248,7 @@ window.amActualizarBadgesLote = function() {
   // Re-ejecutar cvActualizar si el módulo cultivares está activo
   if (typeof cvActualizar === 'function') {
     const modCv = document.getElementById('mod-cultivares');
-    if (modCv && !modCv.classList.contains('hidden') && modCv.style.display !== 'none') {
-      cvActualizar();
-    }
+    if (modCv && modCv.classList.contains('active')) { try { cvActualizar(); } catch (_) {} }
   }
 };
 

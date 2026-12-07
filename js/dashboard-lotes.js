@@ -2776,9 +2776,100 @@
     window.dlAbrirModulo('fen-seg', loteId);
   };
 
+  function _limpiarOverlaysYScroll() {
+    if (typeof window.amCerrarModalNavegacion === 'function') {
+      try { window.amCerrarModalNavegacion(); } catch (_) {}
+    }
+    var amMod = document.getElementById('am-modal');
+    if (amMod) { amMod.classList.add('hidden'); amMod.style.opacity = ''; amMod.style.transform = ''; }
+    var hrac = document.getElementById('pulv-hrac-modal');
+    if (hrac) hrac.classList.add('hidden');
+    document.querySelectorAll('.am-modal-backdrop').forEach(function (el) { el.remove(); });
+    document.documentElement.classList.remove('modal-open', 'am-modal-open');
+    document.body.classList.remove('modal-open', 'am-modal-open');
+    document.body.style.overflow = '';
+  }
+
+  function _ocultarTopbarModulo() {
+    var bar = document.getElementById('dl-mod-topbar');
+    if (bar) bar.classList.add('hidden');
+    document.body.classList.remove('dl-en-modulo', 'dl-nav-visible');
+  }
+
+  var _MOD_LABELS = {
+    cultivares: 'Cultivares (RECSO/INTA)',
+    siembra: 'Siembra',
+    suelo: 'Suelo',
+    hidrico: 'Balance Hídrico',
+    nutricion: 'Nutrición',
+    rotacion: 'Rotación',
+    economia: 'Economía',
+    cosecha: 'Cosecha',
+    maquinaria: 'Maquinaria',
+    plagas: 'Plagas',
+    'alerta-sanitaria': 'Enfermedades',
+    pulverizacion: 'Pulverización',
+    'siembra-variable': 'Siembra Variable',
+    mapa: 'Mapa Satelital',
+    'donde-comprar': 'Dónde Comprar',
+    asistente: 'Asistente IA',
+    'fen-plan': 'Fenología · Planificación',
+    'fen-seg': 'Fenología · Seguimiento',
+    malezas: 'Malezas',
+    bitacora: 'Bitácora',
+    'huella-carbono': 'Huella de Carbono',
+    'hist-campanas': 'Historial de Campañas',
+    dashboard: 'Centro de Decisiones'
+  };
+
+  function _renderTopbarModulo(mod) {
+    var main = document.querySelector('main');
+    if (!main || mod === 'lotes') { _ocultarTopbarModulo(); return; }
+    var bar = document.getElementById('dl-mod-topbar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'dl-mod-topbar';
+      bar.className = 'dl-mod-topbar';
+      main.insertBefore(bar, main.firstChild);
+    }
+    var ctx = _modContext || {};
+    var lote = getLote(ctx.loteId) || (typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
+    var d = (lote && lote.data) || {};
+    var grupo = ctx.grupo || (ctx.secKey === 'planfina' ? 'invierno' : ctx.secKey === 'plangruesa' ? 'verano' : '');
+    var planG = grupo && d.planificacionSiembra ? d.planificacionSiembra[grupo] : null;
+    var cultivo = (planG && planG.cultivo) || d.cultivo || '';
+    var grupoTag = grupo === 'verano' ? 'Gruesa' : grupo === 'invierno' ? 'Fina' : '';
+    var tituloVolver = ctx.secKey && lote ? tituloSeccion(lote, ctx.secKey) : (lote ? lote.nombre : 'Mis Lotes');
+    var modLabel = _MOD_LABELS[mod] || mod;
+    var sup = d.superficie ? (Math.round(parseFloat(d.superficie) * 10) / 10 + ' ha') : '';
+
+    bar.className = 'dl-mod-topbar';
+    bar.innerHTML =
+      '<div class="dl-mtb-left">' +
+        '<button type="button" class="dl-mtb-back" onclick="window.dlVolverAnterior()">← Volver a ' + esc(tituloVolver) + '</button>' +
+      '</div>' +
+      '<div class="dl-mtb-ctx">' +
+        (lote ? '<span class="dl-mtb-pill dl-mtb-lote">📂 ' + esc(lote.nombre) + '</span>' : '') +
+        (cultivo ? '<span class="dl-mtb-pill">🌱 ' + esc(cultivo) + (grupoTag ? ' · ' + grupoTag : '') + '</span>' : '') +
+        (sup ? '<span class="dl-mtb-pill">' + esc(sup) + '</span>' : '') +
+        '<span class="dl-mtb-pill dl-mtb-mod">' + esc(modLabel) + '</span>' +
+      '</div>' +
+      '<div class="dl-mtb-actions">' +
+        '<button type="button" class="dl-mtb-btn" onclick="window.amExportarPDFModulo&&window.amExportarPDFModulo()" title="Exportar PDF de este módulo">📄 PDF</button>' +
+        '<button type="button" class="dl-mtb-btn" onclick="window.dlToggleNavClasica&&window.dlToggleNavClasica()" title="Mostrar u ocultar barra de todos los módulos">☰ Módulos</button>' +
+        '<button type="button" class="dl-mtb-btn" onclick="window.dlVolverNueva&&window.dlVolverNueva()" title="Ir a Mis Lotes">🏠 Lotes</button>' +
+      '</div>';
+  }
+
+  window.dlToggleNavClasica = function () {
+    document.body.classList.toggle('dl-nav-visible');
+  };
+
   window.dlVolverAnterior = function () {
     var ctx = _modContext || {};
-    document.body.classList.remove('dl-modo-clasico');
+    _limpiarOverlaysYScroll();
+    _ocultarTopbarModulo();
+    document.body.classList.remove('dl-modo-clasico', 'dl-en-modulo', 'dl-nav-visible');
     document.body.classList.add('dl-modo-nuevo');
 
     document.querySelectorAll('.module-panel').forEach(function (p) {
@@ -2802,7 +2893,14 @@
     if (btnVolver) btnVolver.classList.add('hidden');
     var btnPDF = document.getElementById('btn-pdf-modulo');
     if (btnPDF) btnPDF.classList.add('hidden');
-    renderPanel();
+    try {
+      renderPanel();
+    } catch (e) {
+      console.error('[AgroMotor] Error al volver al panel anterior:', e);
+      _seccionAbierta = null;
+      try { renderPanel(); } catch (_) {}
+    }
+    try { window.scrollTo(0, 0); } catch (_) {}
   };
 
   window.dlEditarLote = function (loteId) {
@@ -2908,7 +3006,9 @@
 
   // Volver a la nueva UX desde cualquier módulo
   window.dlVolverNueva = function () {
-    document.body.classList.remove('dl-modo-clasico');
+    _limpiarOverlaysYScroll();
+    _ocultarTopbarModulo();
+    document.body.classList.remove('dl-modo-clasico', 'dl-en-modulo', 'dl-nav-visible');
     document.body.classList.add('dl-modo-nuevo');
     // Activar mod-lotes directamente (bypass amTieneAcceso)
     document.querySelectorAll('.module-panel').forEach(function (p) {
@@ -3181,24 +3281,39 @@
   // Se ejecuta en init() una vez que switchMod está disponible
   function patchSwitchMod() {
     var _orig = window.switchMod;
-    if (typeof _orig !== 'function') return;
-    window.switchMod = function (mod) {
+    if (typeof _orig !== 'function' || _orig._dlPatched) return;
+    var wrapped = function (mod) {
       if (mod === 'lotes') {
         window.dlVolverNueva();
         return;
-      } else {
-        document.body.classList.remove('dl-modo-nuevo');
-        document.body.classList.add('dl-modo-clasico');
       }
+      _limpiarOverlaysYScroll();
+      // Mantener la nueva UX unificada sin resucitar la barra clásica de 26 pestañas
+      document.body.classList.remove('dl-modo-clasico', 'dl-nav-visible');
+      document.body.classList.add('dl-modo-nuevo', 'dl-en-modulo');
       var res = _orig.apply(this, arguments);
+      // Si amTieneAcceso bloqueó y abrió modal, ocultar topbar hasta que cierre
+      var amMod = document.getElementById('am-modal');
+      var bloqueado = amMod && !amMod.classList.contains('hidden');
+      if (!bloqueado) {
+        _renderTopbarModulo(mod);
+      }
       actualizarBotonVolver(mod);
+      try { window.scrollTo(0, 0); } catch (_) {}
       return res;
     };
+    wrapped._dlPatched = true;
+    window.switchMod = wrapped;
   }
 
   function actualizarBotonVolver(mod) {
     var btnVolver = document.getElementById('btn-volver-dash');
     if (!btnVolver) return;
+    // Cuando el topbar unificado está visible, ocultar el botón flotante redundante
+    if (document.body.classList.contains('dl-en-modulo') && document.getElementById('dl-mod-topbar')) {
+      btnVolver.classList.add('hidden');
+      return;
+    }
     if (mod === 'dashboard' || mod === 'lotes') {
       btnVolver.classList.add('hidden');
       return;
@@ -3209,5 +3324,7 @@
     btnVolver.title = _modContext && _modContext.secKey ? 'Volver al hub anterior' : 'Volver a Mis Lotes';
     btnVolver.onclick = function () { window.dlVolverAnterior(); };
   }
+
+  window.dlRenderTopbarModulo = _renderTopbarModulo;
 
 })();

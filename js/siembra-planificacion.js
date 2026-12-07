@@ -308,7 +308,8 @@
     // Calculamos qué mes corresponde a dispIni para etiquetar
     var etiquetas = [];
     var mesAct = null;
-    for (var offset = 0; offset <= span; offset += Math.floor(span / 5)) {
+    var stepSpan = Math.max(1, Math.floor(span / 5));
+    for (var offset = 0; offset <= span; offset += stepSpan) {
       var doyMes = dispIni + offset;
       // Convertir DOY a mes (aproximado, sin considerar año bisiesto)
       var mesReal = 0;

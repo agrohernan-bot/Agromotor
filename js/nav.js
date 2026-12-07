@@ -48,6 +48,7 @@ function amCargarModulo(archivo, callback) {
   };
   script.onerror = function() {
     console.error('Error cargando modulo:', archivo);
+    if (callback) callback();
   };
   document.head.appendChild(script);
 }
@@ -122,7 +123,9 @@ function amCerrarModalNavegacion() {
   }
   document.documentElement.classList.remove('modal-open', 'am-modal-open');
   document.body.classList.remove('modal-open', 'am-modal-open');
+  document.body.style.overflow = '';
 }
+window.amCerrarModalNavegacion = amCerrarModalNavegacion;
 
 function _activarModulo(mod) {
   // Sincronizar master inputs (s-cultivo y s-fecha) con el contexto de la planificación antes de activar el módulo
@@ -156,7 +159,7 @@ function _activarModulo(mod) {
   // Mostrar/ocultar botón "Volver al Dashboard"
   var btnVolver = document.getElementById('btn-volver-dash');
   if (btnVolver) {
-    if (mod === 'dashboard' || mod === 'lotes') btnVolver.classList.add('hidden');
+    if (mod === 'dashboard' || mod === 'lotes' || (document.body.classList.contains('dl-en-modulo') && document.getElementById('dl-mod-topbar'))) btnVolver.classList.add('hidden');
     else btnVolver.classList.remove('hidden');
   }
 
@@ -358,20 +361,64 @@ function _activarModulo(mod) {
     return '';
   };
   // destId: ID del select destino. Si el elemento no existe, no hace nada.
+  var _normTxt = function(v) {
+    return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  };
+  var _asignarSelectCultivo = function(sel, rawVal) {
+    if (!sel) return;
+    var norm = _normTxt(rawVal);
+    if (!norm) return;
+    var base = norm.indexOf('soja') >= 0 ? 'soja'
+      : norm.indexOf('maiz') >= 0 ? 'maiz'
+      : norm.indexOf('trigo') >= 0 ? 'trigo'
+      : norm.indexOf('girasol') >= 0 ? 'girasol'
+      : norm.indexOf('cebada') >= 0 ? 'cebada'
+      : norm.indexOf('sorgo') >= 0 ? 'sorgo'
+      : norm.indexOf('colza') >= 0 ? 'colza'
+      : norm;
+    var opts = sel.options ? Array.prototype.slice.call(sel.options) : [];
+    var match = opts.find(function(o) { return _normTxt(o.value) === norm; })
+      || opts.find(function(o) { return _normTxt(o.value) === base; })
+      || opts.find(function(o) { return _normTxt(o.textContent) === base; });
+    if (match) {
+      sel.value = match.value;
+    } else if (!opts.length) {
+      sel.value = rawVal;
+    }
+  };
   var _syncCultivo = function(destId) {
     var d = document.getElementById(destId);
     if (!d) return;
     var ctx = amGetContextoPlanificacion();
-    if (ctx && ctx.cultivo) {
-      d.value = ctx.cultivo;
-    } else {
-      d.value = _getMasterCultivo();
-    }
+    var targetVal = (ctx && ctx.cultivo) ? ctx.cultivo : _getMasterCultivo();
+    _asignarSelectCultivo(d, targetVal);
   };
   var _syncFecha = function(destId) {
     var d = document.getElementById(destId);
     if (!d) return;
     var ctx = amGetContextoPlanificacion();
+    if (ctx && ctx.grupo) {
+      var lote = ctx.lote || (typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null);
+      var planG = lote && lote.data && lote.data.planificacionSiembra && lote.data.planificacionSiembra[ctx.grupo];
+      var siemG = lote && lote.data && lote.data.siembraRealizada && lote.data.siembraRealizada[ctx.grupo];
+      var fechaGrupo = (siemG && siemG.fecha) || (planG && (planG.fechaSiembraConf || planG.fechaSiembraPlan)) || '';
+      if (fechaGrupo) {
+        d.value = fechaGrupo;
+        return;
+      }
+      // Si el grupo activo (ej. Gruesa) aún no tiene fecha propia, no arrastrar una fecha de la otra estación (ej. Trigo junio)
+      var fFallback = ctx.fecha || _getMasterFecha();
+      if (fFallback) {
+        var m = parseInt(String(fFallback).split('-')[1], 10);
+        var esFechaInvierno = m >= 4 && m <= 8;
+        if ((ctx.grupo === 'verano' && esFechaInvierno) || (ctx.grupo === 'invierno' && !esFechaInvierno)) {
+          d.value = '';
+          return;
+        }
+        d.value = fFallback;
+      }
+      return;
+    }
     if (ctx && ctx.fecha) {
       d.value = ctx.fecha;
     } else {

@@ -397,9 +397,9 @@ function cvRenderReTAA(lat, lon, cultivo, fechaStr, ambiente) {
   cvSetTxt('cv-retaa-p', r.fertilP != null ? r.fertilP : '—');
   cvSetTxt('cv-retaa-dens-unit', r.unidad);
 
+  const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
   const edit = document.getElementById('cv-retaa-dens-edit');
   if (edit && document.activeElement !== edit) {
-    const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
     let valorPersistido = null;
     if (lote && lote.data && typeof window.amGrupoPorCultivo === 'function') {
       const grupo = window.amGrupoPorCultivo(cultivo);
