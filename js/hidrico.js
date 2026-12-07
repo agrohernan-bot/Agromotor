@@ -416,6 +416,18 @@
     const suelo     = (ctxCamp && ctxCamp.suelo) || gv('s-suelo') || 'Molisol';
     if ($('bh-lbl-suelo')) $('bh-lbl-suelo').textContent = suelo;
     const rendObj   = (ctxCamp && ctxCamp.rendimientoObjetivo) || gi('bh-rend-obj') || 3.5;
+    // Auto-hidratar agua inicial y capacidad desde telemetría calibrada del lote si el usuario no la editó
+    const hydAuto = loteActivo && loteActivo.data && loteActivo.data.hydricAutomation;
+    const aguaEl  = $('bh-agua-perfil');
+    const capEl   = $('bh-cap-max');
+    if (hydAuto && aguaEl && !aguaEl.dataset.userEdited && (aguaEl.value === '' || Number(aguaEl.value) === 120)) {
+      const mmAuto = Number(hydAuto.agua_util_mm ?? hydAuto.agua_mm ?? hydAuto.awc_mm);
+      if (Number.isFinite(mmAuto) && mmAuto >= 0) aguaEl.value = Math.round(mmAuto);
+    }
+    if (hydAuto && capEl && !capEl.dataset.userEdited && (capEl.value === '' || Number(capEl.value) === 180)) {
+      const capAuto = Number(hydAuto.capacidad_mm ?? hydAuto.cap_max_mm ?? hydAuto.awc_cap_mm);
+      if (Number.isFinite(capAuto) && capAuto > 40) capEl.value = Math.round(capAuto);
+    }
     const aguaPerf  = gi('bh-agua-perfil') || 120;
     const capMax    = gi('bh-cap-max') || 180;
     const precipCiclo = gi('bh-precip') || 550;

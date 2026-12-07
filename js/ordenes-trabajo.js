@@ -159,6 +159,22 @@
     return lines.join('\n');
   }
 
+  function _syncOTRemoto(ot) {
+    try {
+      if (!ot || !window.AM_SB || !window.AM_SESION || !window.AM_SESION.id) return;
+      var row = {
+        id: String(ot.id),
+        user_id: window.AM_SESION.id,
+        lote_id: String(ot.loteId || ''),
+        tipo: String(ot.tipo || 'pulverizacion'),
+        estado: String(ot.estado || 'enviada'),
+        payload: ot,
+        ejecutada_at: ot.ejecutadaAt || null
+      };
+      Promise.resolve(window.AM_SB.from('ordenes_trabajo').upsert(row, { onConflict: 'id' })).catch(function () {});
+    } catch (_) {}
+  }
+
   function crearOT(data) {
     var lote = _loteActivo();
     var ld = (lote && lote.data) || {};
@@ -203,6 +219,7 @@
         extra: { otId: ot.id, tipo: ot.tipo, estado: ot.estado }
       });
     }
+    _syncOTRemoto(ot);
     return ot;
   }
 
@@ -222,6 +239,7 @@
         extra: { otId: ot.id, estado: 'ejecutada' }
       });
     }
+    _syncOTRemoto(ot);
     return true;
   }
 
@@ -406,13 +424,50 @@
     if (m) m.remove();
   };
 
+  function renderPanelLote(lote) {
+    var l = lote || _loteActivo();
+    var lista = (l && l.data && Array.isArray(l.data.ordenesTrabajo)) ? l.data.ordenesTrabajo : [];
+    if (!lista.length) return '';
+    var items = lista.slice(0, 4).map(function (ot) {
+      var ejec = ot.estado === 'ejecutada';
+      var prods = (ot.productos || []).slice(0, 3).map(function (p) { return p.nombre + ' ' + p.dosis + ' ' + (p.unidad || ''); }).join(' · ');
+      var badge = ejec
+        ? '<span style="background:rgba(109,191,130,.18);color:#8DD8A0;padding:.15rem .48rem;border-radius:99px;font-size:.66rem;font-weight:800">✅ Ejecutada</span>'
+        : '<span style="background:rgba(200,162,85,.18);color:#F4D694;padding:.15rem .48rem;border-radius:99px;font-size:.66rem;font-weight:800">⏳ Enviada</span>';
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.08);padding:.55rem 0">'
+        + '<div style="min-width:0;flex:1">'
+        +   '<div style="font-size:.78rem;font-weight:800;color:#F5F0E6">' + _esc(ot.id) + ' · ' + _esc(String(ot.tipo || '').toUpperCase()) + ' ' + badge + '</div>'
+        +   '<div style="font-size:.7rem;color:rgba(237,224,196,.68);margin-top:.12rem">' + _esc(prods || ot.notas || 'Orden operativa') + (ot.destinatarioNombre ? ' · ' + _esc(ot.destinatarioNombre) : '') + '</div>'
+        + '</div>'
+        + '<div style="display:flex;gap:.35rem;flex-wrap:wrap">'
+        +   (!ejec ? '<button type="button" onclick="window.amOTMarcarEjecutadaUI(\'' + _esc(ot.id) + '\')" style="background:#2A6D4E;color:#fff;border:none;border-radius:7px;padding:.3rem .6rem;font-size:.7rem;font-weight:700;cursor:pointer">✅ Ejecutada</button>' : '')
+        +   '<button type="button" onclick="window.amOTReenviarWhatsApp(\'' + _esc(ot.id) + '\')" style="background:rgba(37,211,102,.18);color:#8DD8A0;border:1px solid rgba(37,211,102,.35);border-radius:7px;padding:.3rem .6rem;font-size:.7rem;font-weight:700;cursor:pointer">📲 WA</button>'
+        + '</div></div>';
+    }).join('');
+    return '<div class="dlw-panel" style="margin-top:1.1rem;border-color:rgba(200,162,85,.28)">'
+      + '<div class="dlw-panel-titulo">📋 Órdenes de Trabajo del lote (' + lista.length + ')</div>'
+      + items + '</div>';
+  }
+
+  window.amOTReenviarWhatsApp = function (otId) {
+    var l = _loteActivo();
+    var lista = (l && l.data && Array.isArray(l.data.ordenesTrabajo)) ? l.data.ordenesTrabajo : [];
+    var ot = lista.find(function (x) { return x && x.id === otId; });
+    if (!ot) return;
+    var tel = String(ot.destinatarioTel || '').replace(/[^\d]/g, '');
+    var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(buildWhatsAppText(ot, ot.fieldUrl || buildFieldUrl(ot)));
+    try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+  };
+
   window.amOTMarcarEjecutadaUI = function (otId) {
     marcarEjecutada(otId, 'Confirmada por el profesional');
     if (typeof window.amToast === 'function') window.amToast('OT ' + otId + ' marcada como ejecutada', 'ok');
     var m = document.getElementById('am-ot-modal');
     if (m) m.remove();
+    if (typeof window.dlRefrescar === 'function') window.dlRefrescar();
   };
 
+  window.amOTRenderPanelLote = renderPanelLote;
   window.amOTCrear = crearOT;
   window.amOTAbrirModal = abrirModal;
   window.amOTMarcarEjecutada = marcarEjecutada;

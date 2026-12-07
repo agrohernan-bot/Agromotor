@@ -234,6 +234,55 @@ function iaDictarVoz() {
   rec.start();
 }
 
+// ── PERSISTENCIA DE HISTORIAL POR LOTE ────────────────
+let _iaHistLoteId = null;
+
+function iaHistKey() {
+  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  return 'am_ia_hist_v1_' + ((lote && lote.id) || 'global');
+}
+
+function iaGuardarHistorialLote() {
+  try {
+    const clean = (typeof IA_HISTORIAL !== 'undefined' && Array.isArray(IA_HISTORIAL) ? IA_HISTORIAL : []).slice(-16).map(function(m) {
+      if (Array.isArray(m.content)) {
+        const txt = m.content.filter(function(p) { return p && p.type === 'text'; }).map(function(p) { return p.text; }).join('\n');
+        return { role: m.role, content: '📸 [Foto de campo adjunta]\n' + (txt || '') };
+      }
+      return { role: m.role, content: String(m.content || '') };
+    });
+    localStorage.setItem(iaHistKey(), JSON.stringify(clean));
+  } catch (_) {}
+}
+
+function iaCargarHistorialLote(force) {
+  const key = iaHistKey();
+  if (!force && _iaHistLoteId === key) return;
+  _iaHistLoteId = key;
+  try {
+    const raw = localStorage.getItem(key);
+    const saved = raw ? JSON.parse(raw) : [];
+    const arr = Array.isArray(saved) ? saved : [];
+    if (typeof IA_HISTORIAL !== 'undefined') {
+      IA_HISTORIAL.length = 0;
+      arr.forEach(function(m) { if (m && m.role && m.content) IA_HISTORIAL.push(m); });
+    }
+    const chat = $('ia-chat');
+    if (chat) {
+      chat.querySelectorAll('.ia-msg-row').forEach(function(n) { n.remove(); });
+      arr.forEach(function(m) { iaAgregarMensaje(m.role, String(m.content || '')); });
+    }
+  } catch (_) {}
+}
+
+function iaLimpiarHistorial() {
+  if (typeof IA_HISTORIAL !== 'undefined') IA_HISTORIAL.length = 0;
+  try { localStorage.removeItem(iaHistKey()); } catch (_) {}
+  const chat = $('ia-chat');
+  if (chat) chat.querySelectorAll('.ia-msg-row').forEach(function(n) { n.remove(); });
+  if (typeof window.amToast === 'function') window.amToast('Conversación reiniciada para este lote', 'ok');
+}
+
 function iaGuardarEnBitacora(texto) {
   if (typeof window.amBitacoraAgregar === 'function') {
     window.amBitacoraAgregar({ tipo: 'otro', nota: 'Diagnóstico IA: ' + String(texto || '').slice(0, 420) });
@@ -264,6 +313,7 @@ async function iaEnviar() {
     ? [{ type: 'image', source: { type: 'base64', media_type: foto.mediaType, data: foto.base64 } }, { type: 'text', text: pregunta }]
     : pregunta;
   IA_HISTORIAL.push({ role: 'user', content: userContent });
+  iaGuardarHistorialLote();
 
   // Indicador de escritura
   const typingId = iaAgregarTyping();
@@ -323,6 +373,7 @@ async function iaEnviar() {
 
     // Agregar al historial
     IA_HISTORIAL.push({ role: 'assistant', content: respuesta });
+    iaGuardarHistorialLote();
 
   } catch(e) {
     iaRemoverTyping(typingId);
@@ -360,6 +411,7 @@ function iaAgregarMensaje(role, texto) {
     .replace(/\n/g, '<br>');
 
   const div = document.createElement('div');
+  div.className = 'ia-msg-row';
   div.style.cssText = `display:flex;gap:.7rem;align-items:flex-start;${isUser?'flex-direction:row-reverse':''}`;
 
   const avatar = isUser
@@ -377,10 +429,18 @@ function iaAgregarMensaje(role, texto) {
     font-size:.84rem;
     line-height:1.65">
     <p>${html}</p>
-    ${!isUser?`<div style="font-size:.65rem;color:rgba(74,46,26,.35);margin-top:.5rem;border-top:1px solid rgba(74,46,26,.06);padding-top:.4rem">AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
+    ${!isUser&&!isError?`<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.65rem;color:rgba(74,46,26,.45);margin-top:.55rem;border-top:1px solid rgba(74,46,26,.08);padding-top:.4rem"><span>AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span><button type="button" class="ia-save-bit-btn" style="background:rgba(42,122,74,.1);color:#1E4D2B;border:1px solid rgba(42,122,74,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📓 Guardar en Bitácora</button></div>`:!isUser?`<div style="font-size:.65rem;color:rgba(74,46,26,.35);margin-top:.5rem;border-top:1px solid rgba(74,46,26,.06);padding-top:.4rem">AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
   </div>`;
 
   div.innerHTML = avatar + bubble;
+  const saveBitBtn = div.querySelector('.ia-save-bit-btn');
+  if (saveBitBtn) {
+    saveBitBtn.addEventListener('click', function() {
+      iaGuardarEnBitacora(texto);
+      saveBitBtn.textContent = '✅ En Bitácora';
+      saveBitBtn.disabled = true;
+    });
+  }
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -389,6 +449,7 @@ function iaAgregarTyping() {
   const chat = $('ia-chat');
   const id = 'typing-' + Date.now();
   const div = document.createElement('div');
+  div.className = 'ia-msg-row';
   div.id = id;
   div.style.cssText = 'display:flex;gap:.7rem;align-items:flex-start';
   div.innerHTML = `
@@ -453,6 +514,7 @@ function iaRenderQuickQuestions() {
 
 // ── ACTUALIZAR BANNER DE CONTEXTO ─────────────────────
 function iaActualizarContextoBanner() {
+  iaCargarHistorialLote(false);
   const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
   const data = (lote && lote.data) || {};
   const coord = data.coord || $('s-coord')?.value;
@@ -469,7 +531,7 @@ function iaActualizarContextoBanner() {
     const ph  = $('sg-ph')?.textContent  || '—';
 
     resumen.innerHTML = [
-      lote && lote.nombre ? 'Lote: ' + lote.nombre : null,
+      lote && lote.nombre ? 'Lote: ' + lote.nombre + ' · <button type="button" onclick="window.iaLimpiarHistorial&&window.iaLimpiarHistorial()" style="background:rgba(42,122,74,.14);color:#1E4D2B;border:1px solid rgba(42,122,74,.32);border-radius:6px;padding:.1rem .45rem;font-size:.68rem;font-weight:700;cursor:pointer;font-family:inherit">🧹 Nueva charla</button>' : null,
       `📍 ${coord.slice(0,25)}`,
       `🌾 ${cult || '—'}`,
       `🌡️ T°suelo: ${t6}`,
@@ -790,6 +852,8 @@ document.addEventListener('DOMContentLoaded', function() {
   window.iaLimpiarFoto = iaLimpiarFoto;
   window.iaDictarVoz = iaDictarVoz;
   window.iaGuardarEnBitacora = iaGuardarEnBitacora;
+  window.iaLimpiarHistorial = iaLimpiarHistorial;
+  window.iaCargarHistorialLote = iaCargarHistorialLote;
   window.iaPreguntar = iaPreguntar;
   window.iaRenderQuickQuestions = iaRenderQuickQuestions;
   window.iaActualizarContextoBanner = iaActualizarContextoBanner;

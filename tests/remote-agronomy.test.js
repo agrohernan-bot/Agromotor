@@ -714,3 +714,109 @@ test('Sprint 1 contratos criticos: AM_PLANES, clientes uid, offline-queue, histo
   assert.ok(dlSrc.includes('IntersectionObserver'), 'dashboard-lotes debe cargar mini-mapas lazy con IntersectionObserver');
   assert.ok(dlSrc.includes('lotesRender = lotesRender.filter'), 'filtro de cliente debe componerse sobre lotesRender del radar');
 });
+
+test('Sprint 2 power-ups: precios FOB, cultivar al lote, rinde con NDVI, IA por lote, OTs cloud, fertilizacion OT y rotacion persistente', () => {
+  // 1. Precios FOB compartidos en config.js
+  const cfgSrc = fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8');
+  assert.ok(cfgSrc.includes('window.amGetPreciosGrano') && cfgSrc.includes('window.amGetPrecioGranoSync'));
+
+  // 2. Cultivar elegido guardado en lote activo
+  const ls = makeStorage();
+  let saved = 0;
+  let bitNota = '';
+  const lote = { id: 'l-cv', nombre: 'La Pocha', data: { cultivo: 'Soja', coord: '-31.5,-58.2' } };
+  const cvCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: ls,
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { saved++; },
+    amBitacoraAgregar: (b) => { bitNota = b.nota; },
+    amToast: () => {},
+    $: () => null,
+    gv: () => 'Soja',
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
+    window: null,
+  };
+  cvCtx.window = cvCtx;
+  vm.createContext(cvCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares.js'), 'utf8'), cvCtx);
+  const okCv = cvCtx.cvUsarCultivarEnLote('DM 46i20 IPRO', 'Don Mario', 'IV largo', 'IPRO', 'Soja');
+  assert.equal(okCv, true);
+  assert.equal(lote.data.planificacionSiembra.verano.cultivarElegido.nombre, 'DM 46i20 IPRO');
+  assert.equal(saved, 1);
+  assert.ok(bitNota.includes('DM 46i20 IPRO'));
+
+  // 3. Predictor de rendimiento incorpora NDVI Sentinel-2 y expone widget compacto
+  const rendLote = {
+    id: 'l-ndvi',
+    nombre: 'Lote Vigor',
+    data: {
+      cultivo: 'Soja',
+      fechaSiembraReal: new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10),
+      ndviSeguimiento: { mean: 0.78, delta: 0.08 }
+    }
+  };
+  const rCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => rendLote,
+    amGetPrecioGranoSync: () => ({ disponible: 310, fob: 400, fuente: 'MAGyP FOB' }),
+    document: { getElementById: () => null, addEventListener() {} },
+    addEventListener() {},
+    window: null,
+  };
+  rCtx.window = rCtx;
+  vm.createContext(rCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/rendimiento-predictor.js'), 'utf8'), rCtx);
+  const predAlto = rCtx.amRendimientoCalcular();
+  assert.ok(predAlto && predAlto.ndviMean === 0.78 && predAlto.precio === 31);
+  rendLote.data.ndviSeguimiento = { mean: 0.35, delta: -0.10 };
+  const predBajo = rCtx.amRendimientoCalcular();
+  assert.ok(predBajo.p50 < predAlto.p50, 'NDVI bajo debe reducir el P50 proyectado');
+  const htmlComp = rCtx.amRendimientoRenderCompacto();
+  assert.ok(htmlComp.includes('Proyección de rendimiento') && htmlComp.includes('NDVI 0.35'));
+
+  // 4. OTs sincronizan a Supabase y renderizan panel en Hub del lote
+  const upserts = [];
+  const otLote = { id: 'l-ot', nombre: 'Lote Sur', data: { cultivo: 'Maíz', superficie: 95 } };
+  const otCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent, btoa, atob, TextEncoder, TextDecoder, Promise,
+    localStorage: makeStorage(),
+    AM_SESION: { id: 'user-123', nombre: 'Ing. Ferrari' },
+    AM_SB: {
+      from: (tbl) => ({
+        upsert: (row, opts) => { upserts.push({ tbl, row, opts }); return Promise.resolve({ error: null }); }
+      })
+    },
+    amGetLoteActivo: () => otLote,
+    amGuardarLotesEstado: () => {},
+    amBitacoraAgregar: () => {},
+    amToast: () => {},
+    location: { origin: 'https://agromotor.com.ar' },
+    document: { getElementById: () => null },
+    window: null,
+  };
+  otCtx.window = otCtx;
+  vm.createContext(otCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ordenes-trabajo.js'), 'utf8'), otCtx);
+  const ot = otCtx.amOTCrear({ tipo: 'fertilizacion', productos: [{ nombre: 'Urea', dosis: 140, unidad: 'kg/ha' }] });
+  assert.equal(upserts.length, 1);
+  assert.equal(upserts[0].tbl, 'ordenes_trabajo');
+  assert.equal(upserts[0].row.id, ot.id);
+  const panelHtml = otCtx.amOTRenderPanelLote(otLote);
+  assert.ok(panelHtml.includes(ot.id) && panelHtml.includes('Urea'));
+
+  // 5. Contratos estáticos de asistente, nutricion, rotacion, hidrico y campo.html
+  const iaSrc = fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8');
+  assert.ok(iaSrc.includes('am_ia_hist_v1_') && iaSrc.includes('iaLimpiarHistorial') && iaSrc.includes('Guardar en Bitácora'));
+
+  const nutSrc = fs.readFileSync(path.join(ROOT, 'js/nutricion.js'), 'utf8');
+  assert.ok(nutSrc.includes('ncEmitirOTFert') && nutSrc.includes('Emitir OT de Fertilización'));
+
+  const rotSrc = fs.readFileSync(path.join(ROOT, 'js/rotacion.js'), 'utf8');
+  assert.ok(rotSrc.includes("'Cebada'") && rotSrc.includes("'Colza'") && rotSrc.includes('loteRot.data.rotacion'));
+
+  const campoHtml = fs.readFileSync(path.join(ROOT, 'campo.html'), 'utf8');
+  assert.ok(campoHtml.includes("addEventListener('hashchange', render)"));
+});

@@ -132,11 +132,17 @@ function ecRenderDolar() {
 
 
 function ecActualizarCultivo() {
-  const cult = gv('s-cultivo') || 'Soja';
+  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const ld = (lote && lote.data) || {};
+  const cult = gv('s-cultivo') || ld.cultivo || 'Soja';
   if ($('ec-lbl-cult')) $('ec-lbl-cult').textContent = cult;
   const costos = EC_COSTOS_BASE[cult] || EC_COSTOS_BASE.Soja;
   const info   = EC_COSECHA_INFO[cult] || EC_COSECHA_INFO.Soja;
-  const rend   = EC_REND_BASE[cult] || 3.2;
+  let rend     = EC_REND_BASE[cult] || 3.2;
+  const rLote  = parseFloat(ld.rendimientoObjetivo || (ld.rendimientoProyectado && ld.rendimientoProyectado.p50));
+  if (isFinite(rLote) && rLote > 0) rend = rLote > 18 ? Math.round((rLote / 10) * 100) / 100 : rLote;
+  const supLote = parseFloat(ld.superficie);
+  if (isFinite(supLote) && supLote > 0 && $('ec-sup')) $('ec-sup').value = Math.round(supLote * 10) / 10;
 
   // Cargar costos por defecto
   if ($('ec-semilla'))   $('ec-semilla').value   = costos.semilla;
@@ -149,12 +155,27 @@ function ecActualizarCultivo() {
   if ($('ec-rend-fut'))  $('ec-rend-fut').value   = rend;
 
   // Actualizar etiqueta futuro
-  if ($('ec-futuro-label')) $('ec-futuro-label').textContent = ` — ${info.mes} 2026`;
+  if ($('ec-futuro-label')) $('ec-futuro-label').textContent = ` — ${info.mes} ${new Date().getFullYear()}`;
 
-  // Precio futuro estimado con spread histórico
+  // Precio disponible desde proxy FOB MAGyP compartido (o valor ingresado por usuario)
+  const fobSync = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cult) : null;
   const _pdRaw = parseFloat($('ec-precio-disp')?.value);
-  const precioDisp = (!isNaN(_pdRaw) && _pdRaw > 0) ? _pdRaw : 290;
+  const precioDisp = (fobSync && fobSync.disponible > 0 && (!isFinite(_pdRaw) || _pdRaw === 290 || _pdRaw <= 0))
+    ? fobSync.disponible
+    : ((!isNaN(_pdRaw) && _pdRaw > 0) ? _pdRaw : (fobSync ? fobSync.disponible : 290));
+  if ($('ec-precio-disp') && precioDisp > 0) $('ec-precio-disp').value = precioDisp;
   if ($('ec-precio-fut')) $('ec-precio-fut').value = Math.max(100, precioDisp + info.spreadHist);
+
+  if (typeof window.amGetPreciosGrano === 'function') {
+    window.amGetPreciosGrano(false).then(() => {
+      const fresh = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cult) : null;
+      if (fresh && fresh.fuente === 'MAGyP FOB' && $('ec-precio-disp') && (!$('ec-precio-disp').dataset.userEdited)) {
+        $('ec-precio-disp').value = fresh.disponible;
+        if ($('ec-precio-fut')) $('ec-precio-fut').value = Math.max(100, fresh.disponible + info.spreadHist);
+        ecCalc();
+      }
+    }).catch(() => {});
+  }
 
   ecCalc();
 }
@@ -174,6 +195,7 @@ function ecCalc() {
   const pDispQQ   = pDisp / qqFactor;
   const pFutQQ    = pFut  / qqFactor;
   if ($('ec-precio-qq')) $('ec-precio-qq').value = pDispQQ.toFixed(2);
+  try { localStorage.setItem('am_precio_quintal', pDispQQ.toFixed(2)); } catch (_) {}
   const spread = pFut - pDisp;
   if ($('ec-spread')) {
     $('ec-spread').value = (spread >= 0 ? '+' : '') + spread.toFixed(0);

@@ -286,7 +286,9 @@
     var factorEnso = 1 + ensoAdj / 100;
     var rendEstim = (e.rendBase + (e.rendOpt - e.rendBase) * factorAgua) * factorEnso;
     rendEstim = Math.max(e.rendBase * 0.4, Math.round(rendEstim * 10) / 10);
-    var precioNeto = e.precioRef * (1 - e.retencion / 100);
+    var _liveFob = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cultivo) : null;
+    var _pRef = (_liveFob && _liveFob.fuente === 'MAGyP FOB' && _liveFob.fob > 50) ? _liveFob.fob : e.precioRef;
+    var precioNeto = (_liveFob && _liveFob.fuente === 'MAGyP FOB' && _liveFob.disponible > 50) ? _liveFob.disponible : (_pRef * (1 - e.retencion / 100));
     var ingreso    = rendEstim * precioNeto;
     var margen     = Math.round(ingreso - e.costoBase);
     var relacion   = precioNeto > 0 ? (e.costoBase / precioNeto).toFixed(1) : '—';
@@ -294,7 +296,7 @@
       rendEstim:  rendEstim,
       margen:     margen,
       relacion:   relacion,
-      precio:     e.precioRef,
+      precio:     _pRef,
       retencion:  e.retencion,
       costoBase:  e.costoBase,
     };

@@ -569,12 +569,43 @@ function ncRenderResolucionNutricion() {
     + '<div style="font-size:.74rem;color:rgba(237,224,196,.58);margin-top:.25rem">' + ncEsc(ultTxt) + (resumen.costo ? ' · ' + ncEsc(resumen.costo) : '') + '</div></div>'
     + '</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.5rem;margin-top:.9rem">'
+    + '<button type="button" class="btn" style="padding:.55rem .7rem;background:linear-gradient(135deg,#1E4D2B,#2A6D4E);color:#fff;border:none;font-weight:700" onclick="window.ncEmitirOTFert&&window.ncEmitirOTFert()">📋 Emitir OT de Fertilización</button>'
     + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'aplicar\')">Aplicar plan</button>'
     + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'postergar\')">Postergar</button>'
     + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'ajustar\')">Ajustar dosis</button>'
     + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'analisis\')">Pedir análisis</button>'
     + '</div></div>';
 }
+
+window.ncEmitirOTFert = function() {
+  var lote = ncLoteActivo();
+  var plan = ncPlanVigente();
+  if (!plan || !Array.isArray(plan.resultados) || !plan.resultados.length) {
+    if (typeof window.amToast === 'function') window.amToast('Calculá primero el plan nutricional para emitir la OT', 'warn');
+    return;
+  }
+  var ha = parseFloat((lote && lote.data && lote.data.superficie) || plan.superficie || 0) || 0;
+  var productos = plan.resultados.filter(function(r) { return r && (parseFloat(r.dosisProd || r.kgHa || 0) > 0); }).map(function(r) {
+    var dosis = Math.round(parseFloat(r.dosisProd || r.kgHa || 0) * 10) / 10;
+    var totalKg = ha > 0 ? Math.round(dosis * ha) + ' kg' : '';
+    return {
+      nombre: r.producto || r.fuente || ('Fertilizante ' + (r.nutriente || '')),
+      sigla: r.nutriente || '',
+      dosis: dosis,
+      unidad: 'kg/ha',
+      total: totalKg
+    };
+  });
+  if (typeof window.amOTAbrirModal === 'function') {
+    window.amOTAbrirModal({
+      tipo: 'fertilizacion',
+      cultivo: plan.cultivo || ncCultStr(),
+      superficieHa: ha,
+      productos: productos,
+      notas: 'Plan nutricional ' + (plan.cultivo || '') + ' (objetivo ' + (plan.rendimiento || '—') + ' t/ha).'
+    });
+  }
+};
 
 window.ncRegistrarResolucion = function(decision) {
   var lote = ncLoteActivo();

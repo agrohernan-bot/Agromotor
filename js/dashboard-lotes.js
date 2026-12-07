@@ -796,6 +796,7 @@
       html += hubBtn(key, s.emoji, titulo, s.desc, s.color);
     });
     html += '</div>';
+    if (typeof window.amOTRenderPanelLote === 'function') html += window.amOTRenderPanelLote(lote);
 
     html += '</div>'; // .dl-page
     return html;
@@ -978,6 +979,7 @@
       html += renderPreSiembraWidget(lote, loteId);
       html += renderWidgetPlanFina(lote);
       html += renderFenologiaMonitoreo(lote);
+      if (typeof window.amRendimientoRenderCompacto === 'function') html += window.amRendimientoRenderCompacto();
       html += renderEnsoMonitoreo(lote);
       html += renderWidgetMonitoreo(lote);
       html += renderSanidadMonitoreo(lote);

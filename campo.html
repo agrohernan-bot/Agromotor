@@ -50,6 +50,7 @@
       border: 1px solid rgba(255,255,255,.2); background: #0C1A11; color: #fff; font-size: .88rem;
     }
     .pill { display: inline-block; padding: .2rem .55rem; border-radius: 99px; font-size: .7rem; font-weight: 800; background: rgba(109,191,130,.18); color: #8DD8A0; }
+    .grid .kv:last-child:nth-child(odd) { grid-column: 1 / -1; }
   </style>
 </head>
 <body>
@@ -78,6 +79,8 @@
         return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       }
 
+      function render() {
+      gpsCoords = null;
       var ot = decodePayload();
       var root = document.getElementById('root');
       if (!ot) {
@@ -155,6 +158,9 @@
         var tel = String(ot.ingTel || '').replace(/[^\d]/g, '');
         window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       };
+      }
+      render();
+      window.addEventListener('hashchange', render);
     })();
   </script>
 </body>

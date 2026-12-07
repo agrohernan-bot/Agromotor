@@ -24,6 +24,12 @@
     'Trigo':    { color:'#9e7b3a', emoji:'🟤', grupo:'cereal_invierno',
                   nFij:0,  nExt:120, nRes:25,  diasCiclo:130,
                   enfermedadesKey:'cereal', mala_hierba:'gramineas' },
+    'Cebada':   { color:'#b08942', emoji:'🌾', grupo:'cereal_invierno',
+                  nFij:0,  nExt:110, nRes:22,  diasCiclo:120,
+                  enfermedadesKey:'cereal', mala_hierba:'gramineas' },
+    'Colza':    { color:'#d4b82c', emoji:'🌼', grupo:'oleaginosa_invierno',
+                  nFij:0,  nExt:130, nRes:15,  diasCiclo:155,
+                  enfermedadesKey:'colza', mala_hierba:'latifoliadas' },
     'Girasol':  { color:'#ffd600', emoji:'🌻', grupo:'oleaginosa',
                   nFij:0,  nExt:110, nRes:5,   diasCiclo:130,
                   enfermedadesKey:'girasol', mala_hierba:'latifoliadas' },
@@ -74,6 +80,20 @@
     'Barbecho→Girasol':  { score:4, riesgo:'bajo',   nota:'Buena. Permite elegir con flexibilidad el siguiente cultivo.' },
     'Barbecho→Sorgo':    { score:4, riesgo:'bajo',   nota:'Buena. Sorgo tolera condiciones variables de inicio.' },
     'Barbecho→Barbecho': { score:2, riesgo:'alto',   nota:'Dos barbechos consecutivos: pérdida económica y riesgo de erosión.' },
+    'Cebada→Soja':       { score:5, riesgo:'bajo',   nota:'Excelente doble cultivo: cosecha más temprana de cebada mejora fecha de soja de 2ª.' },
+    'Cebada→Maíz':       { score:4, riesgo:'bajo',   nota:'Muy buena diversificación invierno/verano con rastrojo manejable.' },
+    'Cebada→Cebada':     { score:1, riesgo:'alto',   nota:'Evitar: fuerte acumulación de mancha en red y escaldadura.' },
+    'Cebada→Trigo':      { score:2, riesgo:'alto',   nota:'Dos cereales de invierno seguidos: riesgo de enfermedades foliares y Fusarium.' },
+    'Trigo→Cebada':      { score:2, riesgo:'alto',   nota:'Dos cereales de invierno seguidos: conviene alternar con leguminosa u oleaginosa.' },
+    'Soja→Cebada':       { score:4, riesgo:'bajo',   nota:'Muy buena: aprovecha N residual y deja ventana temprana para la gruesa siguiente.' },
+    'Maíz→Cebada':       { score:3, riesgo:'medio',  nota:'Aceptable: vigilar volumen de rastrojo de maíz en siembra.' },
+    'Colza→Soja':        { score:4, riesgo:'bajo',   nota:'Buena secuencia invierno-verano; vigilar Sclerotinia en ambientes húmedos.' },
+    'Colza→Maíz':        { score:5, riesgo:'bajo',   nota:'Excelente: raíz pivotante de colza mejora estructura para el maíz.' },
+    'Colza→Trigo':       { score:5, riesgo:'bajo',   nota:'Excelente antecesor de cereales de invierno: corta enfermedades radiculares.' },
+    'Colza→Colza':       { score:1, riesgo:'alto',   nota:'Prohibir: alto riesgo de Phoma y Sclerotinia. Esperar mínimo 3-4 años.' },
+    'Soja→Colza':        { score:3, riesgo:'medio',  nota:'Aceptable: ambas son hospedantes de Sclerotinia; monitorear lotes con historial.' },
+    'Trigo→Colza':       { score:4, riesgo:'bajo',   nota:'Muy buena: diversifica gramínea invernal con brasicácea.' },
+    'Maíz→Colza':        { score:4, riesgo:'bajo',   nota:'Buena: corta ciclo de gramíneas y mejora porosidad superficial.' },
   };
 
   // ── ESTADO ────────────────────────────────────────────
@@ -100,13 +120,20 @@
 
   // ── INICIALIZAR SECUENCIA DESDE LOTE ACTIVO ───────────
   function inicializar() {
-    var cultActivo = ls('am_cultivo') || ls('s-cultivo-val') || 'Soja';
-    // Normalizar nombre
-    var nombre = Object.keys(CULTIVOS).find(function(c) {
-      return c.toLowerCase() === cultActivo.toLowerCase();
-    }) || 'Soja';
+    var lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    var guardada = lote && lote.data && Array.isArray(lote.data.rotacion) && lote.data.rotacion.length === 5
+      ? lote.data.rotacion.filter(function(c) { return !!CULTIVOS[c]; })
+      : null;
 
-    _secuencia = [nombre, 'Maíz', 'Trigo', 'Soja', 'Maíz'];
+    if (guardada && guardada.length === 5) {
+      _secuencia = guardada.slice();
+    } else {
+      var cultActivo = (lote && lote.data && lote.data.cultivo) || ls('am_cultivo') || ls('s-cultivo-val') || 'Soja';
+      var nombre = Object.keys(CULTIVOS).find(function(c) {
+        return c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'') === String(cultActivo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      }) || 'Soja';
+      _secuencia = [nombre, 'Maíz', 'Trigo', 'Soja', 'Maíz'];
+    }
 
     // Rellenar los selects
     for (var i = 0; i < 5; i++) {
@@ -406,6 +433,19 @@
     for (var i = 0; i < 5; i++) {
       _secuencia.push(gv('rot-cult-' + i) || 'Soja');
     }
+
+    // Persistir rotación en lote.data para que sobreviva recargas y sync cloud
+    try {
+      var loteRot = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+      if (loteRot) {
+        loteRot.data = loteRot.data || {};
+        var prevRot = Array.isArray(loteRot.data.rotacion) ? loteRot.data.rotacion.join('|') : '';
+        if (prevRot !== _secuencia.join('|')) {
+          loteRot.data.rotacion = _secuencia.slice();
+          if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+        }
+      }
+    } catch (_) {}
 
     var nData      = calcularN(_secuencia);
     var compatData = calcularCompat(_secuencia);

@@ -633,11 +633,21 @@ function cvActualizar() {
   $('cv-ranking-badge').textContent = `${listaFinal.length} cultivares · RECSO/RET 2024-25`;
 
   const estLabel = {'A':'🟢 Alta','B':'🟡 Media','C':'🔴 Baja'};
+  const loteEleg = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const grupoEleg = (cultivo === 'Trigo' || cultivo === 'Cebada' || cultivo === 'Colza') ? 'invierno' : 'verano';
+  const elegidoActual = (loteEleg && loteEleg.data && loteEleg.data.planificacionSiembra && loteEleg.data.planificacionSiembra[grupoEleg] && loteEleg.data.planificacionSiembra[grupoEleg].cultivarElegido && loteEleg.data.planificacionSiembra[grupoEleg].cultivarElegido.nombre)
+    || (loteEleg && loteEleg.data && loteEleg.data.cultivarElegido && loteEleg.data.cultivarElegido.nombre) || '';
   const cards = listaFinal.map((c, i) => {
     const pos = i + 1;
     const medallla = pos===1?'🥇':pos===2?'🥈':pos===3?'🥉':`#${pos}`;
     const rendBar = Math.min(100, (c.rend - 95) * 10); // 95-115 → 0-100%
     const sanStars = '★'.repeat(c.san)+'☆'.repeat(5-c.san);
+    const esElegido = elegidoActual && elegidoActual === c.nombre;
+    const cNomEsc = String(c.nombre).replace(/'/g, "\\'");
+    const cEmpEsc = String(c.empresa).replace(/'/g, "\\'");
+    const cGmEsc  = String(c.gm || '').replace(/'/g, "\\'");
+    const cTecEsc = String(c.tec || '').replace(/'/g, "\\'");
+    const cCulEsc = String(cultivo || '').replace(/'/g, "\\'");
     return `
     <div style="border:${c.dest?'2px solid var(--grain)':'1px solid var(--border)'};border-radius:12px;padding:.9rem;margin-bottom:.7rem;background:${c.dest?'rgba(200,162,85,.05)':'white'}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem;margin-bottom:.5rem">
@@ -672,11 +682,15 @@ function cvActualizar() {
 
       <!-- BOTONES ACCIÓN -->
       <div style="margin-top:.65rem;padding-top:.55rem;border-top:1px solid var(--border);display:flex;gap:.5rem;flex-wrap:wrap">
-        <button onclick="dcSeleccionarCultivar('${c.nombre}','${c.empresa}','${cultivo}')"
-          style="display:inline-flex;align-items:center;gap:.4rem;background:linear-gradient(135deg,#1A5C2A,#2D7A3A);color:white;border:none;border-radius:8px;padding:.4rem .9rem;font-size:.75rem;font-weight:600;cursor:pointer;font-family:inherit">
+        <button onclick="cvUsarCultivarEnLote('${cNomEsc}','${cEmpEsc}','${cGmEsc}','${cTecEsc}','${cCulEsc}')"
+          style="display:inline-flex;align-items:center;gap:.4rem;background:${esElegido?'#14532d':'linear-gradient(135deg,#2A6D4E,#1E4D2B)'};color:white;border:${esElegido?'2px solid #6DBF82':'none'};border-radius:8px;padding:.4rem .9rem;font-size:.75rem;font-weight:700;cursor:pointer;font-family:inherit">
+          ${esElegido ? '✅ Elegido en este lote' : '✓ Usar en el lote'}
+        </button>
+        <button onclick="dcSeleccionarCultivar('${cNomEsc}','${cEmpEsc}','${cCulEsc}')"
+          style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(26,92,42,.12);color:#1A5C2A;border:1px solid rgba(26,92,42,.3);border-radius:8px;padding:.4rem .9rem;font-size:.75rem;font-weight:600;cursor:pointer;font-family:inherit">
           🏪 ¿Dónde comprar?
         </button>
-        <button onclick="cvAgregarComparador('${c.nombre}')"
+        <button onclick="cvAgregarComparador('${cNomEsc}')"
           id="btn-comp-${c.nombre.replace(/\s/g,'_')}"
           style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(42,90,140,.1);color:#2A5A8C;border:1px solid rgba(42,90,140,.25);border-radius:8px;padding:.4rem .9rem;font-size:.75rem;font-weight:600;cursor:pointer;font-family:inherit">
           ⚖️ Comparar
@@ -813,7 +827,46 @@ function dcSeleccionarCultivar(cultivar, empresa, especie) {
     }
   }
 
+  function cvUsarCultivarEnLote(nombre, empresa, gm, tec, cultivo) {
+    const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+    if (!lote) {
+      if (typeof window.amToast === 'function') window.amToast('Seleccioná un lote antes de asignar un cultivar', 'warn');
+      return false;
+    }
+    const cult = cultivo || (document.getElementById('cv-cultivo') && document.getElementById('cv-cultivo').value) || (lote.data && lote.data.cultivo) || 'Soja';
+    const grupo = (cult === 'Trigo' || cult === 'Cebada' || cult === 'Colza') ? 'invierno' : 'verano';
+    lote.data = lote.data || {};
+    lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+    lote.data.planificacionSiembra[grupo] = lote.data.planificacionSiembra[grupo] || {};
+    const sel = {
+      nombre: String(nombre || ''),
+      empresa: String(empresa || ''),
+      gm: String(gm || ''),
+      tec: String(tec || ''),
+      cultivo: String(cult),
+      fecha: new Date().toISOString().slice(0, 10)
+    };
+    lote.data.planificacionSiembra[grupo].cultivarElegido = sel;
+    lote.data.cultivarElegido = sel;
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    if (typeof window.amBitacoraAgregar === 'function') {
+      window.amBitacoraAgregar({
+        tipo: 'siembra',
+        loteId: lote.id,
+        loteNombre: lote.nombre || 'Lote',
+        cultivo: cult,
+        nota: 'Cultivar elegido (' + (grupo === 'invierno' ? 'Fina' : 'Gruesa') + '): ' + sel.nombre + (sel.empresa ? ' (' + sel.empresa + ')' : '') + (sel.gm ? ' · ' + sel.gm : '') + (sel.tec ? ' · ' + sel.tec : '')
+      });
+    }
+    if (typeof window.amToast === 'function') {
+      window.amToast('✅ Cultivar ' + sel.nombre + ' asignado a ' + (lote.nombre || 'el lote'), 'ok');
+    }
+    try { cvActualizar(); } catch (_) {}
+    return true;
+  }
+
   // Exposición a global
+  window.cvUsarCultivarEnLote = cvUsarCultivarEnLote;
   window.cvActualizar = cvActualizar;
   window.dcSeleccionarCultivar = dcSeleccionarCultivar;
   window.CV_DB = CV_DB;

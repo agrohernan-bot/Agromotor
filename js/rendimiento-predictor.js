@@ -145,14 +145,29 @@ function calcular() {
   var conv = Math.min(1, avancePct / 0.80);
   var convFactor = conv * 0.30;
 
-  function calcP(pct, ensoC, hidroC, estresC) {
-    var total = pct * (1 + ensoC + hidroC + estresC);
+  // Factor satelital Sentinel-2 (NDVI/NDRE observado del lote cuando ya hay canopeo)
+  var ndviData = data.ndviSeguimiento || null;
+  var ndviMean = ndviData && ndviData.mean != null ? parseFloat(ndviData.mean) : null;
+  var ndviDelta = ndviData && ndviData.delta != null ? parseFloat(ndviData.delta) : null;
+  var ndviCorr = { p20: 0, p50: 0, p80: 0 };
+  if (ndviMean !== null && isFinite(ndviMean) && avancePct >= 0.15) {
+    if (ndviMean >= 0.72 || (ndviDelta !== null && ndviDelta >= 0.06)) {
+      ndviCorr = { p20: 0.03, p50: 0.04, p80: 0.06 };
+    } else if (ndviMean < 0.42 || (ndviDelta !== null && ndviDelta <= -0.08)) {
+      ndviCorr = { p20: -0.10, p50: -0.08, p80: -0.05 };
+    } else if (ndviMean < 0.55) {
+      ndviCorr = { p20: -0.04, p50: -0.03, p80: -0.01 };
+    }
+  }
+
+  function calcP(pct, ensoC, hidroC, estresC, ndviC) {
+    var total = pct * (1 + ensoC + hidroC + estresC + (ndviC || 0));
     return Math.max(1, Math.round(total * 10) / 10);
   }
 
-  var p20 = calcP(base.p20, ensoCorr.p20, hidroCorr.p20, estresCorr.p20);
-  var p50 = calcP(base.p50, ensoCorr.p50, hidroCorr.p50, estresCorr.p50);
-  var p80 = calcP(base.p80, ensoCorr.p80, hidroCorr.p80, estresCorr.p80);
+  var p20 = calcP(base.p20, ensoCorr.p20, hidroCorr.p20, estresCorr.p20, ndviCorr.p20);
+  var p50 = calcP(base.p50, ensoCorr.p50, hidroCorr.p50, estresCorr.p50, ndviCorr.p50);
+  var p80 = calcP(base.p80, ensoCorr.p80, hidroCorr.p80, estresCorr.p80, ndviCorr.p80);
 
   // Convergencia hacia P50 según avance del ciclo
   p20 = Math.round((p20 * (1 - convFactor) + p50 * convFactor) * 10) / 10;
@@ -165,6 +180,10 @@ function calcular() {
     if (ecPrecio && ecPrecio.value) precioStr = ecPrecio.value;
   }
   var precio = parseFloat(precioStr) || 0;
+  if (!precio && typeof window.amGetPrecioGranoSync === 'function') {
+    var fobObj = window.amGetPrecioGranoSync(cultKey);
+    if (fobObj && fobObj.disponible > 0) precio = Math.round((fobObj.disponible / 10) * 100) / 100;
+  }
 
   return {
     cultivo: cultivo,
@@ -175,6 +194,7 @@ function calcular() {
     ensoFase: ensoFase,
     awcPct: awcPct !== null ? Math.round(awcPct * 100) : null,
     diasEstres: diasEstres,
+    ndviMean: ndviMean,
     avancePct: Math.round(avancePct * 100),
     ciclo: ciclo,
     diasTrans: diasTrans,
@@ -279,5 +299,30 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 window.dashRendimientoRefresh = render;
+window.amRendimientoCalcular = calcular;
+window.amRendimientoRenderCompacto = function () {
+  var d = calcular();
+  if (!d) return '';
+  var esc = function(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var badges = [];
+  if (d.awcPct !== null) badges.push('💧 ' + d.awcPct + '% perfil');
+  if (d.ndviMean !== null && isFinite(d.ndviMean)) badges.push('🛰️ NDVI ' + d.ndviMean.toFixed(2));
+  if (d.diasEstres > 0) badges.push('⚠️ ' + d.diasEstres + 'd estrés');
+  return '<div class="dlw-panel" style="border-color:rgba(109,191,130,.26);margin-bottom:1rem">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">'
+    + '<div class="dlw-panel-titulo" style="margin:0">🎯 Proyección de rendimiento · ' + esc(d.cultivo) + '</div>'
+    + (badges.length ? '<div style="font-size:.68rem;color:rgba(237,224,196,.7)">' + badges.join(' · ') + '</div>' : '')
+    + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem">'
+    + [{ l:'P20 · Adverso', v:d.p20, c:'#E07A5F' }, { l:'P50 · Esperado', v:d.p50, c:'#E8C56E' }, { l:'P80 · Favorable', v:d.p80, c:'#6DBF82' }].map(function (it) {
+        var usd = d.precio > 0 ? '<div style="font-size:.66rem;color:rgba(237,224,196,.72);margin-top:.15rem">≈ U$D ' + Math.round(it.v * d.precio).toLocaleString('es-AR') + '/ha</div>' : '';
+        return '<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:.55rem;text-align:center">'
+          + '<div style="font-size:.62rem;font-weight:700;color:' + it.c + ';text-transform:uppercase">' + it.l + '</div>'
+          + '<div style="font-size:1.3rem;font-weight:800;color:' + it.c + ';line-height:1.15;margin-top:.15rem">' + it.v + ' <span style="font-size:.66rem;font-weight:600;opacity:.75">' + esc(d.unidad) + '</span></div>'
+          + usd
+          + '</div>';
+      }).join('')
+    + '</div></div>';
+};
 
 })(); // fin rendimiento-predictor.js
