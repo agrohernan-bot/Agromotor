@@ -506,6 +506,76 @@ function ndviRgb(value) {
   return [215, 48, 39];
 }
 
+function ndmiRgb(value) {
+  if (value > 0.35) return [18, 92, 168];
+  if (value > 0.20) return [49, 149, 206];
+  if (value > 0.08) return [124, 198, 214];
+  if (value > -0.02) return [242, 214, 132];
+  if (value > -0.15) return [230, 126, 62];
+  return [179, 44, 27];
+}
+
+function ndreRgb(value) {
+  if (value > 0.50) return [15, 118, 76];
+  if (value > 0.38) return [67, 170, 106];
+  if (value > 0.26) return [169, 217, 118];
+  if (value > 0.16) return [245, 214, 118];
+  if (value > 0.08) return [235, 130, 66];
+  return [196, 52, 39];
+}
+
+function indexRgb(indexType, value) {
+  if (indexType === 'ndmi') return ndmiRgb(value);
+  if (indexType === 'ndre') return ndreRgb(value);
+  return ndviRgb(value);
+}
+
+function normalizeIndexType(raw) {
+  const s = String(raw || 'ndvi').toLowerCase().trim();
+  if (s === 'ndmi' || s === 'ndwi') return 'ndmi';
+  if (s === 'ndre') return 'ndre';
+  return 'ndvi';
+}
+
+function computeIndexValue(a, b) {
+  const denom = a + b;
+  if (!Number.isFinite(denom) || denom <= 0) return null;
+  const val = (a - b) / denom;
+  return Number.isFinite(val) && val >= -1 && val <= 1 ? val : null;
+}
+
+function detectHotspots(samples, stats, fieldKey = 'ndvi', maxHotspots = 3) {
+  if (!Array.isArray(samples) || samples.length < 10 || !stats || !Number.isFinite(stats.mean)) return [];
+  const std = Number.isFinite(stats.std) ? stats.std : 0;
+  const threshold = std > 0.015 ? (stats.mean - 1.25 * std) : (stats.mean - 0.08);
+  const candidates = samples
+    .filter((s) => s && Number.isFinite(s[fieldKey]) && s[fieldKey] <= threshold)
+    .sort((a, b) => a[fieldKey] - b[fieldKey]);
+  if (!candidates.length) return [];
+  const picked = [];
+  const minSepDeg = 0.00045; // ~50m de separación entre focos distintos
+  for (const c of candidates) {
+    const farEnough = picked.every((p) => {
+      const dLat = p.lat - c.lat;
+      const dLon = p.lon - c.lon;
+      return Math.sqrt(dLat * dLat + dLon * dLon) >= minSepDeg;
+    });
+    if (!farEnough) continue;
+    const dev = Number((c[fieldKey] - stats.mean).toFixed(3));
+    picked.push({
+      lat: Number(c.lat.toFixed(6)),
+      lon: Number(c.lon.toFixed(6)),
+      indice: fieldKey,
+      valor: Number(c[fieldKey].toFixed(3)),
+      desviacion: dev,
+      severidad: std > 0 && c[fieldKey] <= stats.mean - 2 * std ? 'alta' : 'media',
+      mapsUrl: `https://maps.google.com/?q=${c.lat.toFixed(6)},${c.lon.toFixed(6)}`,
+    });
+    if (picked.length >= maxHotspots) break;
+  }
+  return picked;
+}
+
 function summarizeValues(values) {
   if (!values.length) throw new Error('La escena no contiene pixeles NDVI validos dentro del lote');
   values.sort((a, b) => a - b);
@@ -526,7 +596,7 @@ function summarizeValues(values) {
   };
 }
 
-async function readEarthSearchScene(item, geometry, includeImage) {
+async function readEarthSearchScene(item, geometry, includeImage, indexType = 'ndvi') {
   const [{ fromUrl }, proj4Module, pngModule] = await Promise.all([
     import('geotiff'),
     import('proj4'),
@@ -537,35 +607,53 @@ async function readEarthSearchScene(item, geometry, includeImage) {
   const redAsset = item.assets && item.assets.red;
   const nirAsset = item.assets && item.assets.nir;
   const sclAsset = item.assets && item.assets.scl;
+  const swirAsset = item.assets && (item.assets.swir16 || item.assets.B11);
+  const reAsset = item.assets && (item.assets.rededge1 || item.assets.B05);
   if (!redAsset || !nirAsset || !sclAsset) throw new Error('Escena Sentinel sin bandas red/nir/SCL');
   const epsg = epsgFromItem(item);
   const project = proj4('EPSG:4326', utmDefinition(epsg));
   const rings = projectedRings(geometry, project);
 
-  const [redTiff, nirTiff, sclTiff] = await Promise.all([
+  const [redTiff, nirTiff, sclTiff, swirTiff, reTiff] = await Promise.all([
     fromUrl(redAsset.href),
     fromUrl(nirAsset.href),
     fromUrl(sclAsset.href),
+    includeImage && swirAsset ? fromUrl(swirAsset.href).catch(() => null) : Promise.resolve(null),
+    includeImage && reAsset ? fromUrl(reAsset.href).catch(() => null) : Promise.resolve(null),
   ]);
-  const [redImage, nirImage, sclImage] = await Promise.all([
+  const [redImage, nirImage, sclImage, swirImage, reImage] = await Promise.all([
     redTiff.getImage(),
     nirTiff.getImage(),
     sclTiff.getImage(),
+    swirTiff ? swirTiff.getImage().catch(() => null) : Promise.resolve(null),
+    reTiff ? reTiff.getImage().catch(() => null) : Promise.resolve(null),
   ]);
   const redTransform = assetTransform(redAsset);
   const sclTransform = assetTransform(sclAsset);
+  const swirTransform = swirImage && swirAsset ? assetTransform(swirAsset) : null;
+  const reTransform = reImage && reAsset ? assetTransform(reAsset) : null;
   const redWindow = pixelWindow(rings, redTransform, redImage.getWidth(), redImage.getHeight());
   const sclWindow = pixelWindow(rings, sclTransform, sclImage.getWidth(), sclImage.getHeight());
-  const [redRaster, nirRaster, sclRaster] = await Promise.all([
+  const swirWindow = swirImage && swirTransform ? pixelWindow(rings, swirTransform, swirImage.getWidth(), swirImage.getHeight()) : null;
+  const reWindow = reImage && reTransform ? pixelWindow(rings, reTransform, reImage.getWidth(), reImage.getHeight()) : null;
+  const [redRaster, nirRaster, sclRaster, swirRaster, reRaster] = await Promise.all([
     redImage.readRasters({ window: redWindow, interleave: true }),
     nirImage.readRasters({ window: redWindow, interleave: true }),
     sclImage.readRasters({ window: sclWindow, interleave: true }),
+    swirImage && swirWindow ? swirImage.readRasters({ window: swirWindow, interleave: true }).catch(() => null) : Promise.resolve(null),
+    reImage && reWindow ? reImage.readRasters({ window: reWindow, interleave: true }).catch(() => null) : Promise.resolve(null),
   ]);
 
   const width = redWindow[2] - redWindow[0];
   const height = redWindow[3] - redWindow[1];
   const sclWidth = sclWindow[2] - sclWindow[0];
+  const swirWidth = swirWindow ? (swirWindow[2] - swirWindow[0]) : 0;
+  const swirHeight = swirWindow ? (swirWindow[3] - swirWindow[1]) : 0;
+  const reWidth = reWindow ? (reWindow[2] - reWindow[0]) : 0;
+  const reHeight = reWindow ? (reWindow[3] - reWindow[1]) : 0;
   const values = [];
+  const ndmiValues = [];
+  const ndreValues = [];
   const samples = [];
   let insideCount = 0;
   let cloudCount = 0;
@@ -593,21 +681,52 @@ async function readEarthSearchScene(item, geometry, includeImage) {
       if (invalidScl.has(scl) || !redRaster[pixelIndex] || !nirRaster[pixelIndex]) continue;
       const red = reflectance(redRaster[pixelIndex], redAsset);
       const nir = reflectance(nirRaster[pixelIndex], nirAsset);
-      const denominator = nir + red;
-      if (!Number.isFinite(denominator) || denominator <= 0) continue;
-      const value = (nir - red) / denominator;
-      if (!Number.isFinite(value) || value < -1 || value > 1) continue;
+      const value = computeIndexValue(nir, red);
+      if (value == null) continue;
       values.push(value);
+
+      let ndmiVal = null;
+      if (swirRaster && swirTransform && swirWindow) {
+        const sx = Math.floor((projected[0] - swirTransform.originX) / swirTransform.pixelX) - swirWindow[0];
+        const sy = Math.floor((projected[1] - swirTransform.originY) / swirTransform.pixelY) - swirWindow[1];
+        if (sx >= 0 && sy >= 0 && sx < swirWidth && sy < swirHeight) {
+          const rawSwir = swirRaster[sy * swirWidth + sx];
+          if (rawSwir) {
+            ndmiVal = computeIndexValue(nir, reflectance(rawSwir, swirAsset));
+            if (ndmiVal != null) ndmiValues.push(ndmiVal);
+          }
+        }
+      }
+
+      let ndreVal = null;
+      if (reRaster && reTransform && reWindow) {
+        const rx = Math.floor((projected[0] - reTransform.originX) / reTransform.pixelX) - reWindow[0];
+        const ry = Math.floor((projected[1] - reTransform.originY) / reTransform.pixelY) - reWindow[1];
+        if (rx >= 0 && ry >= 0 && rx < reWidth && ry < reHeight) {
+          const rawRe = reRaster[ry * reWidth + rx];
+          if (rawRe) {
+            ndreVal = computeIndexValue(nir, reflectance(rawRe, reAsset));
+            if (ndreVal != null) ndreValues.push(ndreVal);
+          }
+        }
+      }
+
       if (x % sampleStride === 0 && y % sampleStride === 0) {
         const lonLat = project.inverse(projected);
-        samples.push({
+        const sObj = {
           lon: Number(lonLat[0].toFixed(7)),
           lat: Number(lonLat[1].toFixed(7)),
           ndvi: Number(value.toFixed(5)),
-        });
+        };
+        if (ndmiVal != null) sObj.ndmi = Number(ndmiVal.toFixed(5));
+        if (ndreVal != null) sObj.ndre = Number(ndreVal.toFixed(5));
+        samples.push(sObj);
       }
       if (png) {
-        const color = ndviRgb(value);
+        const activeVal = indexType === 'ndmi' ? (ndmiVal != null ? ndmiVal : value)
+          : indexType === 'ndre' ? (ndreVal != null ? ndreVal : value)
+          : value;
+        const color = indexRgb(indexType, activeVal);
         const offset = pixelIndex * 4;
         png.data[offset] = color[0];
         png.data[offset + 1] = color[1];
@@ -618,11 +737,20 @@ async function readEarthSearchScene(item, geometry, includeImage) {
   }
 
   const stats = summarizeValues(values);
+  const ndmiStats = ndmiValues.length >= 10 ? summarizeValues(ndmiValues) : null;
+  const ndreStats = ndreValues.length >= 10 ? summarizeValues(ndreValues) : null;
+  const activeKey = indexType === 'ndmi' && ndmiStats ? 'ndmi' : (indexType === 'ndre' && ndreStats ? 'ndre' : 'ndvi');
+  const activeStats = activeKey === 'ndmi' ? ndmiStats : (activeKey === 'ndre' ? ndreStats : stats);
+  const focos = includeImage ? detectHotspots(samples, activeStats, activeKey, 3) : [];
   const coverage = insideCount ? values.length / insideCount * 100 : 0;
   const clouds = insideCount ? cloudCount / insideCount * 100 : null;
   const image = png ? dataUri(PNG.sync.write(png), 'image/png') : null;
   return {
     stats,
+    ndmiStats,
+    ndreStats,
+    focos,
+    indiceActivo: activeKey,
     coverage,
     clouds,
     image,
@@ -643,13 +771,13 @@ async function searchEarthScenes(geometry) {
   return features.filter((item) => item && item.assets && item.assets.red && item.assets.nir && item.assets.scl);
 }
 
-async function analyzeEarthSearch(geometry) {
+async function analyzeEarthSearch(geometry, indexType = 'ndvi') {
   const items = await searchEarthScenes(geometry);
   if (!items.length) throw new Error('Earth Search no encontro escenas Sentinel-2 recientes');
   const readings = [];
   for (let i = 0; i < Math.min(items.length, 5) && readings.length < 2; i += 1) {
     try {
-      const reading = await readEarthSearchScene(items[i], geometry, readings.length === 0);
+      const reading = await readEarthSearchScene(items[i], geometry, readings.length === 0, indexType);
       if (reading.coverage >= 55) readings.push(reading);
     } catch (_) {
       // Probar la siguiente escena cuando una tesela no cubre el lote o no tiene pixeles utiles.
@@ -658,10 +786,16 @@ async function analyzeEarthSearch(geometry) {
   if (!readings.length) throw new Error('Earth Search no encontro una escena con cobertura util');
   const latest = readings[0];
   const previous = readings.length > 1 ? readings[1] : null;
+  const prodLabel = latest.indiceActivo === 'ndmi'
+    ? 'Sentinel-2 L2A · NDMI humedad canopeo'
+    : latest.indiceActivo === 'ndre'
+      ? 'Sentinel-2 L2A · NDRE clorofila/N'
+      : 'Sentinel-2 L2A · NDVI observado';
   return {
     ok: true,
     proveedor: 'Earth Search · AWS Open Data',
-    producto: 'Sentinel-2 L2A · NDVI observado',
+    producto: prodLabel,
+    indice: latest.indiceActivo,
     escena: {
       fecha: latest.fecha,
       satelite: latest.satelite,
@@ -672,7 +806,15 @@ async function analyzeEarthSearch(geometry) {
     estadisticas: {
       ...latest.stats,
       delta: previous ? latest.stats.mean - previous.stats.mean : null,
+      ndmi: latest.ndmiStats ? latest.ndmiStats.mean : null,
+      ndre: latest.ndreStats ? latest.ndreStats.mean : null,
+      indices: {
+        ndvi: latest.stats,
+        ndmi: latest.ndmiStats,
+        ndre: latest.ndreStats,
+      },
     },
+    focos: latest.focos || [],
     historial: readings.slice().reverse().map((reading) => ({
       fecha: reading.fecha,
       mean: reading.stats.mean,
@@ -682,27 +824,27 @@ async function analyzeEarthSearch(geometry) {
     })),
     imagenNdvi: latest.image,
     muestras: latest.samples,
-    resolucionMetros: 10,
+    resolucionMetros: latest.indiceActivo === 'ndvi' ? 10 : 20,
     bbox: bboxOf(geometry),
   };
 }
 
 async function analyzeNdvi(geometry, options = {}) {
   const attempts = [];
-  // Las prescripciones requieren valores espaciales numéricos, no una imagen
-  // coloreada ni un promedio de lote. Earth Search permite leer las bandas
-  // Sentinel-2 L2A y devolver muestras NDVI observadas dentro del polígono.
-  if (options.includeSpatial) {
+  const indexType = normalizeIndexType(options.indice);
+  // Prescripciones espaciales o índices multiespectrales (NDMI agua / NDRE nitrógeno)
+  // leen bandas reales de Sentinel-2 L2A (B04, B05, B08, B11, SCL) desde Earth Search.
+  if (options.includeSpatial || indexType !== 'ndvi') {
     try {
-      const result = await analyzeEarthSearch(geometry);
-      if (!Array.isArray(result.muestras) || result.muestras.length < 12) {
+      const result = await analyzeEarthSearch(geometry, indexType);
+      if (options.includeSpatial && (!Array.isArray(result.muestras) || result.muestras.length < 12)) {
         throw new Error('La escena no contiene suficientes muestras espaciales');
       }
       result.intentos = attempts;
       return result;
     } catch (error) {
       attempts.push({ proveedor: 'Earth Search · AWS Open Data', error: error instanceof Error ? error.message : String(error) });
-      throw Object.assign(new Error('No hay una escena espacial real apta para prescripción'), { attempts });
+      throw Object.assign(new Error(options.includeSpatial ? 'No hay una escena espacial real apta para prescripción' : ('No hay una escena real con bandas ' + indexType.toUpperCase())), { attempts });
     }
   }
   try {
@@ -742,7 +884,7 @@ module.exports = async function handler(req, res) {
   try {
     const body = req.body || {};
     const geometry = geometryFromBody(body);
-    const result = await analyzeNdvi(geometry, { includeSpatial: body.includeSpatial === true });
+    const result = await analyzeNdvi(geometry, { includeSpatial: body.includeSpatial === true, indice: body.indice || 'ndvi' });
     res.setHeader('Cache-Control', result.ok ? 's-maxage=1800, stale-while-revalidate=7200' : 'no-store');
     return res.status(result.ok ? 200 : 503).json(result);
   } catch (error) {
@@ -763,4 +905,7 @@ module.exports._test = {
   sceneQuality,
   pointInPolygon,
   summarizeValues,
+  computeIndexValue,
+  detectHotspots,
+  normalizeIndexType,
 };

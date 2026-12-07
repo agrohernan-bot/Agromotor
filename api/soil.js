@@ -106,22 +106,72 @@ async function fetchJson(url, ms, headers) {
 }
 
 async function soilgrids(lat, lon) {
-  const url = `${SOILGRIDS_URL}?lon=${lon.toFixed(4)}&lat=${lat.toFixed(4)}&property=phh2o&property=clay&property=sand&property=silt&property=soc&property=nitrogen&property=bdod&property=cec&depth=0-5cm&value=mean`;
-  const data = await fetchJson(url, 12000, { 'User-Agent': 'AgroMotor/1.0 soil proxy' });
+  const depths = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm'];
+  const weights = { '0-5cm': 5, '5-15cm': 10, '15-30cm': 15, '30-60cm': 30, '60-100cm': 40 };
+  const depthQuery = depths.map((d) => `depth=${encodeURIComponent(d)}`).join('&');
+  const url = `${SOILGRIDS_URL}?lon=${lon.toFixed(4)}&lat=${lat.toFixed(4)}&property=phh2o&property=clay&property=sand&property=silt&property=soc&property=nitrogen&property=bdod&property=cec&${depthQuery}&value=mean`;
+  const data = await fetchJson(url, 14000, { 'User-Agent': 'AgroMotor/1.0 soil proxy' });
   const layers = data?.properties?.layers || [];
   if (!layers.length) throw new Error('SoilGrids sin capas');
 
   const factores = { phh2o: 0.1, clay: 0.1, sand: 0.1, silt: 0.1, soc: 0.1, nitrogen: 0.01, bdod: 0.01, cec: 0.1 };
   const claves = { phh2o: 'ph', clay: 'clay', sand: 'sand', silt: 'silt', soc: 'soc', nitrogen: 'n', bdod: 'da', cec: 'cec' };
   const out = {};
+  const perfilByDepth = {};
+  depths.forEach((d) => { perfilByDepth[d] = { profundidad: d, espesorCm: weights[d] }; });
+
   for (const layer of layers) {
     const nombre = layer.name;
-    const val = layer.depths?.[0]?.values?.mean;
-    if (val != null && val > 0 && val < 32000 && factores[nombre]) out[claves[nombre]] = val * factores[nombre];
+    const clave = claves[nombre];
+    const factor = factores[nombre];
+    if (!clave || !factor) continue;
+    const depthArr = Array.isArray(layer.depths) ? layer.depths : [];
+    for (const dObj of depthArr) {
+      const label = dObj && dObj.label;
+      const val = dObj?.values?.mean;
+      if (val == null || val <= 0 || val >= 32000) continue;
+      const scaled = Number((val * factor).toFixed(2));
+      if (label === '0-5cm' || (!out[clave] && depthArr.indexOf(dObj) === 0)) {
+        out[clave] = scaled;
+      }
+      if (label && perfilByDepth[label]) {
+        perfilByDepth[label][clave] = scaled;
+      }
+    }
   }
   if (Object.keys(out).length < 3) throw new Error('SoilGrids datos insuficientes');
   if (out.clay != null && out.sand != null && out.silt != null) out.textura = clasificarTextura(out.clay, out.sand, out.silt);
-  out.fuente = 'SoilGrids REST API - ISRIC/Wageningen - 250 m - Datos reales via proxy';
+
+  const perfil = depths
+    .map((d) => perfilByDepth[d])
+    .filter((h) => h.clay != null || h.sand != null || h.ph != null || h.soc != null);
+  if (perfil.length > 0) {
+    const wAvg = (k) => {
+      let num = 0, den = 0;
+      perfil.forEach((h) => {
+        if (h[k] != null && Number.isFinite(h[k])) { num += h[k] * h.espesorCm; den += h.espesorCm; }
+      });
+      return den > 0 ? Number((num / den).toFixed(2)) : null;
+    };
+    const clay0 = perfil[0].clay;
+    const maxClaySub = Math.max(...perfil.slice(1).map((h) => h.clay || 0), 0);
+    const maxPhSub = Math.max(...perfil.slice(1).map((h) => h.ph || 0), 0);
+    const alertaSubsuelo = (clay0 != null && maxClaySub - clay0 >= 12)
+      ? `Posible horizonte Bt / claypan subsuperficial (${clay0.toFixed(0)}% → ${maxClaySub.toFixed(0)}% arcilla)`
+      : (maxPhSub >= 8.2 ? `Alcalinidad/sodicidad potencial en subsuelo (pH ${maxPhSub.toFixed(1)})` : null);
+    out.perfil = perfil;
+    out.perfilResumen = {
+      profundidadCm: 100,
+      clay: wAvg('clay'),
+      sand: wAvg('sand'),
+      silt: wAvg('silt'),
+      ph: wAvg('ph'),
+      soc: wAvg('soc'),
+      da: wAvg('da'),
+      alertaSubsuelo,
+    };
+  }
+  out.fuente = 'SoilGrids REST API - ISRIC/Wageningen - 250 m · Perfil 0-100 cm via proxy';
   out.esFallback = false;
   return out;
 }

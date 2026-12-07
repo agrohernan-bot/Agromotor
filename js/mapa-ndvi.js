@@ -5,9 +5,11 @@
 
   var baseInit = window.mapaSatelitalInit;
   var ndviOverlay = null;
+  var hotspotLayer = null;
   var chart = null;
   var lastResult = null;
   var productActive = 'ndvi';
+  var indexActive = 'ndvi';
 
   function internals() { return window.satMapaInterno || {}; }
   function getLote() {
@@ -104,7 +106,20 @@
           '</select>' +
           (needsPlantingData ? '<button type="button" onclick="satAbrirCargaContexto()" class="sat-mini-action">Completar siembra</button>' : '') +
         '</div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.5rem;border-top:1px solid rgba(74,46,26,.1)">' +
+        '<span style="font-size:.66rem;font-weight:800;color:rgba(28,18,8,.55);text-transform:uppercase;letter-spacing:.05em">Índice Sentinel-2:</span>' +
+        _btnIndice('ndvi', '🌿 NDVI Vigor') +
+        _btnIndice('ndmi', '💧 NDMI Agua') +
+        _btnIndice('ndre', '🧪 NDRE Nitrógeno') +
       '</div>';
+  }
+
+  function _btnIndice(id, label) {
+    var active = indexActive === id;
+    return '<button type="button" onclick="window.satCambiarIndice&&window.satCambiarIndice(\'' + id + '\')" ' +
+      'style="border:1px solid ' + (active ? '#1E4D2B' : 'rgba(74,46,26,.2)') + ';background:' + (active ? '#1E4D2B' : '#fff') + ';color:' + (active ? '#fff' : '#4A2E1A') + ';border-radius:7px;padding:.26rem .58rem;font-size:.7rem;font-weight:700;cursor:pointer">' +
+      label + '</button>';
   }
 
   function saveCoverState(state) {
@@ -138,8 +153,35 @@
   function clearOverlay() {
     var map = getMap();
     if (map && ndviOverlay) map.removeLayer(ndviOverlay);
+    if (map && hotspotLayer) map.removeLayer(hotspotLayer);
     ndviOverlay = null;
+    hotspotLayer = null;
     if (typeof internals().clearLegacyAnalysis === 'function') internals().clearLegacyAnalysis();
+  }
+
+  function drawHotspots(focos, lote) {
+    var map = getMap();
+    if (!map || typeof L === 'undefined') return;
+    if (hotspotLayer) { map.removeLayer(hotspotLayer); hotspotLayer = null; }
+    if (!Array.isArray(focos) || !focos.length) return;
+    hotspotLayer = L.layerGroup();
+    focos.forEach(function (f, idx) {
+      if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
+      var color = f.severidad === 'alta' ? '#B42318' : '#D97706';
+      var marker = L.circleMarker([f.lat, f.lon], {
+        radius: 8, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.92
+      });
+      var waTxt = 'Hola! Detecté un foco de bajo vigor (' + String(f.indice || indexActive).toUpperCase() + ' ' + f.valor + ', desvío ' + f.desviacion + ') en el lote "' + ((lote && lote.nombre) || 'Lote') + '". Punto GPS exacto: ' + (f.mapsUrl || ('https://maps.google.com/?q=' + f.lat + ',' + f.lon)) + ' · ¿Podés pasar a sacar 2 fotos ahí?';
+      marker.bindPopup(
+        '<div style="font-size:12px;line-height:1.4">' +
+          '<strong>📍 Foco #' + (idx + 1) + ' (' + String(f.indice || indexActive).toUpperCase() + ')</strong><br>' +
+          'Valor: <b>' + f.valor + '</b> (desvío ' + f.desviacion + ')<br>' +
+          '<a href="https://wa.me/?text=' + encodeURIComponent(waTxt) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;background:#1E6B3A;color:#fff;padding:4px 8px;border-radius:6px;text-decoration:none;font-weight:700">📲 Mandar pin al encargado</a>' +
+        '</div>'
+      );
+      marker.addTo(hotspotLayer);
+    });
+    hotspotLayer.addTo(map);
   }
 
   function drawOverlay(image, bbox) {
@@ -213,14 +255,31 @@
     var mean = num(stats.mean);
     var cv = num(stats.cvPct);
     var delta = num(stats.delta);
+    var ndmiVal = num(stats.ndmi);
+    var ndreVal = num(stats.ndre);
+    var idxLabel = (result.indice || indexActive || 'ndvi').toUpperCase();
+    var focos = Array.isArray(result.focos) ? result.focos : [];
+    if (ndmiVal != null && ndmiVal <= 0.02) {
+      messages.unshift({ type:'alta', title:'Estrés hídrico detectado en canopeo (NDMI ' + ndmiVal.toFixed(2) + ')', text:'La banda infrarroja de onda corta (SWIR) indica déficit de agua foliar. Contrastar con Balance Hídrico antes de decidir.' });
+    }
+    if (focos.length > 0) {
+      var f0 = focos[0];
+      var waPin = 'Hola! Detecté ' + focos.length + ' foco(s) de anomalía (' + idxLabel + ' ' + f0.valor + ') en "' + ((result.lote && result.lote.nombre) || 'Lote') + '". Punto principal: ' + (f0.mapsUrl || '') + ' · ¿Podés mandar 2 fotos de ese sector?';
+      messages.push({
+        type: f0.severidad === 'alta' ? 'alta' : 'media',
+        title: '📍 ' + focos.length + ' foco(s) GPS de bajo vigor detectados',
+        text: 'Foco principal en ' + f0.lat.toFixed(5) + ', ' + f0.lon.toFixed(5) + ' (' + idxLabel + ' ' + f0.valor + ', desvío ' + f0.desviacion + '). Podés delegar la verificación exacta sin recorrer todo el lote.',
+        actionHtml: '<a href="https://wa.me/?text=' + encodeURIComponent(waPin) + '" target="_blank" rel="noopener" class="sat-inline-action" style="text-decoration:none;display:inline-block">📲 Mandar pin al encargado (WhatsApp)</a>'
+      });
+    }
     if (kpis) kpis.innerHTML =
-      kpi('NDVI medio', fmt(mean, 2), context.state === 'barbecho' ? 'actividad vegetal' : 'observado', mean >= .65 ? '#1E6B3A' : mean >= .45 ? '#B87A20' : '#B42318') +
-      kpi('Cobertura útil', coverage == null ? '—' : coverage.toFixed(0) + '%', scene.calidad ? 'calidad ' + scene.calidad : 'píxeles válidos', coverage != null && coverage < 75 ? '#B87A20' : '#1E6B3A') +
-      kpi('Heterogeneidad', cv == null ? '—' : cv.toFixed(1) + '%', 'CV espacial real', cv > 20 ? '#B42318' : cv > 14 ? '#B87A20' : '#1E6B3A') +
+      kpi(idxLabel + ' medio', fmt(mean, 2), context.state === 'barbecho' ? 'actividad vegetal' : 'observado', mean >= .65 ? '#1E6B3A' : mean >= .45 ? '#B87A20' : '#B42318') +
+      (ndmiVal != null ? kpi('NDMI Agua', fmt(ndmiVal, 2), ndmiVal <= 0.02 ? 'estrés foliar' : ndmiVal >= 0.25 ? 'buen estado hídrico' : 'humedad media', ndmiVal <= 0.02 ? '#B42318' : ndmiVal >= 0.2 ? '#1E6B3A' : '#B87A20') : kpi('Cobertura útil', coverage == null ? '—' : coverage.toFixed(0) + '%', scene.calidad ? 'calidad ' + scene.calidad : 'píxeles válidos', coverage != null && coverage < 75 ? '#B87A20' : '#1E6B3A')) +
+      (ndreVal != null ? kpi('NDRE Clorofila', fmt(ndreVal, 2), ndreVal >= 0.35 ? 'buen N foliar' : 'vigilar N', ndreVal >= 0.35 ? '#1E6B3A' : '#B87A20') : kpi('Heterogeneidad', cv == null ? '—' : cv.toFixed(1) + '%', 'CV espacial real', cv > 20 ? '#B42318' : cv > 14 ? '#B87A20' : '#1E6B3A')) +
       kpi('Cambio', delta == null ? '—' : (delta >= 0 ? '+' : '') + delta.toFixed(2), 'vs. escena válida previa', delta < -.06 ? '#B42318' : delta > .04 ? '#1E6B3A' : '#4A2E1A');
     if (alerts) alerts.innerHTML = messages.map(function (message) {
-      var action = message.title === 'Completar datos de siembra'
-        ? '<button type="button" onclick="satAbrirCargaContexto()" class="sat-inline-action">Completar siembra</button>' : '';
+      var action = message.actionHtml || (message.title === 'Completar datos de siembra'
+        ? '<button type="button" onclick="satAbrirCargaContexto()" class="sat-inline-action">Completar siembra</button>' : '');
       return alertCard(message.type, message.title, message.text, action);
     }).join('');
     if (source) source.textContent = (result.producto || 'NDVI observado') + ' · ' + (result.proveedor || 'Proveedor satelital') +
@@ -286,7 +345,7 @@
       var response = await fetch('/api/ndvi', {
         method:'POST',
         headers:{ 'Content-Type':'application/json' },
-        body:JSON.stringify({ geojson:geojson })
+        body:JSON.stringify({ geojson:geojson, indice:indexActive })
       });
       var payload = await response.json().catch(function () { return { ok:false }; });
       if (!response.ok || !payload.ok) {
@@ -305,15 +364,24 @@
       payload.historial = Object.keys(byDate).sort().slice(-18).map(function (key) { return byDate[key]; });
       lastResult = payload;
       drawOverlay(payload.imagenNdvi, payload.bbox);
+      drawHotspots(payload.focos || [], lote);
       renderAnalysis(payload);
       lote.data = lote.data || {};
       lote.data.ndviSeguimiento = {
-        producto:'NDVI observado',
-        proveedor:payload.proveedor,
-        escena:payload.escena,
-        estadisticas:payload.estadisticas,
-        historial:payload.historial,
-        actualizadoEn:new Date().toISOString()
+        producto: payload.producto || 'NDVI observado',
+        indice: payload.indice || indexActive,
+        proveedor: payload.proveedor,
+        fecha: (payload.escena && payload.escena.fecha) || new Date().toISOString(),
+        mean: payload.estadisticas && payload.estadisticas.mean,
+        delta: payload.estadisticas && payload.estadisticas.delta,
+        cvPct: payload.estadisticas && payload.estadisticas.cvPct,
+        ndmi: payload.estadisticas && payload.estadisticas.ndmi,
+        ndre: payload.estadisticas && payload.estadisticas.ndre,
+        focos: Array.isArray(payload.focos) ? payload.focos : [],
+        escena: payload.escena,
+        estadisticas: payload.estadisticas,
+        historial: payload.historial,
+        actualizadoEn: new Date().toISOString()
       };
       if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
     } catch (error) {
@@ -335,4 +403,9 @@
   window.satAbrirCargaContexto = openPlanting;
   window.satAbrirEditarLote = openLotEditor;
   window.satMostrarProducto = showProduct;
+  window.satCambiarIndice = function (indice) {
+    indexActive = (indice === 'ndmi' || indice === 'ndre') ? indice : 'ndvi';
+    renderAgronomicContext(getLote());
+    analyze();
+  };
 })();

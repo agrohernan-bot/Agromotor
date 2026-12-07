@@ -305,3 +305,34 @@ test('radar de flota clasifica lotes en visita, remoto y sin novedad priorizando
   assert.equal(fl.porId['l-remoto'].nivel, 'remoto');
   assert.equal(fl.porId['l-ok'].nivel, 'ok');
 });
+
+test('api/ndvi calcula indices multiespectrales (NDMI/NDRE) y detecta focos GPS separados', () => {
+  const ndviApi = require(path.join(ROOT, 'api/ndvi.js'));
+  const { computeIndexValue, detectHotspots, normalizeIndexType, summarizeValues } = ndviApi._test;
+
+  assert.equal(normalizeIndexType('NDMI'), 'ndmi');
+  assert.equal(normalizeIndexType('ndwi'), 'ndmi');
+  assert.equal(normalizeIndexType('NDRE'), 'ndre');
+  assert.equal(normalizeIndexType('otro'), 'ndvi');
+
+  // NDMI = (NIR - SWIR) / (NIR + SWIR)
+  assert.ok(Math.abs(computeIndexValue(0.45, 0.25) - 0.285714) < 0.001);
+  assert.equal(computeIndexValue(0, 0), null);
+
+  const samples = [];
+  for (let i = 0; i < 20; i++) {
+    samples.push({ lat: -32.49 + i * 0.0005, lon: -58.26, ndvi: 0.78 });
+  }
+  // Inyectar 2 focos bien separados y 1 pixel vecino al primer foco
+  samples.push({ lat: -32.4950, lon: -58.2650, ndvi: 0.31 });
+  samples.push({ lat: -32.4951, lon: -58.2651, ndvi: 0.33 }); // demasiado cerca del foco 1
+  samples.push({ lat: -32.4820, lon: -58.2520, ndvi: 0.42 }); // foco 2 separado
+
+  const stats = summarizeValues(samples.map((s) => s.ndvi));
+  const focos = detectHotspots(samples, stats, 'ndvi', 3);
+  assert.equal(focos.length, 2);
+  assert.equal(focos[0].valor, 0.31);
+  assert.equal(focos[0].severidad, 'alta');
+  assert.ok(focos[0].mapsUrl.includes('-32.495000,-58.265000'));
+  assert.equal(focos[1].valor, 0.42);
+});
