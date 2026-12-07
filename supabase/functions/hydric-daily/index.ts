@@ -339,8 +339,8 @@ Deno.serve(async (req) => {
       supabase.from('hydric_calibrations')
         .select('user_id,lote_id,samples,bias_layers,mae_layers').limit(5000),
       supabase.from('hydric_events')
-        .select('user_id,lote_id,event_at,amount_mm,efficiency,effective_mm')
-        .eq('event_type', 'irrigation')
+        .select('user_id,lote_id,event_type,event_at,amount_mm,efficiency,effective_mm')
+        .in('event_type', ['irrigation', 'rain_manual', 'sensor_adjustment'])
         .gte('event_at', eventsFrom).lte('event_at', eventsTo).limit(10000),
     ])
     if (previousRes.error) throw previousRes.error

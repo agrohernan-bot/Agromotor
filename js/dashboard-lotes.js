@@ -491,6 +491,10 @@
     html += '</div>';
 
     html += renderIntegridadLotes();
+    var _radarEval = (typeof window.amRadarEvaluarFlota === 'function') ? window.amRadarEvaluarFlota(lotesVisibles) : null;
+    if (typeof window.amRadarRenderPanel === 'function' && lotesVisibles.length > 0) {
+      html += window.amRadarRenderPanel(lotesVisibles);
+    }
     if (duplicadosOcultos) {
       html += '<div class="dlw-panel" style="border-color:rgba(200,162,85,.28);margin-bottom:.75rem">'
         + '<div class="dlw-panel-titulo">Lotes similares agrupados</div>'
@@ -514,7 +518,23 @@
       html += '</div>';
     }
 
-    var lotesRender = lotesVisibles;
+    var lotesRender = lotesVisibles.slice();
+    var _rfFiltro = (typeof window.amRadarGetFiltro === 'function') ? window.amRadarGetFiltro() : 'todos';
+    if (_radarEval && _rfFiltro && _rfFiltro !== 'todos') {
+      lotesRender = lotesRender.filter(function (l) {
+        var ev = _radarEval.porId[l.id];
+        return ev && ev.nivel === _rfFiltro;
+      });
+    }
+    if (_radarEval && typeof window.amRadarGetOrden === 'function' && window.amRadarGetOrden()) {
+      var _rankRf = { visita: 0, remoto: 1, ok: 2 };
+      lotesRender.sort(function (a, b) {
+        var ea = _radarEval.porId[a.id] || { nivel: 'ok', score: 0 };
+        var eb = _radarEval.porId[b.id] || { nivel: 'ok', score: 0 };
+        if (_rankRf[ea.nivel] !== _rankRf[eb.nivel]) return _rankRf[ea.nivel] - _rankRf[eb.nivel];
+        return (eb.score || 0) - (ea.score || 0);
+      });
+    }
     if (_dlClienteFiltro !== null) {
       lotesRender = lotesVisibles.filter(function (l) {
         return ((l.data && l.data.clienteNombre) ? l.data.clienteNombre.trim() : '') === _dlClienteFiltro;
@@ -645,7 +665,11 @@
     html += '</div>';
 
     // Estado
+    // Estado
     html += '<div class="dl-card-estado" style="color:' + eConf.texto + '">' + eConf.label + '</div>';
+    if (typeof window.amRadarEvaluarLote === 'function' && typeof window.amRadarBadgeHtml === 'function') {
+      html += window.amRadarBadgeHtml(window.amRadarEvaluarLote(lote));
+    }
 
     // Cuerpo de la card: datos de suelo/clima siempre que estén disponibles;
     // cultivo/fecha/fenología solo aparecen una vez planificado.
@@ -1757,6 +1781,15 @@
         events:rows[2] && !rows[2].error && Array.isArray(rows[2].data) ? rows[2].data : []
       };
       _hydricAutoCache[loteId] = result;
+      try {
+        if (result.latest && result.latest.summary && Array.isArray(window.AM_LOTES)) {
+          var lObj = window.AM_LOTES.find(function (x) { return x && x.id === loteId; });
+          if (lObj) {
+            lObj.data = lObj.data || {};
+            lObj.data.hydricAutomation = Object.assign({ run_date: result.latest.updated_at }, result.latest.summary);
+          }
+        }
+      } catch (_) {}
       return result;
     }).catch(function() { return null; });
   }

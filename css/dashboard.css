@@ -2178,3 +2178,136 @@ body.dl-modo-clasico #dl-btn-nueva-vista {
     justify-self: flex-start;
   }
 }
+
+/* ── Radar Diario de Flota (Semáforo de Visita) ─────────────────────── */
+.rf-panel {
+  background: linear-gradient(135deg, #102418 0%, #163122 100%);
+  border: 1px solid rgba(200, 162, 85, .28);
+  border-radius: 14px;
+  padding: .9rem 1rem;
+  margin-bottom: 1rem;
+  color: #f5f0e6;
+}
+.rf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-bottom: .7rem;
+}
+.rf-kicker {
+  font-size: .64rem;
+  font-weight: 900;
+  letter-spacing: .12em;
+  color: #C8A255;
+  text-transform: uppercase;
+}
+.rf-sub {
+  font-size: .82rem;
+  color: rgba(245, 240, 230, .86);
+  margin-top: .18rem;
+}
+.rf-sort-btn {
+  background: rgba(255, 255, 255, .07);
+  color: rgba(245, 240, 230, .86);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 8px;
+  padding: .34rem .7rem;
+  font-size: .72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rf-sort-btn.active {
+  background: rgba(200, 162, 85, .2);
+  border-color: rgba(200, 162, 85, .55);
+  color: #f4d694;
+}
+.rf-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .48rem;
+}
+.rf-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: #f5f0e6;
+  border-radius: 10px;
+  padding: .48rem .68rem;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .12s ease, border-color .15s ease;
+}
+.rf-pill:hover { transform: translateY(-1px); border-color: rgba(200, 162, 85, .5); }
+.rf-pill strong { font-family: 'DM Mono', monospace; font-size: .92rem; }
+.rf-pill.active { background: rgba(200, 162, 85, .22); border-color: #C8A255; }
+.rf-pill-visita.active { background: rgba(212, 82, 42, .28); border-color: #E87B5A; }
+.rf-pill-remoto.active { background: rgba(200, 162, 85, .26); border-color: #E2BE72; }
+.rf-pill-ok.active { background: rgba(74, 140, 92, .3); border-color: #6DBF82; }
+.rf-agenda {
+  margin-top: .75rem;
+  padding-top: .65rem;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+.rf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, .05);
+  border-left: 3px solid #C8A255;
+  border-radius: 9px;
+  padding: .5rem .7rem;
+}
+.rf-row-visita { border-left-color: #E86A45; background: rgba(212, 82, 42, .12); }
+.rf-row-remoto { border-left-color: #E2BE72; background: rgba(200, 162, 85, .1); }
+.rf-row-title { font-size: .78rem; color: #fff; }
+.rf-row-cli { font-size: .7rem; color: rgba(245, 240, 230, .62); font-weight: 500; }
+.rf-row-motivo { font-size: .72rem; color: rgba(245, 240, 230, .78); margin-top: .12rem; }
+.rf-row-actions { display: flex; gap: .38rem; flex-wrap: wrap; }
+.rf-btn-wa {
+  background: rgba(37, 211, 102, .18);
+  color: #8CF5B2;
+  border: 1px solid rgba(37, 211, 102, .45);
+  border-radius: 7px;
+  padding: .3rem .62rem;
+  font-size: .71rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rf-btn-act {
+  background: #C8A255;
+  color: #102418;
+  border: none;
+  border-radius: 7px;
+  padding: .32rem .68rem;
+  font-size: .71rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rf-card-badge {
+  margin: .25rem 0 .45rem;
+  padding: .34rem .55rem;
+  border-radius: 8px;
+  font-size: .68rem;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  gap: .12rem;
+}
+.rf-badge-visita { background: rgba(212, 82, 42, .16); color: #F7A086; border: 1px solid rgba(212, 82, 42, .35); }
+.rf-badge-remoto { background: rgba(200, 162, 85, .15); color: #E8C982; border: 1px solid rgba(200, 162, 85, .32); }
+.rf-badge-ok     { background: rgba(74, 140, 92, .15); color: #8DD8A0; border: 1px solid rgba(74, 140, 92, .3); }
+.rf-card-motivo  { font-style: normal; font-weight: 500; font-size: .65rem; opacity: .88; }
+@media (max-width: 720px) {
+  .rf-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

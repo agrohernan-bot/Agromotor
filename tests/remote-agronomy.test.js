@@ -245,3 +245,63 @@ test('cosecha hereda superficie, cultivo y rendimiento proyectado desde el lote 
   assert.equal(els.rendimiento.value, 94.5);
   assert.equal(els.retenciones.value, 12);
 });
+
+test('radar de flota clasifica lotes en visita, remoto y sin novedad priorizando ahorro de viajes', () => {
+  const hoy = new Date().toISOString();
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), ctx);
+
+  const lotes = [
+    {
+      id: 'l-ok',
+      nombre: 'Lote Sano',
+      data: {
+        cultivo: 'soja',
+        fechaSiembra: '2026-10-15',
+        ndviSeguimiento: { fecha: hoy, mean: 0.78, delta: 0.03, cvPct: 7 },
+        hydricAutomation: { pct: 68, model_stress_days: 14 },
+        calcKeys: { am_alertas_activas: '[]' }
+      }
+    },
+    {
+      id: 'l-remoto',
+      nombre: 'Lote Nutricion',
+      data: {
+        cultivo: 'maiz',
+        fechaSiembra: '2026-10-01',
+        ndviSeguimiento: { fecha: hoy, mean: 0.71, delta: 0.01, cvPct: 9 },
+        nutricionPlan: { urea: 150 },
+        calcKeys: { am_alertas_activas: '[]' }
+      }
+    },
+    {
+      id: 'l-visita',
+      nombre: 'Lote Caida Satelital',
+      data: {
+        cultivo: 'soja',
+        coord: '-32.49,-58.26',
+        fechaSiembra: '2026-10-10',
+        ndviSeguimiento: { fecha: hoy, mean: 0.52, delta: -0.09, cvPct: 22, focos: [{ lat: -32.491, lon: -58.262 }] },
+        calcKeys: { am_alertas_activas: '[]' }
+      }
+    }
+  ];
+
+  const fl = ctx.amRadarEvaluarFlota(lotes);
+  assert.equal(fl.conteo.total, 3);
+  assert.equal(fl.conteo.visita, 1);
+  assert.equal(fl.conteo.remoto, 1);
+  assert.equal(fl.conteo.ok, 1);
+  assert.equal(fl.viajesEvitados, 2);
+  assert.equal(fl.ordenados[0].loteId, 'l-visita');
+  assert.equal(fl.porId['l-visita'].nivel, 'visita');
+  assert.ok(fl.porId['l-visita'].mapsUrl.includes('-32.49100,-58.26200'));
+  assert.equal(fl.porId['l-remoto'].nivel, 'remoto');
+  assert.equal(fl.porId['l-ok'].nivel, 'ok');
+});
