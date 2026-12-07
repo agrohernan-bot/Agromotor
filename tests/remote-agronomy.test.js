@@ -676,3 +676,41 @@ test('shell unificado mantiene nueva UX al abrir modulo y dlVolverAnterior limpi
   assert.equal(body.classList.contains('dl-en-modulo'), false);
   assert.equal(modLotes.classList.contains('active'), true);
 });
+
+test('Sprint 1 contratos criticos: AM_PLANES, clientes uid, offline-queue, historial, fuentes y cosecha sin mojibake', () => {
+  const loginSrc = fs.readFileSync(path.join(ROOT, 'js/login.js'), 'utf8');
+  for (const mod of ['lotes', 'dashboard', 'rotacion', 'fen-plan', 'fen-seg', 'malezas', 'bitacora', 'huella-carbono', 'hist-campanas']) {
+    assert.ok(loginSrc.includes(`'${mod}'`), `AM_PLANES debe incluir el módulo ${mod}`);
+  }
+
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(!appHtml.includes('id="am-vista-planes" style="display:none"'), '#am-vista-planes no debe tener inline display:none');
+  assert.ok(appHtml.includes('id="am-vista-planes" class="hidden"'), '#am-vista-planes debe usar class="hidden"');
+
+  const clientesSrc = fs.readFileSync(path.join(ROOT, 'js/clientes.js'), 'utf8');
+  assert.ok(clientesSrc.includes('window.AM_SESION.id'), 'clientes.js debe aislar por AM_SESION.id');
+
+  const offSrc = fs.readFileSync(path.join(ROOT, 'js/offline-queue.js'), 'utf8');
+  assert.ok(offSrc.includes("onConflict: 'user_id,client_event_id'"), 'offline-queue debe coincidir con UNIQUE (user_id, client_event_id)');
+  assert.ok(!offSrc.includes("onConflict: 'user_id,lote_id,client_event_id'"));
+
+  const histSrc = fs.readFileSync(path.join(ROOT, 'js/historial-campanas.js'), 'utf8');
+  assert.ok(!histSrc.includes('%27rendReal%27') && !histSrc.includes('%27precioQq%27'), 'historial-campanas no debe usar %27 en onchange');
+  assert.ok(histSrc.includes('},false, function(d){return d.rendP50;})'), 'Rend. P50 debe evaluar mayor rendimiento como mejor');
+
+  const healthSrc = fs.readFileSync(path.join(ROOT, 'js/fuentes-health.js'), 'utf8');
+  assert.ok(healthSrc.includes("'/api/enso'") && healthSrc.includes("'/api/weather'"), 'fuentes-health debe consultar proxies propios sin bloqueo CORS');
+
+  const cosSrc = fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8');
+  assert.equal(cosSrc.includes('\uFFFD'), false, 'cosecha.js no debe contener mojibake U+FFFD');
+
+  const hidSrc = fs.readFileSync(path.join(ROOT, 'js/hidrico.js'), 'utf8');
+  assert.ok(hidSrc.includes("'/api/enso'"), 'hidrico.js debe usar proxy /api/enso');
+  assert.ok(hidSrc.includes('amOfflineEncolar'), 'hidrico.js debe encolar eventos fallidos en offline-queue');
+  assert.ok(!hidSrc.includes('html.match'), 'hidrico.js no debe conservar parseo HTML roto');
+
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('_prefetchHydricAutomationBatch'), 'dashboard-lotes debe usar batch prefetch hídrico');
+  assert.ok(dlSrc.includes('IntersectionObserver'), 'dashboard-lotes debe cargar mini-mapas lazy con IntersectionObserver');
+  assert.ok(dlSrc.includes('lotesRender = lotesRender.filter'), 'filtro de cliente debe componerse sobre lotesRender del radar');
+});

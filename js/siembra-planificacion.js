@@ -297,29 +297,19 @@
     }
     html += '</div>'; // .sp-tl-wrap
 
-    // Etiquetas de meses en el rango
-    var mesesMostrar = [];
-    for (var doy = dispIni; doy <= dispFin; doy++) {
-      // Calcular en qué mes estamos
-      var d = dispIni;
-      var m = esVerano ? 8 : 0; // empezar por sep o ene según época
-      // Simplificado: mostrar 5 etiquetas equidistantes
-    }
-    // Calculamos qué mes corresponde a dispIni para etiquetar
+    // Etiquetas de meses en el rango — recorrer mes a mes para no saltear dic ni meses intermedios
     var etiquetas = [];
     var mesAct = null;
-    var stepSpan = Math.max(1, Math.floor(span / 5));
-    for (var offset = 0; offset <= span; offset += stepSpan) {
-      var doyMes = dispIni + offset;
-      // Convertir DOY a mes (aproximado, sin considerar año bisiesto)
-      var mesReal = 0;
+    for (var doyCur = dispIni; doyCur <= dispFin; doyCur += 5) {
+      var doyNorm = esVerano && doyCur > 365 ? doyCur - 365 : (doyCur <= 0 ? doyCur + 365 : doyCur);
+      var mesReal = 11;
       var acum = 0;
       for (var mi = 0; mi < 12; mi++) {
-        if (acum + DIAS_MES[mi] >= (esVerano && doyMes > 365 ? doyMes - 365 : doyMes)) { mesReal = mi; break; }
+        if (doyNorm <= acum + DIAS_MES[mi]) { mesReal = mi; break; }
         acum += DIAS_MES[mi];
       }
-      var pctEt = (offset / span * 100).toFixed(1);
       if (mesReal !== mesAct) {
+        var pctEt = ((doyCur - dispIni) / span * 100).toFixed(1);
         etiquetas.push({ pct: pctEt, mes: MESES_ABR[mesReal] });
         mesAct = mesReal;
       }

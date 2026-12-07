@@ -62,7 +62,7 @@
           await window.amSincronizarLotesRemoto();
           procesados++;
         } else if (item.tipo === 'hydric_event' && window.AM_SB && window.AM_SESION && window.AM_SESION.id) {
-          var res = await window.AM_SB.from('hydric_events').upsert(item.payload, { onConflict: 'user_id,lote_id,client_event_id' });
+          var res = await window.AM_SB.from('hydric_events').upsert(item.payload, { onConflict: 'user_id,client_event_id' });
           if (res && res.error) throw res.error;
           procesados++;
         } else {

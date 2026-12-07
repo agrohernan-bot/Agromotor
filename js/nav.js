@@ -700,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function() {
   setTimeout(function() {
     amCargarModulo('cultivares-extra.js');
     amCargarModulo('mapa.js', function() { amCargarModulo('mapa-ndvi.js'); });
-    amCargarModulo('pulverizacion.js');
+    // Nota: pulverizacion.js (242 KB) se carga bajo demanda al abrir Pulverización para acelerar arranque móvil
   }, 5000);
   setTimeout(function() { amCargarModulo('fenologia.js'); }, 8000);
   var trafico = document.getElementById('s-trafico');
@@ -721,6 +721,33 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
   
+  // Cierre universal de modales con tecla Escape
+  if (!window._amEscBound) {
+    window._amEscBound = true;
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== 'Escape') return;
+      var modalAuth = document.getElementById('am-modal');
+      if (modalAuth && !modalAuth.classList.contains('hidden') && typeof window.amCerrarModal === 'function') {
+        window.amCerrarModal();
+        return;
+      }
+      ['am-modal-feedback', 'am-cli-overlay', 'am-legal-overlay', 'pulv-hrac-modal'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          if (el.style && el.style.display === 'flex') el.style.display = 'none';
+        }
+      });
+      ['dl-recuperacion-modal', 'am-ot-modal', 'am-ot-print-modal'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      });
+      document.documentElement.classList.remove('modal-open');
+      document.body.classList.remove('modal-open');
+      document.body.style.overflow = '';
+    });
+  }
+
   // Custom scroll horizontal
   var navInner = document.querySelector('.nav-inner');
   if(navInner) {

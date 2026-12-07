@@ -177,3 +177,134 @@ body.dl-en-modulo .module-panel.active:not(#mod-lotes) textarea:focus {
     border-radius: 14px;
   }
 }
+
+/* ── Botón Volver integrado en encabezado de sección (.dl-sec-header) ── */
+.dl-sec-header {
+  flex-wrap: wrap;
+}
+.dl-sec-back {
+  background: rgba(255, 255, 255, .08);
+  color: #A8E6BB;
+  border: 1px solid rgba(109, 191, 130, .38);
+  border-radius: 9px;
+  padding: .38rem .78rem;
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  transition: background .15s ease, border-color .15s ease;
+}
+.dl-sec-back:hover {
+  background: rgba(109, 191, 130, .2);
+  border-color: rgba(109, 191, 130, .62);
+  color: #F5F0E6;
+}
+
+/* ── Pulido de contraste y legibilidad en tema oscuro Nueva UX ── */
+.dl-card-footer {
+  color: rgba(168, 230, 187, .88) !important;
+  font-weight: 700;
+}
+.dl-mod-desc {
+  color: rgba(237, 224, 196, .68) !important;
+}
+.dl-mod-emoji {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dl-page .sc-rend-input,
+.dl-page .sp-fecha-input {
+  background: rgba(12, 28, 18, .92) !important;
+  color: #F5F0E6 !important;
+  border: 1px solid rgba(109, 191, 130, .38) !important;
+  color-scheme: dark;
+}
+select {
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* ── Blindaje Mobile 390px: cero overflow horizontal + header compacto + targets táctiles ── */
+@media (max-width: 768px) {
+  html, body {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+  main,
+  body.dl-modo-nuevo main,
+  body.dl-en-modulo main {
+    width: 100% !important;
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: .65rem !important;
+    padding-right: .65rem !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+  .dl-page {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: .75rem .25rem 2.2rem !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+  .dl-page > *,
+  .dl-page .dlw-panel,
+  .dl-page .sc-wrap,
+  .dl-page .sp-wrap {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .dl-grid,
+  .dl-modulos-grid,
+  .dlw-grid,
+  .dl-hdatos-grid,
+  .dl-hub-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  header {
+    padding: 0 .75rem !important;
+  }
+  header .header-inner {
+    padding: .6rem 0 !important;
+    gap: .5rem !important;
+    flex-wrap: wrap !important;
+  }
+  header .logo-icon {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 1.15rem !important;
+  }
+  header .logo-text {
+    font-size: 1.25rem !important;
+  }
+  header .logo-tagline {
+    display: none !important;
+  }
+  header .header-right {
+    gap: .35rem !important;
+    justify-content: flex-start !important;
+  }
+  .dl-btn-nuevo,
+  .dl-btn-clasica,
+  .dl-hub-accion,
+  .dl-sec-back,
+  .dl-mtb-back,
+  .dl-mtb-btn,
+  .am-chip {
+    min-height: 40px;
+  }
+}

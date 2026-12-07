@@ -92,7 +92,7 @@ function readState() {
   S.acZar         = +$('ac-zar').value || 0;
 }
 
-// ── C�LCULOS CENTRALES ──
+// ── CÁLCULOS CENTRALES ──
 function calcProduccion() {
   const hb = CULTIVOS[S.cultivo].humedadBase;
   const hg = S.humedadGrano;
@@ -205,7 +205,7 @@ function calcAlmacResumen(netoAcopio, netoPuerto) {
   opciones.forEach(o => {
     const html2 = `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;border-bottom:1px solid rgba(200,162,85,.12)">
-        <div style="font-weight:600;color:var(--straw);font-size:.85rem">${{sb:'🟡 Silo bolsa',sc:'��� Silo chapa',ac:'�� Acopio'}[o.id]}</div>
+        <div style="font-weight:600;color:var(--straw);font-size:.85rem">${{sb:'🟡 Silo bolsa',sc:'🏭 Silo chapa',ac:'🏢 Acopio'}[o.id]}</div>
         <div>
           <span style="font-family:'DM Mono',monospace;font-size:1rem;color:var(--amber)">USD ${fmt(o.total,1)}/ton</span>
           <span style="font-size:.7rem;color:rgba(237,224,196,.4);margin-left:.4rem">(${m} mes${m>1?'es':''})</span>
@@ -220,7 +220,7 @@ function calcDecision() {
   readState();
   if (!S.precioUSD || !S.tipoCambio) {
     $('sem-container').innerHTML = `
-      <div class="warn-box"><div>⚠�</div><div>Completá precio y tipo de cambio para activar el motor de decisión.</div></div>`;
+      <div class="warn-box"><div>⚠️</div><div>Completá precio y tipo de cambio para activar el motor de decisión.</div></div>`;
     return;
   }
 
@@ -247,7 +247,7 @@ function calcDecision() {
     },
     {
       id: 'hoy-acopio', label: 'Vender hoy a Acopio',
-      icon: '��', neto: netoHoyAcopio,
+      icon: '🏢', neto: netoHoyAcopio,
       desglose: [{l:'Precio disponible',v:p},{l:'Costos totales',v:-(p-netoHoyAcopio)}]
     },
     {
@@ -257,12 +257,12 @@ function calcDecision() {
     },
     {
       id: 'sc-futuro', label: `Silo chapa (${m} m.)`,
-      icon: '���', neto: calcNetoFuturo('sc','acopio'),
+      icon: '🏭', neto: calcNetoFuturo('sc','acopio'),
       desglose: [{l:'Precio esperado',v:pf},{l:'Costo silo chapa',v:-calcAlmacCosto('sc').total},{l:'Costos venta',v:-(pf-calcNeto(pf,'acopio').neto)}]
     },
     {
       id: 'ac-futuro', label: `Acopio (${m} m.)`,
-      icon: '��', neto: calcNetoFuturo('ac','acopio'),
+      icon: '🏢', neto: calcNetoFuturo('ac','acopio'),
       desglose: [{l:'Precio esperado',v:pf},{l:'Costo acopio',v:-calcAlmacCosto('ac').total},{l:'Costos venta',v:-(pf-calcNeto(pf,'acopio').neto)}]
     }
   ];
@@ -286,7 +286,7 @@ function calcDecision() {
     semSub = `La diferencia entre vender hoy y almacenar es pequeña (< USD ${fmt(ventajaUSD,1)}/ton). Evaluar riesgo-mercado y necesidad financiera.`;
   } else if (!esAlmacenamiento) {
     semClass = 'rojo'; semEmoji = '🔴';
-    semTitulo = 'VENDER HOY CONVIENE M�S';
+    semTitulo = 'VENDER HOY CONVIENE MÁS';
     semSub = `Con el diferencial de precio esperado, <strong>vender hoy a ${ganador.label.includes('Puerto') ? 'Puerto' : 'Acopio'}</strong> es la opción de mayor retorno neto. El costo del almacenamiento no es compensado por la suba proyectada.`;
   } else {
     semClass = 'amarillo'; semEmoji = '🟡';
@@ -382,7 +382,7 @@ function calcDecision() {
     const diff = tasaAnual - tasaRefAnual;
     $('tasa-comment').innerHTML = diff > 0
       ? `✅ Almacenar genera una tasa implícita <strong>${fmt(diff,1)} p.p. superior</strong> al plazo fijo. Conveniente si se cumple el precio esperado.`
-      : `⚠� El plazo fijo supera la tasa implícita del almacenamiento por <strong>${fmt(Math.abs(diff),1)} p.p.</strong>. Evaluar riesgo-beneficio.`;
+      : `⚠️ El plazo fijo supera la tasa implícita del almacenamiento por <strong>${fmt(Math.abs(diff),1)} p.p.</strong>. Evaluar riesgo-beneficio.`;
   }
 
   $('dest-container').classList.remove('hidden');
@@ -456,7 +456,7 @@ function calcSecado() {
   const info = $('humedad-info');
   if (hg > hb) {
     const pts = (hg - hb).toFixed(1);
-    info.innerHTML = `⚠� <strong>${pts} puntos</strong> por encima de la humedad comercial (${hb}%). Descuento estimado: <strong>USD ${fmt(pts*2.2,1)}/ton</strong>`;
+    info.innerHTML = `⚠️ <strong>${pts} puntos</strong> por encima de la humedad comercial (${hb}%). Descuento estimado: <strong>USD ${fmt(pts*2.2,1)}/ton</strong>`;
     info.style.color = 'var(--warn)';
   } else if (hg < hb - 1) {
     info.innerHTML = `✅ Humedad ideal. Sin descuento por humedad.`;
@@ -673,7 +673,7 @@ async function fetchPrecioGrano() {
           data = json;
           break;
         }
-      } catch(e) { if (e.name === 'AbortError') break; } // timeout → no m�s reintentos
+      } catch(e) { if (e.name === 'AbortError') break; } // timeout → no más reintentos
       intentos++;
     }
     if (!data) throw new Error('Sin datos');
@@ -706,7 +706,7 @@ async function fetchPrecioGrano() {
   }
 }
 
-// USD OFICIAL � DolarAPI (gratuito, sin token, CORS ok)
+// USD OFICIAL — DolarAPI (gratuito, sin token, CORS ok)
 function aplicarPrecioGranoCache(cultivo, motivo) {
   const cache = cacheGet('fob_' + cultivo);
   if (cache && cache.data && cache.data.precio) {
@@ -758,10 +758,10 @@ async function fetchTipoCambio() {
   }
 }
 
-// TASAS � datos.gob.ar/SSPM (gratuito, sin token, CORS ok)
+// TASAS — datos.gob.ar/SSPM (gratuito, sin token, CORS ok)
 async function fetchTasasBCRA() {
   if (await fetchTasasBCRAProxy()) return;
-  // BADLAR � CSV diario: indice_tiempo, tasas_interes_call, tasas_interes_badlar, ...
+  // BADLAR — CSV diario: indice_tiempo, tasas_interes_call, tasas_interes_badlar, ...
   try {
     setDot('dot-badlar', 'loading');
     const cb = new AbortController(); setTimeout(() => cb.abort(), 15000);
@@ -793,7 +793,7 @@ async function fetchTasasBCRA() {
     }
   }
 
-  // PLAZO FIJO 30d � CSV mensual: tasas_interes_plazo_fijo_30_59_dias
+  // PLAZO FIJO 30d — CSV mensual: tasas_interes_plazo_fijo_30_59_dias
   try {
     setDot('dot-pf', 'loading');
     const cp = new AbortController(); setTimeout(() => cp.abort(), 15000);
@@ -864,7 +864,7 @@ function usarTasaBCRA() {
   }
 }
 
-// ── IA AN�LISIS ──
+// ── IA ANÁLISIS ──
 async function runIA() {
   readState();
   const iaBody = $('ia-body');
@@ -1006,10 +1006,9 @@ function exportPDF() {
   doc.save(`CosechaDecide_${cultNombre}_${new Date().toLocaleDateString('es-AR').replace(/\//g,'-')}.pdf`);
 }
 
-// ��������������������������������������������������
+// ====================================================
 // PANEL 5 — ESCENARIOS DE PRECIO
-// ��������������������������������������������������
-
+// ====================================================
 function buildEscenarioMesesPills() {
   const wrap = $('esc-meses-wrap');
   if (!wrap) return;
@@ -1027,7 +1026,7 @@ function buildEscenarioMesesPills() {
 function buildEscenarios() {
   readState();
   if (!S.precioUSD || !S.tipoCambio) {
-    $('esc-table-wrap').innerHTML = `<div class="warn-box"><div>⚠�</div><div>Completá precio y tipo de cambio en el Panel 1 primero.</div></div>`;
+    $('esc-table-wrap').innerHTML = `<div class="warn-box"><div>⚠️</div><div>Completá precio y tipo de cambio en el Panel 1 primero.</div></div>`;
     return;
   }
 
@@ -1107,7 +1106,7 @@ function buildEscenarios() {
 
   html += '</tbody></table></div>';
 
-  const destNombre = {sb:'Silo bolsa',sc:'Silo chapa',ac:'Acopio','hoy-puerto':'Vender hoy a Puerto'}[destino];
+  const destNombre = {sb:'Silo bolsa',sc:'🏭 Silo chapa',ac:'🏢 Acopio','hoy-puerto':'Vender hoy a Puerto'}[destino];
   $('esc-table-wrap').innerHTML = `
     <div style="font-size:.73rem;color:rgba(28,18,8,.5);margin-bottom:.7rem">
       Precio actual: <strong>USD ${fmt(p,0)}/ton</strong> · Destino de almacenamiento: <strong>${destNombre}</strong>
@@ -1158,10 +1157,9 @@ function buildDevalTable() {
 }
 
 
-// ��������������������������������������������������
+// ====================================================
 // PANEL 6 — HISTORIAL DE LOTES
-// ��������������������������������������������������
-
+// ====================================================
 function cargarHistorial() {
   try { return JSON.parse(localStorage.getItem('cosecha_historial') || '[]'); }
   catch(e) { return []; }
@@ -1384,7 +1382,7 @@ window.cosInit = function() {
   init();
 };
 
-  // Exposici�n a global por retrocompatibilidad HTML
+  // Exposición a global por retrocompatibilidad HTML
   window.tarModo = tarModo;
   window.calcLive = calcLive;
   window.calcDecision = calcDecision;

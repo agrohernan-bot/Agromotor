@@ -9,11 +9,13 @@
 
   function uidActual() {
     try {
+      if (window.AM_SESION && window.AM_SESION.id) return String(window.AM_SESION.id);
       if (window.AM_SESION && window.AM_SESION.uid) return String(window.AM_SESION.uid);
       if (window.AM_SESION && window.AM_SESION.user && window.AM_SESION.user.id) return String(window.AM_SESION.user.id);
       var raw = localStorage.getItem('am_sesion');
       if (raw) {
         var s = JSON.parse(raw);
+        if (s && s.id) return String(s.id);
         if (s && s.uid) return String(s.uid);
         if (s && s.user && s.user.id) return String(s.user.id);
       }

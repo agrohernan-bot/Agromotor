@@ -28,37 +28,42 @@
 
   function fuentes() {
     var c = coords();
+    var cfg = window.AM_CONFIG || {};
+    var weatherUrl = (cfg.weatherProxy || '/api/weather') + '?lat=' + c.lat.toFixed(4) + '&lon=' + c.lon.toFixed(4) + '&days=1';
+    var soilUrl    = (cfg.soilProxy || '/api/soil') + '?lat=' + c.lat.toFixed(4) + '&lon=' + c.lon.toFixed(4);
+    var ensoUrl    = (cfg.ensoProxy || '/api/enso');
+    var marketUrl  = (cfg.marketProxy || '/api/market') + '?type=usd';
     return [
       {
         id: 'openmeteo',
-        nombre: 'Open-Meteo clima/suelo',
+        nombre: 'Clima y suelo (Open-Meteo proxy)',
         critica: true,
-        url: 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(4) + '&longitude=' + c.lon.toFixed(4) + '&current=temperature_2m,soil_moisture_3_to_9cm&forecast_days=1&timezone=auto'
+        url: weatherUrl
       },
       {
         id: 'nasa',
-        nombre: 'NASA POWER historico',
+        nombre: 'NASA POWER histórico',
         critica: true,
         url: 'https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M,PRECTOTCORR,EVPTRNS&community=AG&longitude=' + c.lon.toFixed(4) + '&latitude=' + c.lat.toFixed(4) + '&format=JSON'
       },
       {
         id: 'soilgrids',
-        nombre: 'SoilGrids ISRIC',
+        nombre: 'Suelo 0–100 cm (SoilGrids proxy)',
         critica: true,
-        url: 'https://rest.isric.org/soilgrids/v2.0/properties/query?lon=' + c.lon.toFixed(4) + '&lat=' + c.lat.toFixed(4) + '&property=phh2o&property=clay&property=sand&depth=0-5cm&value=mean'
-      },
-      {
-        id: 'olm',
-        nombre: 'OpenLandMap P/K/Zn',
-        critica: false,
-        fallback: 'DB regional / IDECOR si corresponde',
-        url: 'https://api.openlandmap.org/query/point?lat=' + c.lat.toFixed(4) + '&lon=' + c.lon.toFixed(4) + '&coll=predicted250m&regex=sol_(phosphorus.extractable|potassium.exchangeable|zinc.extractable)&format=json'
+        url: soilUrl
       },
       {
         id: 'enso',
-        nombre: 'NOAA/CPC ENSO',
+        nombre: 'NOAA/CPC ENSO (proxy)',
         critica: true,
-        url: 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/probabilities/'
+        url: ensoUrl
+      },
+      {
+        id: 'market',
+        nombre: 'Mercado y TC (proxy)',
+        critica: false,
+        fallback: 'Valores de referencia locales',
+        url: marketUrl
       }
     ];
   }

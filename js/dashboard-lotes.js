@@ -434,9 +434,11 @@
       panel.innerHTML = renderCards();
       var lotes = _agruparLotesDuplicados(window.AM_LOTES || []);
       setTimeout(function() {
-        _initMiniMaps(lotes);
-        _fetchClimaCards(lotes);
-        _fetchSueloCards(lotes);
+        _prefetchHydricAutomationBatch(lotes).finally(function() {
+          _initMiniMaps(lotes);
+          _fetchClimaCards(lotes);
+          _fetchSueloCards(lotes);
+        });
       }, 30);
     }
     actualizarBotonVolverNuevaUX();
@@ -445,7 +447,7 @@
   function actualizarBotonVolverNuevaUX() {
     var btnVolver = document.getElementById('btn-volver-dash');
     if (!btnVolver || document.body.classList.contains('dl-modo-clasico')) return;
-    if (_seccionAbierta && _loteAbierto) {
+    if (false && _seccionAbierta && _loteAbierto) { // Volver integrado en .dl-sec-header para no tapar controles flotantes
       var lote = getLote(_loteAbierto);
       var nombre = lote && lote.nombre ? lote.nombre : 'lote';
       btnVolver.classList.remove('hidden');
@@ -484,6 +486,7 @@
     html +=     '<p class="dl-page-sub">Seleccioná un lote para trabajar · <span id="dl-counter">' + contadorTxt + '</span></p>';
     html +=   '</div>';
     html +=   '<div class="dl-header-actions">';
+    html +=     '<button class="dl-btn-clasica" onclick="window.dlAbrirModulo(\'asistente\')" title="Abrir Asistente IA con contexto de tu flota">🤖 IA</button>';
     html +=     '<button class="dl-btn-clasica" onclick="window.dlMostrarRecuperacionLotes && window.dlMostrarRecuperacionLotes()" title="Ver historial y restaurar lotes">Recuperar</button>';
     html +=     '<button class="dl-btn-nuevo" onclick="window.dlCrearLote()">➕ Nuevo lote</button>';
     html +=     '<button class="dl-btn-clasica" onclick="window.amMostrarModalClientes && window.amMostrarModalClientes()" title="Gestionar clientes">Clientes</button>';
@@ -536,7 +539,7 @@
       });
     }
     if (_dlClienteFiltro !== null) {
-      lotesRender = lotesVisibles.filter(function (l) {
+      lotesRender = lotesRender.filter(function (l) {
         return ((l.data && l.data.clienteNombre) ? l.data.clienteNombre.trim() : '') === _dlClienteFiltro;
       });
     }
@@ -769,7 +772,7 @@
     html +=   '<div class="dl-hub-chips">';
     if (cultivo) html += chip('🌾 ' + cultivo, 'lg');
     html +=     chip('<span style="color:' + eConf.texto + '">' + eConf.label + '</span>', 'lg');
-    if (sup)    html += chip('📐 ' + esc(sup) + ' has', 'lg');
+    if (sup)    html += chip('📐 ' + esc(sup) + ' ha', 'lg');
     // Lugar: usar caché en lote.data o placeholder para fetch async
     var lugarGuardado = d['geo-lugar'] || '';
     html +=   '<span class="dl-chip dl-chip-lugar" id="dl-hub-lugar-' + esc(loteId) + '">' +
@@ -779,6 +782,7 @@
 
     // Acciones rápidas del lote
     html +=   '<div class="dl-hub-acciones">';
+    html +=     '<button class="dl-hub-accion" onclick="window.dlAbrirModulo(\'asistente\',\'' + esc(loteId) + '\')" title="Consultar al Asistente IA sobre este lote">🤖 Asistente IA</button>';
     html +=     '<button class="dl-hub-accion" onclick="window.dlEditarLote(\'' + esc(loteId) + '\')" title="Editar lote">✎ Editar</button>';
     html +=     '<button class="dl-hub-accion dl-hub-accion-danger" onclick="window.dlEliminarLote(\'' + esc(loteId) + '\')" title="Eliminar lote">🗑 Eliminar</button>';
     html +=   '</div>';
@@ -818,6 +822,7 @@
     var html = '';
     ['verano', 'invierno'].forEach(function(grupo) {
       if (faseGrupos[grupo] !== 'pre-siembra') return;
+      if (d.siembraRealizada && d.siembraRealizada[grupo] && d.siembraRealizada[grupo].fecha) return;
       var plan = planes[grupo] || {};
       var cultivo = plan.cultivo || (grupo === 'verano' ? 'Soja' : 'Trigo');
       var fechaPlan = plan.fechaSiembraConf || plan.fechaSiembraPlan || '';
@@ -831,15 +836,15 @@
         if (zona) {
           var hoy = new Date().toISOString().split('T')[0];
           var epNow = window.calcScoreFecha(cultivo, zona, hoy);
-          epHoy = epNow.pts >= 25 ? '🟢 HOY en primera época — condiciones óptimas'
-                : epNow.pts >= 18 ? '🟡 HOY en segunda época — condiciones aceptables'
-                : epNow.pts >= 13 ? '🟠 HOY en ventana marginal — revisar condiciones'
-                : epNow.pts >= 6  ? '🔴 HOY fuera de ventana óptima'
+          epHoy = epNow.pts >= 18 ? '🟢 HOY en primera época — condiciones óptimas'
+                : epNow.pts >= 12 ? '🟡 HOY en segunda época — condiciones aceptables'
+                : epNow.pts >= 8  ? '🟠 HOY en ventana marginal — revisar condiciones'
+                : epNow.pts >= 4  ? '🔴 HOY fuera de ventana óptima'
                 : '⛔ HOY fuera de época de siembra';
           if (fechaPlan) {
             var epFch = window.calcScoreFecha(cultivo, zona, fechaPlan);
-            epFecha = epFch.pts >= 18 ? 'Fecha plan (' + fechaPlan + '): época óptima ✅'
-                    : epFch.pts >= 6  ? 'Fecha plan (' + fechaPlan + '): ventana marginal ⚠️'
+            epFecha = epFch.pts >= 14 ? 'Fecha plan (' + fechaPlan + '): época óptima ✅'
+                    : epFch.pts >= 8  ? 'Fecha plan (' + fechaPlan + '): ventana marginal ⚠️'
                     : 'Fecha plan (' + fechaPlan + '): fuera de época ⛔';
           }
         }
@@ -963,7 +968,7 @@
     var html = '<div class="dl-page dl-page-sec">';
 
     // Header sección
-    html += '<div class="dl-sec-header" style="border-left-color:' + sec.color + '">';
+    html += '<div class="dl-sec-header" style="border-left-color:' + sec.color + '"><button type="button" class="dl-sec-back" onclick="window.dlAbrirLote(\'' + esc(loteId) + '\')" title="Volver al resumen del lote">← ' + esc(lote.nombre) + '</button>';
     html +=   '<span class="dl-sec-emoji">' + sec.emoji + '</span>';
     html +=   '<span class="dl-sec-titulo">' + titulo + '</span>';
     html += '</div>';
@@ -1472,7 +1477,7 @@
     html += '<div class="dlw-panel-titulo">Contexto del lote</div>';
     html += '<div class="dlw-chips-row">';
     html += '<span class="dlw-chip-data">' + esc(nombre) + '</span>';
-    if (sup) html += '<span class="dlw-chip-data">' + esc(sup) + ' has</span>';
+    if (sup) html += '<span class="dlw-chip-data">' + esc(sup) + ' ha</span>';
     if (sueloTex) html += '<span class="dlw-chip-data">' + esc(sueloTex) + '</span>';
     html += '</div>';
     html += '</div>';
@@ -1637,16 +1642,43 @@
     ].join('');
   }
 
-  // ── MINI-MAPA SATELITAL ──────────────────────────────
+  // ── MINI-MAPA SATELITAL (lazy via IntersectionObserver) ──
+  var _mapaObserver = null;
   function _destroyMiniMaps() {
+    if (_mapaObserver) {
+      try { _mapaObserver.disconnect(); } catch(e) {}
+      _mapaObserver = null;
+    }
     Object.keys(_mapaInstances).forEach(function(id) {
       try { _mapaInstances[id].remove(); } catch(e) {}
     });
     _mapaInstances = {};
   }
 
+  function _mountSingleMiniMap(lote, leafletCoords, el) {
+    if (!el || _mapaInstances[lote.id] || typeof L === 'undefined') return;
+    try {
+      var map = L.map(el, {
+        zoomControl: false, attributionControl: false,
+        dragging: false, touchZoom: false, doubleClickZoom: false,
+        scrollWheelZoom: false, keyboard: false, tap: false
+      });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19, tileSize: 256
+      }).addTo(map);
+      var poly = L.polygon(leafletCoords, {
+        color: '#6DBF82', weight: 2,
+        fillColor: '#6DBF82', fillOpacity: 0.15
+      }).addTo(map);
+      map.fitBounds(poly.getBounds(), { padding: [6, 6] });
+      map.invalidateSize();
+      _mapaInstances[lote.id] = map;
+    } catch(e) {}
+  }
+
   function _initMiniMaps(lotes) {
     if (typeof L === 'undefined') return;
+    var pending = [];
     lotes.forEach(function(lote) {
       var d = lote.data || {};
       var leafletCoords;
@@ -1659,24 +1691,29 @@
       if (!leafletCoords) return;
       var el = document.getElementById('dl-mapa-' + lote.id);
       if (!el) return;
-      try {
-        var map = L.map(el, {
-          zoomControl: false, attributionControl: false,
-          dragging: false, touchZoom: false, doubleClickZoom: false,
-          scrollWheelZoom: false, keyboard: false, tap: false
-        });
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19, tileSize: 256
-        }).addTo(map);
-        var poly = L.polygon(leafletCoords, {
-          color: '#6DBF82', weight: 2,
-          fillColor: '#6DBF82', fillOpacity: 0.15
-        }).addTo(map);
-        map.fitBounds(poly.getBounds(), { padding: [6, 6] });
-        map.invalidateSize();
-        _mapaInstances[lote.id] = map;
-      } catch(e) {}
+      pending.push({ lote: lote, coords: leafletCoords, el: el });
     });
+    if (!pending.length) return;
+    if (typeof IntersectionObserver === 'function' && pending.length > 4) {
+      var byEl = new Map();
+      _mapaObserver = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (!entry.isIntersecting) return;
+          var item = byEl.get(entry.target);
+          if (item) {
+            _mountSingleMiniMap(item.lote, item.coords, item.el);
+            byEl.delete(entry.target);
+          }
+          if (_mapaObserver) _mapaObserver.unobserve(entry.target);
+        });
+      }, { rootMargin: '220px 0px' });
+      pending.forEach(function(item) {
+        byEl.set(item.el, item);
+        _mapaObserver.observe(item.el);
+      });
+    } else {
+      pending.forEach(function(item) { _mountSingleMiniMap(item.lote, item.coords, item.el); });
+    }
   }
 
   // ── CLIMA ASÍNCRONO EN CARDS ─────────────────────────
@@ -1757,6 +1794,49 @@
       soil_moisture_9_to_27cm:(hourly.soil_moisture_9_to_27cm || [])[idx],
       soil_moisture_27_to_81cm:(hourly.soil_moisture_27_to_81cm || [])[idx],
     };
+  }
+
+  function _prefetchHydricAutomationBatch(lotes) {
+    if (!window.AM_SB || !window.AM_SESION || !window.AM_SESION.id || !Array.isArray(lotes) || !lotes.length) {
+      return Promise.resolve();
+    }
+    var ids = lotes.map(function(l) { return String(l.id); }).filter(function(id) { return !_hydricAutoCache[id]; });
+    if (!ids.length) return Promise.resolve();
+    return Promise.all([
+      window.AM_SB.from('hydric_calibrations')
+        .select('lote_id,samples,bias_layers,mae_layers,updated_at')
+        .in('lote_id', ids),
+      window.AM_SB.from('hydric_latest')
+        .select('lote_id,summary,updated_at')
+        .in('lote_id', ids),
+      window.AM_SB.from('hydric_events')
+        .select('lote_id,client_event_id,event_type,event_at,amount_mm,efficiency,effective_mm,metadata')
+        .in('lote_id', ids)
+        .order('event_at', { ascending: false })
+        .limit(Math.min(500, ids.length * 25))
+    ]).then(function(rows) {
+      var calBy = {}, latBy = {}, evBy = {};
+      ((rows[0] && !rows[0].error && rows[0].data) || []).forEach(function(r) { calBy[String(r.lote_id)] = r; });
+      ((rows[1] && !rows[1].error && rows[1].data) || []).forEach(function(r) { latBy[String(r.lote_id)] = r; });
+      ((rows[2] && !rows[2].error && rows[2].data) || []).forEach(function(r) {
+        var k = String(r.lote_id);
+        if (!evBy[k]) evBy[k] = [];
+        evBy[k].push(r);
+      });
+      ids.forEach(function(id) {
+        var res = { calibration: calBy[id] || null, latest: latBy[id] || null, events: evBy[id] || [] };
+        _hydricAutoCache[id] = res;
+        try {
+          if (res.latest && res.latest.summary && Array.isArray(window.AM_LOTES)) {
+            var lObj = window.AM_LOTES.find(function(x) { return x && String(x.id) === id; });
+            if (lObj) {
+              lObj.data = lObj.data || {};
+              lObj.data.hydricAutomation = Object.assign({ run_date: res.latest.updated_at }, res.latest.summary);
+            }
+          }
+        } catch (_) {}
+      });
+    }).catch(function() {});
   }
 
   function _fetchHydricAutomation(loteId) {
@@ -2231,7 +2311,7 @@
       var precM  = precD  != null ? precD  * 30 * precFactor : null;
       var et0M   = et0N   != null ? et0N   * 30 : null;
       var balHid = precM  != null && et0M != null ? precM - et0M : null;
-      var drd    = precM  != null ? Math.round(precM / 3.5) : null;
+      var drd    = precM  != null ? Math.max(0, Math.min(24, Math.round(precM / 14))) : null;
 
       html += '<div class="dl-hdatos-sec dl-hdatos-sec-nasa">';
       html +=   '<div class="dl-hdatos-titulo"><span>🚀 NASA POWER · Histórico 30 años</span>' + ensoBadge + '</div>';
@@ -2843,6 +2923,17 @@
     var modLabel = _MOD_LABELS[mod] || mod;
     var sup = d.superficie ? (Math.round(parseFloat(d.superficie) * 10) / 10 + ' ha') : '';
 
+    var _MODS_CON_PDF = {
+      decision:1, nutricion:1, suelo:1, hidrico:1, cosecha:1,
+      plagas:1, pulverizacion:1, cultivares:1, economia:1, 'fen-seg':1
+    };
+    var _btnPdfHtml = _MODS_CON_PDF[mod]
+      ? '<button type="button" class="dl-mtb-btn" onclick="window.amExportarPDFModulo&&window.amExportarPDFModulo()" title="Exportar PDF de este módulo">📄 PDF</button>'
+      : '';
+    var _btnIaHtml = mod !== 'asistente'
+      ? '<button type="button" class="dl-mtb-btn" onclick="window.dlAbrirModulo(\'asistente\'' + (lote ? ',\'' + esc(lote.id) + '\'' : '') + ')" title="Abrir Asistente IA con el contexto de este lote">🤖 IA</button>'
+      : '';
+
     bar.className = 'dl-mod-topbar';
     bar.innerHTML =
       '<div class="dl-mtb-left">' +
@@ -2855,7 +2946,8 @@
         '<span class="dl-mtb-pill dl-mtb-mod">' + esc(modLabel) + '</span>' +
       '</div>' +
       '<div class="dl-mtb-actions">' +
-        '<button type="button" class="dl-mtb-btn" onclick="window.amExportarPDFModulo&&window.amExportarPDFModulo()" title="Exportar PDF de este módulo">📄 PDF</button>' +
+        _btnIaHtml +
+        _btnPdfHtml +
         '<button type="button" class="dl-mtb-btn" onclick="window.dlToggleNavClasica&&window.dlToggleNavClasica()" title="Mostrar u ocultar barra de todos los módulos">☰ Módulos</button>' +
         '<button type="button" class="dl-mtb-btn" onclick="window.dlVolverNueva&&window.dlVolverNueva()" title="Ir a Mis Lotes">🏠 Lotes</button>' +
       '</div>';

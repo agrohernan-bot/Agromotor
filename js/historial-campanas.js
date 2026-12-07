@@ -222,7 +222,7 @@ function render() {
       cells: rowCells(function(d){
         if(!d.rendP50) return dash();
         return '<strong>'+d.rendP50+'</strong> <span style="opacity:.6;font-size:.75rem">qq/ha</span>';
-      },true, function(d){return d.rendP50;}) },
+      },false, function(d){return d.rendP50;}) },
     { label:'Rend. real',
       cells: cols.map(function(col,i){
         var bg = i===0 ? 'background:rgba(42,122,74,.05);':'';
@@ -237,7 +237,7 @@ function render() {
         return '<td style="'+bg+'padding:.45rem .9rem;border-bottom:1px solid rgba(237,224,196,.07)">'
           +'<div style="display:flex;align-items:center;gap:.3rem">'
           +'<input type="number" min="0" step="0.5" placeholder="qq/ha" value="'+(d.rendReal||'')+'"'
-          +' onchange="window.histCampEditar('+d.id+',%27rendReal%27,this.value)"'
+          +' onchange="window.histCampEditar('+d.id+',\'rendReal\',this.value)"'
           +' style="width:70px;font-size:.78rem;padding:.2rem .4rem;border:1px solid rgba(237,224,196,.2);'
           +'border-radius:5px;background:rgba(237,224,196,.06);color:inherit;font-family:inherit">'
           +(d.rendReal>0?'<span style="font-size:.68rem;opacity:.55">qq/ha</span>'+delta:'')
@@ -255,7 +255,7 @@ function render() {
         return '<td style="'+bg+'padding:.45rem .9rem;border-bottom:1px solid rgba(237,224,196,.07)">'
           +'<div style="display:flex;align-items:center;gap:.3rem">'
           +'<input type="number" min="0" step="0.5" placeholder="U$D" value="'+(d.precioQq||'')+'"'
-          +' onchange="window.histCampEditar('+d.id+',%27precioQq%27,this.value)"'
+          +' onchange="window.histCampEditar('+d.id+',\'precioQq\',this.value)"'
           +' style="width:65px;font-size:.78rem;padding:.2rem .4rem;border:1px solid rgba(237,224,196,.2);'
           +'border-radius:5px;background:rgba(237,224,196,.06);color:inherit;font-family:inherit">'
           +(d.precioQq>0?'<span style="font-size:.68rem;opacity:.55">/qq</span>':'')

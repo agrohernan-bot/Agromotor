@@ -235,27 +235,24 @@
       try {
         // NOAA CPC ENSO en español — parseable
         const res = await Promise.race([
-          fetch('https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc_Sp.shtml'),
+          fetch((window.AM_CONFIG && window.AM_CONFIG.ensoProxy) || '/api/enso'),
           new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))
         ]);
-        const html = await res.text();
-
-        const sinMatch = html.match(/Sinopsis[:\s]*<\/b>?\s*([^<]{40,600})/i);
-        sinopsis = sinMatch ? sinMatch[1].trim().replace(/\s+/g,' ') : 'Ver NOAA/CPC para detalles.';
-
-        const htmlL = html.toLowerCase();
-        if (htmlL.includes('niña persiste') || htmlL.includes('la niña')) fase = 'nina';
-        else if (htmlL.includes('el niño') && !htmlL.includes('la niña')) fase = 'nino';
-        else fase = 'neutro';
-
-        const probNeutroStr = (html.match(/(\d+)%\s*(?:de\s*)?probabilidad.*?neutro/i)?.[1]) ||
-                              (html.match(/neutro.*?(\d+)%/i)?.[1]) || '55';
-        const probNinaStr   = (html.match(/(\d+)%\s*(?:de\s*)?probabilidad.*?niña/i)?.[1])  || '25';
-        const probNinoStr   = (html.match(/(\d+)%\s*(?:de\s*)?probabilidad.*?niño/i)?.[1])  || '20';
-        
-        probNeutro = parseInt(probNeutroStr);
-        probNina = parseInt(probNinaStr);
-        probNino = parseInt(probNinoStr);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const ensoJson = await res.json();
+        const ultimoOni = Array.isArray(ensoJson && ensoJson.datos) && ensoJson.datos.length ? ensoJson.datos[ensoJson.datos.length - 1] : null;
+        const anomProxy = ultimoOni ? Number(ultimoOni.anom) : 0;
+        const trimProxy = ultimoOni ? `${ultimoOni.periodo} ${ultimoOni.anio}` : 'último trimestre';
+        if (anomProxy >= 0.5) {
+          fase = 'nino'; probNino = 80; probNeutro = 15; probNina = 5;
+          sinopsis = `El Niño activo según NOAA/CPC (ONI ${anomProxy.toFixed(2)} °C, ${trimProxy}).`;
+        } else if (anomProxy <= -0.5) {
+          fase = 'nina'; probNina = 80; probNeutro = 15; probNino = 5;
+          sinopsis = `La Niña activa según NOAA/CPC (ONI ${anomProxy.toFixed(2)} °C, ${trimProxy}).`;
+        } else {
+          fase = 'neutro'; probNeutro = 70; probNino = 15; probNina = 15;
+          sinopsis = `Condición ENSO Neutral según NOAA/CPC (ONI ${anomProxy.toFixed(2)} °C, ${trimProxy}).`;
+        }
       } catch(e) {
         window.ENSO_DATA = {
           fase:'neutro', label:'Neutro',
@@ -577,7 +574,7 @@
       <div class="alert ${rendAlcanzable>=rendObj*0.95?'ok':rendAlcanzable>=rendObj*0.8?'warn':'danger'}">
         <span class="ai">${rendAlcanzable>=rendObj*0.95?'✅':rendAlcanzable>=rendObj*0.8?'⚠️':'🚫'}</span>
         <div class="ac">
-          <div style="font-size:.68rem;color:rgba(74,46,26,.45)">kg/ha</div>
+          <div style="font-size:.78rem;line-height:1.45">${rendAlcanzable>=rendObj*0.95 ? `<strong>Oferta hídrica suficiente para el objetivo</strong> (${rendAlcanzable.toFixed(2)} t/ha proyectado vs ${rendObj.toFixed(1)} t/ha objetivo bajo ${ensoInfo.label}).` : rendAlcanzable>=rendObj*0.8 ? `<strong>Brecha hídrica moderada (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Evaluar ajuste de densidad o nutrición.` : `<strong>Riesgo hídrico alto (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha de merma potencial)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Priorizar fecha/ciclo defensivo o riego suplementario.`}</div>
         </div>
       </div>
       <div style="font-size:.72rem;color:rgba(74,46,26,.45);margin-top:.6rem">
@@ -708,25 +705,29 @@
     });
 
     var remoteSaved = false;
+    var hydricRowPayload = (window.AM_SESION && window.AM_SESION.id) ? {
+      user_id: window.AM_SESION.id,
+      lote_id: String(lote.id),
+      client_event_id: event.clientEventId,
+      event_type: event.eventType,
+      event_at: event.eventAt,
+      amount_mm: event.amountMm,
+      efficiency: event.efficiency,
+      source: event.source,
+      metadata: { campaign_id: campaignId }
+    } : null;
     try {
       var session = window.AM_SESION;
-      if (window.AM_SB && session && session.id) {
-        var result = await window.AM_SB.from('hydric_events').upsert({
-          user_id: session.id,
-          lote_id: String(lote.id),
-          client_event_id: event.clientEventId,
-          event_type: event.eventType,
-          event_at: event.eventAt,
-          amount_mm: event.amountMm,
-          efficiency: event.efficiency,
-          source: event.source,
-          metadata: { campaign_id: campaignId }
-        }, { onConflict: 'user_id,client_event_id' });
+      if (window.AM_SB && session && session.id && hydricRowPayload) {
+        var result = await window.AM_SB.from('hydric_events').upsert(hydricRowPayload, { onConflict: 'user_id,client_event_id' });
         if (result.error) throw result.error;
         remoteSaved = true;
       }
     } catch (error) {
-      console.warn('[AgroMotor] El riego quedó guardado en el lote; sincronización hídrica pendiente.', error);
+      if (hydricRowPayload && typeof window.amOfflineEncolar === 'function') {
+        window.amOfflineEncolar({ tipo: 'hydric_event', payload: hydricRowPayload });
+      }
+      console.warn('[AgroMotor] El riego quedó guardado en el lote; sincronización hídrica encolada para reintento.', error);
     }
 
     if (bhEl('bh-riego-aplicado-mm')) bhEl('bh-riego-aplicado-mm').value = '';

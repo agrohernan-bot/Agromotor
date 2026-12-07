@@ -28,6 +28,18 @@
       const key = getLotesKey();
       const raw = localStorage.getItem(key);
       if (!raw) return;
+      // Podar backups viejos (conservar máximo 2 para evitar QuotaExceededError)
+      try {
+        const bKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('am_lotes_backup_')) bKeys.push(k);
+        }
+        bKeys.sort();
+        while (bKeys.length >= 2) {
+          localStorage.removeItem(bKeys.shift());
+        }
+      } catch (_) {}
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       localStorage.setItem('am_lotes_backup_' + (motivo || 'auto') + '_' + stamp, raw);
     } catch (_) {}
@@ -785,8 +797,16 @@ async function amGuardarLotesRemotos(force) {
   }
 }
 
-async function amGuardarVersionesLotesRemotos(rows, accion) {
+  let _amLastAutoVersionTs = 0;
+  const AM_AUTO_VERSION_INTERVAL_MS = 30 * 60 * 1000;
+  async function amGuardarVersionesLotesRemotos(rows, accion) {
   if (!amLotesRemoteDisponible() || !Array.isArray(rows) || !rows.length) return false;
+  const acc = accion || 'sync_auto';
+  if (acc === 'sync_auto') {
+    const nowTs = Date.now();
+    if (nowTs - _amLastAutoVersionTs < AM_AUTO_VERSION_INTERVAL_MS) return false;
+    _amLastAutoVersionTs = nowTs;
+  }
   try {
     const versiones = rows.map(r => ({
       user_id: AM_SESION.id,
