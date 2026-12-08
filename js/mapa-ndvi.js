@@ -269,7 +269,7 @@
         type: f0.severidad === 'alta' ? 'alta' : 'media',
         title: '📍 ' + focos.length + ' foco(s) GPS de bajo vigor detectados',
         text: 'Foco principal en ' + f0.lat.toFixed(5) + ', ' + f0.lon.toFixed(5) + ' (' + idxLabel + ' ' + f0.valor + ', desvío ' + f0.desviacion + '). Podés delegar la verificación exacta sin recorrer todo el lote.',
-        actionHtml: '<a href="https://wa.me/?text=' + encodeURIComponent(waPin) + '" target="_blank" rel="noopener" class="sat-inline-action" style="text-decoration:none;display:inline-block">📲 Mandar pin al encargado (WhatsApp)</a>'
+        actionHtml: '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" onclick="window.satEmitirOTFocos&&window.satEmitirOTFocos()" class="sat-inline-action">📋 Emitir OT de verificación (GPS)</button><a href="https://wa.me/?text=' + encodeURIComponent(waPin) + '" target="_blank" rel="noopener" class="sat-inline-action" style="text-decoration:none;display:inline-block">📲 Mandar pin (WhatsApp)</a></div>'
       });
     }
     if (kpis) kpis.innerHTML =
@@ -297,7 +297,7 @@
       type:'line',
       data:{
         labels:history.map(function (item) { return shortDate(item.fecha); }),
-        datasets:[{ label:'NDVI', data:history.map(function (item) { return item.mean; }), borderColor:'#1E6B3A', backgroundColor:'rgba(30,107,58,.10)', borderWidth:2, pointRadius:2.5, tension:.24, fill:true }]
+        datasets:[{ label:(indexActive || 'ndvi').toUpperCase(), data:history.map(function (item) { return item.mean; }), borderColor:'#1E6B3A', backgroundColor:'rgba(30,107,58,.10)', borderWidth:2, pointRadius:2.5, tension:.24, fill:true }]
       },
       options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ font:{ size:9 }, maxTicksLimit:5 }, grid:{ display:false } }, y:{ min:0, max:1, ticks:{ font:{ size:9 }, stepSize:.2 }, grid:{ color:'rgba(74,46,26,.08)' } } } }
     });
@@ -395,7 +395,28 @@
     if (typeof baseInit === 'function') baseInit();
     var lote = getLote();
     renderAgronomicContext(lote);
+    var saved = lote && lote.data && lote.data.ndviSeguimiento;
+    if (saved && saved.escena && saved.estadisticas) {
+      lastResult = Object.assign({}, saved, { lote: lote, esCache: true });
+      if (Array.isArray(saved.focos) && saved.focos.length) drawHotspots(saved.focos, lote);
+      renderAnalysis(lastResult);
+    }
   }
+
+  window.satEmitirOTFocos = function () {
+    if (!lastResult || !Array.isArray(lastResult.focos) || !lastResult.focos.length) return;
+    if (typeof window.amOTAbrirModal !== 'function') return;
+    var lote = lastResult.lote || getLote();
+    var idxLbl = (lastResult.indice || indexActive || 'ndvi').toUpperCase();
+    window.amOTAbrirModal({
+      tipo: 'verificacion',
+      loteNombre: (lote && lote.nombre) || 'Lote',
+      cultivo: (lote && lote.data && lote.data.cultivo) || '',
+      superficieHa: (lote && lote.data && lote.data.superficie) || '',
+      focosGps: lastResult.focos,
+      notas: 'Verificar ' + lastResult.focos.length + ' foco(s) satelitales (' + idxLbl + ') detectados en escena ' + shortDate(lastResult.escena && lastResult.escena.fecha)
+    });
+  };
 
   window.mapaSatelitalInit = init;
   window.mapaSatAnalizar = analyze;

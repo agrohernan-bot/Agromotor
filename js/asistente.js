@@ -121,6 +121,31 @@ function iaConstruirContexto() {
     if (ld.hydricAutomation) {
       ctx.push(`TELEMETRÍA HÍDRICA DIARIA (hydric-daily):\n  - Agua útil: ${ld.hydricAutomation.pct ?? '—'}% · Días hasta estrés: ${ld.hydricAutomation.model_stress_days ?? '—'}`);
     }
+    if (loteAct._hidricoLive && isFinite(Number(loteAct._hidricoLive.pct))) {
+      ctx.push(`TELEMETRÍA HÍDRICA VIVA DEL LOTE (ECMWF reconciliada):\n  - Agua útil: ${Math.round(loteAct._hidricoLive.pct)}% (${Math.round(loteAct._hidricoLive.aguaUtilMm || 0)} mm de ${Math.round(loteAct._hidricoLive.capacidadUtilMm || 0)} mm)`);
+    }
+    if (loteAct._climaPulvLive) {
+      const pv = loteAct._climaPulvLive;
+      ctx.push(`VENTANA DE PULVERIZACIÓN ACTUAL:\n  - Estado: ${pv.label} · Viento: ${pv.vientoKmh ?? '—'} km/h · HR: ${pv.hrPct ?? '—'}% · ΔT: ${pv.deltaT ?? '—'}°C`);
+    }
+    if (ld.ultimaCosecha) {
+      const uc = ld.ultimaCosecha;
+      const ex = uc.extraccionNpk || {};
+      ctx.push(`ÚLTIMA COSECHA CERRADA (${uc.fechaCosecha || 's/f'}):\n  - Cultivo: ${uc.cultivo || '—'} · Rinde real: ${uc.rindeTha ?? '—'} t/ha · Humedad: ${uc.humedad ?? '—'}% · Antecesor actual: ${ld.antecesor || uc.cultivo || '—'}\n  - Extracción real en grano: N ${ex.N_kgHa ?? '—'} · P ${ex.P_kgHa ?? '—'} · K ${ex.K_kgHa ?? '—'} · S ${ex.S_kgHa ?? '—'} kg/ha`);
+    }
+    if (ld.ambientesRinde && ld.ambientesRinde.zonas) {
+      const ar = ld.ambientesRinde;
+      ctx.push(`AMBIENTACIÓN POR MAPA DE RENDIMIENTO (${ar.cultivoOrigen || 'cosecha'}):\n  - Promedio: ${ar.promedioTha ?? '—'} t/ha · CV espacial: ${ar.cvPct ?? '—'}%\n  - Zonas: Alta ${ar.zonas.alta?.rindeTha ?? '—'} t/ha (${ar.zonas.alta?.pctSup ?? '—'}%) · Media ${ar.zonas.media?.rindeTha ?? '—'} t/ha · Baja ${ar.zonas.baja?.rindeTha ?? '—'} t/ha`);
+    }
+    if (ld.nutricionPlan && ld.nutricionPlan.resultados) {
+      const np = ld.nutricionPlan;
+      const dosisTxt = ['N','P','S','K'].map(k => np.resultados[k] ? `${k}: ${np.resultados[k].kgFert} kg/ha ${np.resultados[k].fertNombre}` : '').filter(Boolean).join(' · ');
+      ctx.push(`PLAN NUTRICIONAL ACTIVO (${np.cultivo || ''}, obj ${np.rendimiento || '—'} t/ha):\n  - Costo: USD ${Math.round(np.costoTotal || 0)}/ha · ${dosisTxt}`);
+    }
+    if (ld.labDatos && Object.keys(ld.labDatos).length) {
+      const lb = ld.labDatos;
+      ctx.push(`ANÁLISIS DE SUELO DE LABORATORIO:\n  - pH: ${lb.ph ?? '—'} · MO: ${lb.mo ?? '—'}% · P Bray: ${lb.p ?? '—'} ppm · K: ${lb.k ?? '—'} ppm · CIC: ${lb.cec ?? '—'}`);
+    }
     const sanAltas = (ld.riesgoSanitario && ld.riesgoSanitario.altas) || [];
     const plAltas = (ld.riesgoPlagas && ld.riesgoPlagas.altas) || [];
     if (sanAltas.length || plAltas.length) {
@@ -429,7 +454,7 @@ function iaAgregarMensaje(role, texto) {
     font-size:.84rem;
     line-height:1.65">
     <p>${html}</p>
-    ${!isUser&&!isError?`<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.65rem;color:rgba(74,46,26,.45);margin-top:.55rem;border-top:1px solid rgba(74,46,26,.08);padding-top:.4rem"><span>AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span><button type="button" class="ia-save-bit-btn" style="background:rgba(42,122,74,.1);color:#1E4D2B;border:1px solid rgba(42,122,74,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📓 Guardar en Bitácora</button></div>`:!isUser?`<div style="font-size:.65rem;color:rgba(74,46,26,.35);margin-top:.5rem;border-top:1px solid rgba(74,46,26,.06);padding-top:.4rem">AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
+    ${!isUser&&!isError?`<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.65rem;color:rgba(74,46,26,.45);margin-top:.55rem;border-top:1px solid rgba(74,46,26,.08);padding-top:.4rem"><span>AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span><button type="button" class="ia-save-bit-btn" style="background:rgba(42,122,74,.1);color:#1E4D2B;border:1px solid rgba(42,122,74,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📓 Guardar en Bitácora</button><button type="button" class="ia-ot-btn" style="background:rgba(42,90,140,.1);color:#1A4E7A;border:1px solid rgba(42,90,140,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📋 Crear OT</button></div>`:!isUser?`<div style="font-size:.65rem;color:rgba(74,46,26,.35);margin-top:.5rem;border-top:1px solid rgba(74,46,26,.06);padding-top:.4rem">AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
   </div>`;
 
   div.innerHTML = avatar + bubble;
@@ -439,6 +464,20 @@ function iaAgregarMensaje(role, texto) {
       iaGuardarEnBitacora(texto);
       saveBitBtn.textContent = '✅ En Bitácora';
       saveBitBtn.disabled = true;
+    });
+  }
+  const otBtn = div.querySelector('.ia-ot-btn');
+  if (otBtn) {
+    otBtn.addEventListener('click', function() {
+      if (typeof window.amOTAbrirModal === 'function') {
+        var ltOt = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+        window.amOTAbrirModal({
+          tipo: 'verificacion',
+          loteNombre: (ltOt && ltOt.nombre) || 'Lote',
+          cultivo: (ltOt && ltOt.data && ltOt.data.cultivo) || '',
+          notas: String(texto || '').replace(/\*\*/g, '').slice(0, 300)
+        });
+      }
     });
   }
   chat.appendChild(div);
@@ -479,7 +518,16 @@ function iaPreguntar(texto) {
 function iaRenderQuickQuestions() {
   var container = document.getElementById('ia-quick-questions');
   if (!container) return;
+  var _ltQ = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  var _ldQ = (_ltQ && _ltQ.data) || {};
+  var _cultQ = _ldQ.cultivo || 'el cultivo activo';
+  var _dinamicas = [];
+  if (_ldQ.ultimaCosecha) _dinamicas.push('¿Qué estrategia de reposición de P conviene tras la cosecha de ' + (_ldQ.ultimaCosecha.cultivo || 'la campaña anterior') + '?');
+  if (_ldQ.ambientesRinde) _dinamicas.push('¿Cómo ajustar densidad y fertilización variable con mis 3 ambientes del mapa de rendimiento?');
+  _dinamicas.push('¿Qué lotes de mi cartera priorizo visitar hoy según el Radar?');
+  _dinamicas.push('¿Tengo ventana de pulverización hoy en este lote?');
   var grupos = [
+    { titulo: '⚡ Prioridad del lote y flota', acc: '#1b5e35', bg: '#eefaf2', preguntas: _dinamicas },
     { titulo: '🌾 Siembra', acc: '#4A8C5C', bg: '#f4faf6', preguntas: [
         '¿Puedo sembrar soja esta semana con las condiciones actuales?',
         '¿Cuál es el riesgo de compactación si entro mañana con la sembradora?',

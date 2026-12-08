@@ -1132,9 +1132,15 @@ window.sueloEscanearLab = async function(input) {
   // Resetear input para permitir subir el mismo archivo de nuevo
   input.value = '';
 
-  // Verificar sesión
-  var session = window.AM_SESION;
-  if (!session || !session.token) {
+  // Resolver JWT real de Supabase Auth (AM_SB.auth.getSession) con fallback a AM_SESION.token
+  var authToken = (window.AM_SESION && window.AM_SESION.token) || '';
+  if (!authToken && window.AM_SB && window.AM_SB.auth && typeof window.AM_SB.auth.getSession === 'function') {
+    try {
+      var _sbRes = await window.AM_SB.auth.getSession();
+      authToken = (_sbRes && _sbRes.data && _sbRes.data.session && _sbRes.data.session.access_token) || '';
+    } catch (_) {}
+  }
+  if (!authToken) {
     setStatus('❌ Iniciá sesión para usar esta función.');
     return;
   }
@@ -1187,7 +1193,7 @@ window.sueloEscanearLab = async function(input) {
       method: 'POST',
       headers: {
         'Content-Type':  'application/json',
-        'Authorization': 'Bearer ' + session.token
+        'Authorization': 'Bearer ' + authToken
       },
       body: JSON.stringify({
         model:      'claude-sonnet-4-6',

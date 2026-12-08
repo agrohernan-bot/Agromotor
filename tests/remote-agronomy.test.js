@@ -1322,3 +1322,77 @@ test('Paquete 3 (v235): Economia hereda nutricionPlan, ultimaCosecha y FOB por c
   const cosSrc = fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8');
   assert.ok(cosSrc.includes('d.ultimaCosecha') && cosSrc.includes('amGetPrecioGranoSync') && cosSrc.includes('cosechaAnalisis'));
 });
+
+
+test('Paquete 4 (v236): Hub/Monitoreo v2 sin duplicar ENSO, Parte Semanal 1 clic con _hidricoLive, IA con memoria completa y NDVI instantaneo', () => {
+  // 1. clientes.js: usa _hidricoLive, otsPendientes, ultimaCosecha y expone amConstruirParteLote
+  const ls = makeStorage();
+  const loteCli = {
+    id: 'l-p4',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 58, aguaUtilMm: 74, capacidadUtilMm: 128 },
+    _climaPulvLive: { estado: 'apto', label: 'Apto pulverizar', vientoKmh: 8, hrPct: 60, deltaT: 5.5 },
+    data: {
+      clienteId: 'cli-1',
+      clienteNombre: 'Estancia Sur',
+      cultivo: 'Soja',
+      superficie: 110,
+      ordenesTrabajo: [{ id: 'OT-500', estado: 'enviada' }],
+      ultimaCosecha: { cultivo: 'Trigo', rindeTha: 4.3, extraccionNpk: { N_kgHa: 90, P_kgHa: 18, K_kgHa: 21, S_kgHa: 9 } },
+      ambientesRinde: { cultivoOrigen: 'Trigo', promedioTha: 4.3, cvPct: 19, zonas: { alta: { pctSup: 33, rindeTha: 5.2 }, media: { pctSup: 34, rindeTha: 4.3 }, baja: { pctSup: 33, rindeTha: 3.4 } } },
+      nutricionPlan: { cultivo: 'Soja', rendimiento: 4.0, costoTotal: 112, resultados: { P: { kgFert: 100, fertNombre: 'MAP' } } }
+    }
+  };
+  const cliCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    AM_LOTES: [loteCli],
+    amGetLoteActivo: () => loteCli,
+    amRadarEvaluarLote: () => ({ nivel: 'remoto', motivo: '1 OT pendiente', accion: { label: 'Confirmar OT' } }),
+    document: { getElementById: () => null },
+    window: null,
+  };
+  cliCtx.window = cliCtx;
+  vm.createContext(cliCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/clientes.js'), 'utf8'), cliCtx);
+  ls.setItem('am_clientes_v1_u1', JSON.stringify([{ id: 'cli-1', nombre: 'Estancia Sur', telefono: '549345000000' }]));
+  cliCtx.AM_SESION = { id: 'u1' };
+  const resCli = cliCtx.amClienteConstruirResumen('cli-1');
+  assert.equal(resCli.filas[0].aguaPct, '58%', 'debe leer agua viva _hidricoLive en lugar de calcKeys viejos');
+  assert.equal(resCli.filas[0].otsPendientes, 1);
+  assert.ok(resCli.filas[0].ultimaCosecha.includes('Trigo 4.3 t/ha'));
+  const parteLote = cliCtx.amConstruirParteLote('l-p4');
+  assert.equal(parteLote.aguaPct, '58%');
+  assert.equal(parteLote.pulv, 'Apto pulverizar');
+
+  // 2. asistente.js: iaConstruirContexto inyecta _hidricoLive, _climaPulvLive, ultimaCosecha, ambientesRinde y nutricionPlan
+  const iaCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    AM_LOTES: [loteCli],
+    amGetLoteActivo: () => loteCli,
+    $: () => null,
+    gv: () => '',
+    document: { getElementById: () => null, addEventListener() {} },
+    window: null,
+  };
+  iaCtx.window = iaCtx;
+  vm.createContext(iaCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8'), iaCtx);
+  const ctxStr = vm.runInContext('iaConstruirContexto()', iaCtx);
+  assert.ok(ctxStr.includes('TELEMETRÍA HÍDRICA VIVA') && ctxStr.includes('58%'));
+  assert.ok(ctxStr.includes('VENTANA DE PULVERIZACIÓN ACTUAL') && ctxStr.includes('Apto pulverizar'));
+  assert.ok(ctxStr.includes('ÚLTIMA COSECHA CERRADA') && ctxStr.includes('Trigo'));
+  assert.ok(ctxStr.includes('AMBIENTACIÓN POR MAPA DE RENDIMIENTO') && ctxStr.includes('CV espacial: 19%'));
+  assert.ok(ctxStr.includes('PLAN NUTRICIONAL ACTIVO') && ctxStr.includes('USD 112/ha'));
+
+  // 3. Contratos de dashboard-lotes.js, mapa-ndvi.js y siembra-apis.js
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('dl-hub-kpis') && dlSrc.includes('dl-cli-report-bar') && dlSrc.includes('amParteSemanalLoteWhatsApp'));
+  assert.ok(!dlSrc.includes('ENSO de campania</div>'), 'no debe duplicar el bloque crudo ENSO de campania en Monitoreo');
+  const satSrc = fs.readFileSync(path.join(ROOT, 'js/mapa-ndvi.js'), 'utf8');
+  assert.ok(satSrc.includes('satEmitirOTFocos') && satSrc.includes('lote.data.ndviSeguimiento'));
+  const apiSrc = fs.readFileSync(path.join(ROOT, 'js/siembra-apis.js'), 'utf8');
+  assert.ok(apiSrc.includes('AM_SB.auth.getSession'));
+});

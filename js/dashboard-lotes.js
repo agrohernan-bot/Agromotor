@@ -518,6 +518,18 @@
         html += '<button class="am-chip' + (activo ? ' am-chip-active' : '') + '" onclick="window._dlFiltrar(\'' + esc(cn).replace(/'/g,"\\'") + '\')">' + esc(cn || 'Sin cliente') + ' (' + clientesUnicos[cn] + ')</button>';
       });
       html += '</div>';
+      if (_dlClienteFiltro && typeof window.amClientesListar === 'function') {
+        var _cliObj = window.amClientesListar().find(function (c) { return c && c.nombre && c.nombre.trim().toLowerCase() === String(_dlClienteFiltro).trim().toLowerCase(); });
+        if (_cliObj) {
+          html += '<div class="dl-cli-report-bar">';
+          html +=   '<span>👤 <strong>' + esc(_cliObj.nombre) + '</strong> · Parte consolidado de sus lotes</span>';
+          html +=   '<div style="display:flex;gap:.4rem;flex-wrap:wrap">';
+          html +=     '<button type="button" class="dl-cli-rep-btn dl-cli-rep-wa" onclick="window.amClienteEnviarResumenWhatsApp(\'' + esc(_cliObj.id) + '\')">📲 Parte WhatsApp</button>';
+          html +=     '<button type="button" class="dl-cli-rep-btn" onclick="window.amClienteExportarResumenPDF(\'' + esc(_cliObj.id) + '\')">📄 PDF Ejecutivo</button>';
+          html +=   '</div>';
+          html += '</div>';
+        }
+      }
     }
 
     var lotesRender = lotesVisibles.slice();
@@ -793,6 +805,9 @@
     if (d.cultivo || (d.siembraRealizada && (d.siembraRealizada.verano || d.siembraRealizada.invierno))) {
       html += '<button class="dl-hub-accion" onclick="window.amAbrirModalCierreCampana&&window.amAbrirModalCierreCampana(\'' + esc(loteId) + '\')" title="Registrar cosecha y cerrar campaña">🏁 Cerrar campaña</button>';
     }
+    html +=     '<button class="dl-hub-accion dl-hub-accion-wa" onclick="window.amParteSemanalLoteWhatsApp&&window.amParteSemanalLoteWhatsApp(\'' + esc(loteId) + '\')" title="Enviar parte semanal del lote por WhatsApp">📲 Parte WA</button>';
+    html +=     '<button class="dl-hub-accion" onclick="window.amParteSemanalLotePDF&&window.amParteSemanalLotePDF(\'' + esc(loteId) + '\')" title="Descargar parte semanal en PDF">📄 PDF</button>';
+    html +=     '<button class="dl-hub-accion" onclick="window.dlAbrirModulo(\'bitacora\',\'' + esc(loteId) + '\')" title="Registrar recorrida rápida en Bitácora">👁️ Recorrida</button>';
     html +=     '<button class="dl-hub-accion" onclick="window.dlAbrirModulo(\'asistente\',\'' + esc(loteId) + '\')" title="Consultar al Asistente IA sobre este lote">🤖 Asistente IA</button>';
     html +=     '<button class="dl-hub-accion" onclick="window.dlEditarLote(\'' + esc(loteId) + '\')" title="Editar lote">✎ Editar</button>';
     html +=     '<button class="dl-hub-accion dl-hub-accion-danger" onclick="window.dlEliminarLote(\'' + esc(loteId) + '\')" title="Eliminar lote">🗑 Eliminar</button>';
@@ -801,6 +816,24 @@
 
     // 3 botones grandes
     if (typeof window.amRenderBannerFinCiclo === 'function') html += window.amRenderBannerFinCiclo(lote, 'banner');
+    // Ficha Viva ejecutiva del lote (KPIs consolidados en 1 línea)
+    var _evHub = typeof window.amRadarEvaluarLote === 'function' ? window.amRadarEvaluarLote(lote) : null;
+    var _hydHub = (lote._hidricoLive && isFinite(lote._hidricoLive.pct)) ? Math.round(lote._hidricoLive.pct)
+      : (d.hydricAutomation && isFinite(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) ? Math.round(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) : null);
+    var _ndviHub = d.ndviSeguimiento && (d.ndviSeguimiento.mean != null ? Number(d.ndviSeguimiento.mean) : (d.ndviSeguimiento.estadisticas && d.ndviSeguimiento.estadisticas.mean != null ? Number(d.ndviSeguimiento.estadisticas.mean) : null));
+    var _otsHub = Array.isArray(d.ordenesTrabajo) ? d.ordenesTrabajo.filter(function (o) { return o && o.estado === 'enviada'; }).length : 0;
+    var _pulvHub = lote._climaPulvLive;
+    html += '<div class="dl-hub-kpis">';
+    if (_evHub) {
+      var _evIco = _evHub.nivel === 'visita' ? '🔴' : _evHub.nivel === 'remoto' ? '🟡' : '🟢';
+      var _evLbl = _evHub.nivel === 'visita' ? 'Requiere visita' : _evHub.nivel === 'remoto' ? 'Gestión remota' : 'Al día';
+      html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Estado Radar</span><strong class="dl-hub-kpi-v">' + _evIco + ' ' + _evLbl + '</strong></div>';
+    }
+    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Agua útil</span><strong class="dl-hub-kpi-v">' + (_hydHub != null ? ('💧 ' + _hydHub + '% perfil') : '—') + '</strong></div>';
+    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Satélite NDVI</span><strong class="dl-hub-kpi-v">' + (_ndviHub != null && isFinite(_ndviHub) ? ('🛰️ ' + _ndviHub.toFixed(2)) : 'Sin escena') + '</strong></div>';
+    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Pulverización hoy</span><strong class="dl-hub-kpi-v">' + (_pulvHub ? ((_pulvHub.estado === 'apto' ? '🟢 ' : _pulvHub.estado === 'precaucion' ? '🟡 ' : '🔴 ') + esc(_pulvHub.label)) : 'Ver en Monitoreo') + '</strong></div>';
+    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">OTs pendientes</span><strong class="dl-hub-kpi-v">' + (_otsHub > 0 ? ('⏳ ' + _otsHub + ' abierta' + (_otsHub > 1 ? 's' : '')) : '✓ Al día') + '</strong></div>';
+    html += '</div>';
     html += '<div class="dl-hub-grid">';
     Object.keys(SECCIONES).forEach(function (key) {
       var s = SECCIONES[key];
@@ -1361,33 +1394,26 @@
       html += '</div>';
     }
 
-    // ENSO + Alertas (columna derecha)
+    // Ventana operativa + Alertas (sin duplicar ENSO que ya está en la barra superior)
     html += '<div class="dlw-card">';
-    if (ensoOutlook) {
-      html += '<div class="dlw-card-titulo">' + ensoIco + ' ENSO de campania</div>';
-      html += '<div class="dlw-valor" style="color:' + ensoColor + '">' + esc(ensoOutlook.label) + ' ' + ensoOutlook.probabilidad + '%</div>';
-      html += '<div class="dlw-meta">Periodo critico aprox.: ' + esc(ensoOutlook.temporada) + ' (' + esc(ensoOutlook.season) + ')</div>';
-      html += '<div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:.5rem">'
-        + '<span style="width:' + ensoOutlook.nina + '%;background:#4F7DB8"></span>'
-        + '<span style="width:' + ensoOutlook.neutro + '%;background:#C8A255"></span>'
-        + '<span style="width:' + ensoOutlook.nino + '%;background:#C94A2A"></span>'
-        + '</div>';
-      html += '<div class="dlw-meta">Nina ' + ensoOutlook.nina + '% - Neutro ' + ensoOutlook.neutro + '% - Nino ' + ensoOutlook.nino + '%</div>';
-      html += '<button type="button" onclick="window.dlToggleEnsoMeses && window.dlToggleEnsoMeses()" style="margin-top:.5rem;background:rgba(42,90,140,.18);border:1px solid rgba(42,90,140,.3);color:#DDF6E4;border-radius:8px;padding:.35rem .65rem;font-size:.72rem;font-weight:700">Ver proximos meses</button>';
-    } else if (ensoFase) {
-      html += '<div class="dlw-card-titulo">' + ensoIco + ' ENSO / Clima</div>';
-      html += '<div class="dlw-valor" style="color:' + ensoColor + '">' + esc(ensoFase) + '</div>';
-      html += '<div class="dlw-meta">Condición climática de la campaña</div>';
+    var _clPulvM = lote && lote._climaPulvLive;
+    html += '<div class="dlw-card-titulo">💦 Ventana de pulverización hoy</div>';
+    if (_clPulvM) {
+      var _pCol = _clPulvM.estado === 'apto' ? '#6DBF82' : _clPulvM.estado === 'precaucion' ? '#E8C56E' : '#E07A5F';
+      html += '<div class="dlw-valor" style="color:' + _pCol + '">' + esc(_clPulvM.label) + '</div>';
+      html += '<div class="dlw-meta">Viento ' + (isFinite(_clPulvM.vientoKmh) ? Math.round(_clPulvM.vientoKmh) + ' km/h' : '—') + ' · HR ' + (isFinite(_clPulvM.hrPct) ? Math.round(_clPulvM.hrPct) + '%' : '—') + (isFinite(_clPulvM.deltaT) ? (' · ΔT ' + _clPulvM.deltaT + '°C') : '') + '</div>';
+    } else {
+      html += '<div class="dlw-meta">Abrí Pulverización para ver el semáforo horario de viento, ΔT y deriva.</div>';
     }
     if (alertasVisibles.length > 0) {
-      html += '<div class="dlw-card-titulo" style="margin-top:' + ((ensoOutlook || ensoFase) ? '.75rem' : '0') + '">⚠ Alertas activas</div>';
+      html += '<div class="dlw-card-titulo" style="margin-top:.7rem">⚠️ Alertas activas</div>';
       alertasVisibles.slice(0, 3).forEach(function (a) {
         var txt = typeof a === 'string' ? a : (a.mensaje || a.texto || JSON.stringify(a));
         html += '<div class="dlw-alerta-item">' + esc(txt.substring(0, 80)) + '</div>';
       });
       if (alertasVisibles.length > 3) html += '<div class="dlw-meta">' + (alertasVisibles.length - 3) + ' alertas más →</div>';
-    } else if (!ensoFase) {
-      html += '<div class="dlw-meta dlw-sin-datos">Sin datos de campaña todavía.<br>Completá la Planificación Fina primero.</div>';
+    } else {
+      html += '<div class="dlw-meta" style="margin-top:.5rem;color:rgba(109,191,130,.75)">✓ Sin alertas críticas abiertas</div>';
     }
     html += '</div>';
 
@@ -1648,11 +1674,18 @@
     html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('alerta-sanitaria','" + loteId + "')\">Ver enfermedades</button>";
     html += '</div>';
 
-    html += '<div class="dlw-san-card dlw-san-' + (climaHumedo || climaCalido ? 'medio' : 'bajo') + '">';
-    html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">💦</span><div><div class="dlw-san-title">Pulverización</div><div class="dlw-san-risk" style="color:' + (climaHumedo || climaCalido ? '#D6A84A' : '#6DBF82') + '">' + (climaHumedo || climaCalido ? 'Revisar ventana' : 'Sin alerta fuerte') + '</div></div></div>';
+    var _pvSan = lote && lote._climaPulvLive;
+    var _pvCls = _pvSan ? (_pvSan.estado === 'no_apto' ? 'alto' : _pvSan.estado === 'precaucion' ? 'medio' : 'bajo') : (climaHumedo || climaCalido ? 'medio' : 'bajo');
+    var _pvCol = _pvCls === 'alto' ? '#E07A5F' : _pvCls === 'medio' ? '#D6A84A' : '#6DBF82';
+    var _pvLbl = _pvSan ? _pvSan.label : (climaHumedo || climaCalido ? 'Revisar ventana' : 'Sin alerta fuerte');
+    var _pvDet = _pvSan
+      ? ('Viento ' + (isFinite(_pvSan.vientoKmh) ? Math.round(_pvSan.vientoKmh) + ' km/h' : '—') + ' · HR ' + (isFinite(_pvSan.hrPct) ? Math.round(_pvSan.hrPct) + '%' : '—') + (isFinite(_pvSan.deltaT) ? (' · ΔT ' + _pvSan.deltaT + '°C') : ''))
+      : 'Ventana climática, deriva, agua y registro del lote';
+    html += '<div class="dlw-san-card dlw-san-' + _pvCls + '">';
+    html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">💦</span><div><div class="dlw-san-title">Pulverización</div><div class="dlw-san-risk" style="color:' + _pvCol + '">' + esc(_pvLbl) + '</div></div></div>';
     html +=   '<div class="dlw-san-body">';
-    html +=     '<div class="dlw-san-focus">Ventana climática, deriva, agua y registro del lote</div>';
-    html +=     '<div class="dlw-san-note">Abrir antes de decidir una aplicación por plagas, enfermedades o malezas.</div>';
+    html +=     '<div class="dlw-san-focus">' + esc(_pvDet) + '</div>';
+    html +=     '<div class="dlw-san-note">Semáforo calculado con viento, humedad relativa y ΔT actuales del lote.</div>';
     html +=   '</div>';
     html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('pulverizacion','" + loteId + "')\">Ver pulverización</button>";
     html += '</div>';
@@ -2403,7 +2436,7 @@
       html +=     _hdKV('📉', 'Agotamiento', Math.round(perfilHum.agotamientoMm) + ' mm');
       html +=     _hdKV('⚠️', 'Inicio de estrés', Math.round(perfilHum.pctCritico) + '% útil · θ ' + (perfilHum.critica*100).toFixed(1) + '%');
       html +=   '</div>';
-      html +=   '<div style="font-size:.66rem;color:rgba(74,46,26,.48);line-height:1.5;margin-top:.55rem">PMP ' +
+      html +=   '<div style="font-size:.66rem;color:rgba(237,224,196,.62);line-height:1.5;margin-top:.55rem">PMP ' +
         (perfilHum.pmp*100).toFixed(1) + '% vol · CC ' + (perfilHum.cc*100).toFixed(1) +
         '% vol · p FAO-56 ' + perfilHum.p.toFixed(2) + ' · ETc ' + perfilHum.etc.toFixed(1) +
         ' mm/d · Umbrales: ' + esc(fuenteH) + '. Humedad actual: modelo Open-Meteo, no sensor de lote. ' +
