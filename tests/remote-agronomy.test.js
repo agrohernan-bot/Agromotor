@@ -1213,3 +1213,63 @@ test('Paquete 1 (v233): reconciliacion ECMWF unificada, predictor sin bug 10x, B
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
   assert.ok(htmlSrc.includes('p50: +rendProyectado.toFixed(2)'));
 });
+
+
+test('Paquete 2 (v234): Pulverizacion preserva mezcla/ventana real en OT, OT sincroniza aplicaciones y Radar expone pulverizacion hoy + OTs abiertas', () => {
+  // 1. pulverizacion.js usa #pulv-estado-txt para ventana en OT, no limpia mezcla si no se pide reemplazar y selector caldo matchea div/button
+  const pulvSrc = fs.readFileSync(path.join(ROOT, 'js/pulverizacion.js'), 'utf8');
+  assert.ok(pulvSrc.includes("document.getElementById('pulv-estado-txt')"));
+  assert.ok(pulvSrc.includes("opts.reemplazar === true"));
+  assert.ok(!pulvSrc.includes("querySelector('button[onclick*=\"pulvTab") && pulvSrc.includes("querySelector('[onclick*=\"pulvTab"));
+
+  // 2. malezas.js pasa formulaciones reales (WG/SL/SC) y alerta-sanitaria deriva a pulverizacion al aplicar
+  const mzSrc = fs.readFileSync(path.join(ROOT, 'js/malezas.js'), 'utf8');
+  assert.ok(mzSrc.includes("formulacion: 'WG'") && mzSrc.includes("sigla: 'SL'"));
+  const asSrc = fs.readFileSync(path.join(ROOT, 'js/alerta-sanitaria.js'), 'utf8');
+  assert.ok(asSrc.includes("decision === 'aplicar'") && asSrc.includes('pulvPrepararOrdenRapida'));
+
+  // 3. ordenes-trabajo.js sincroniza pulverizacion emitida y ejecutada en lote.data.pulverizacion
+  const loteOt = { id: 'l-p2', nombre: 'Lote Norte', data: { cultivo: 'Soja', superficie: 80 } };
+  const otCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent, btoa, atob, TextEncoder, TextDecoder, Promise,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => loteOt,
+    amGuardarLotesEstado: () => {},
+    amBitacoraAgregar: () => {},
+    amToast: () => {},
+    location: { origin: 'https://agromotor.com.ar' },
+    document: { getElementById: () => null },
+    window: null,
+  };
+  otCtx.window = otCtx;
+  vm.createContext(otCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ordenes-trabajo.js'), 'utf8'), otCtx);
+  const ot = otCtx.amOTCrear({ tipo: 'pulverizacion', productos: [{ nombre: 'Glifosato 48%', dosis: 2.5, unidad: 'L/ha' }], ventanaOptima: 'APTO · Viento 9 km/h' });
+  assert.ok(loteOt.data.pulverizacion && loteOt.data.pulverizacion.ultimaAplicacion.otId === ot.id);
+  otCtx.amOTMarcarEjecutada(ot.id, 'Aplicado OK');
+  assert.equal(loteOt.data.pulverizacion.ultimaAplicacion.estado, 'ejecutada');
+
+  // 4. radar-flota.js agrega OTs pendientes y pill de aptos para pulverizar hoy
+  const rfCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    window: null,
+  };
+  rfCtx.window = rfCtx;
+  vm.createContext(rfCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), rfCtx);
+  const lotesFlota = [
+    {
+      id: 'l-a',
+      nombre: 'El Coco',
+      _climaPulvLive: { estado: 'apto', label: 'Apto pulverizar', vientoKmh: 9, hrPct: 62, deltaT: 5.2, temp: 22 },
+      data: { cultivo: 'Soja', ordenesTrabajo: [{ id: 'OT-101', estado: 'enviada', creadaAt: new Date(Date.now() - 3 * 86400000).toISOString() }] }
+    }
+  ];
+  const fl = rfCtx.amRadarEvaluarFlota(lotesFlota);
+  assert.equal(fl.conteo.otsPendientes, 1);
+  assert.equal(fl.conteo.aptosPulv, 1);
+  const htmlPanel = rfCtx.amRadarRenderPanel(lotesFlota);
+  assert.ok(htmlPanel.includes('Aptos pulverizar hoy') && htmlPanel.includes('OTs pendientes'));
+});

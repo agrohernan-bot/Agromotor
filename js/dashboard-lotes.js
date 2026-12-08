@@ -2212,6 +2212,7 @@
       if (!el) return;
       var cKey = coords.lat.toFixed(2) + ',' + coords.lng.toFixed(2);
       if (_climaCache[cKey]) {
+        lote._climaPulvLive = { estado: _climaCache[cKey].pulvEstado || 'apto', label: _climaCache[cKey].pulvLabel || '', vientoKmh: _climaCache[cKey].wind, hrPct: _climaCache[cKey].hr, deltaT: _climaCache[cKey].deltaT, temp: _climaCache[cKey].temp, probLluvia: _climaCache[cKey].prob, ts: Date.now() };
         _renderClimaInCard(el, _climaCache[cKey]);
         _renderHumedadInCard(lote, _climaCache[cKey]);
         Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {
@@ -2221,7 +2222,7 @@
       }
       var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat.toFixed(4) +
                 '&longitude=' + coords.lng.toFixed(4) +
-                '&current=temperature_2m,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
+                '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
                 '&daily=precipitation_probability_max,et0_fao_evapotranspiration' +
                 '&forecast_days=1&timezone=auto';
       window.amOpenMeteo.fetchJson(url, { endpoint:'forecast' })
@@ -2232,9 +2233,23 @@
                      ? data.daily.precipitation_probability_max[0] : null;
           var et0 = data.daily && data.daily.et0_fao_evapotranspiration
             ? data.daily.et0_fao_evapotranspiration[0] : null;
-          var result = { temp: temp, prob: prob, et0:et0, current:data.current || {} };
+          var hrNow = data.current ? data.current.relative_humidity_2m : null;
+          var windNow = data.current ? data.current.wind_speed_10m : null;
+          var deltaT = null;
+          if (isFinite(temp) && isFinite(hrNow)) {
+            var tw = temp * Math.atan(0.151977 * Math.sqrt(hrNow + 8.313659)) + Math.atan(temp + hrNow) - Math.atan(hrNow - 1.676331) + 0.00391838 * Math.pow(hrNow, 1.5) * Math.atan(0.023101 * hrNow) - 4.686035;
+            deltaT = Math.round((temp - tw) * 10) / 10;
+          }
+          var pulvEstado = 'apto', pulvLabel = 'Apto pulverizar';
+          if ((isFinite(windNow) && windNow > 20) || (isFinite(deltaT) && deltaT > 10) || (isFinite(prob) && prob >= 65)) {
+            pulvEstado = 'no_apto'; pulvLabel = isFinite(windNow) && windNow > 20 ? ('Viento ' + Math.round(windNow) + ' km/h') : (isFinite(deltaT) && deltaT > 10 ? ('ΔT ' + deltaT + '°C alto') : 'Riesgo lluvia');
+          } else if ((isFinite(windNow) && (windNow > 15 || windNow < 3)) || (isFinite(deltaT) && (deltaT > 8 || deltaT < 2)) || (isFinite(prob) && prob >= 40)) {
+            pulvEstado = 'precaucion'; pulvLabel = 'Precaución pulverizar';
+          }
+          var result = { temp: temp, prob: prob, et0: et0, hr: hrNow, wind: windNow, deltaT: deltaT, pulvEstado: pulvEstado, pulvLabel: pulvLabel, current: data.current || {} };
           _climaCache[cKey] = result;
           var el2 = document.getElementById('dl-clima-' + lote.id);
+          lote._climaPulvLive = { estado: result.pulvEstado, label: result.pulvLabel, vientoKmh: result.wind, hrPct: result.hr, deltaT: result.deltaT, temp: result.temp, probLluvia: result.prob, ts: Date.now() };
           if (el2) _renderClimaInCard(el2, result);
           _renderHumedadInCard(lote, result);
           Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {

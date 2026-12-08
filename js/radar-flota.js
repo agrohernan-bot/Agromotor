@@ -209,6 +209,32 @@
       if (accion.tipo === 'ok') accion = { label: 'Actualizar satélite', mod: 'mapa', tipo: 'remoto' };
     }
 
+    // 7. OTs enviadas sin confirmar ejecución
+    var otsAbiertas = Array.isArray(d.ordenesTrabajo) ? d.ordenesTrabajo.filter(function (o) { return o && o.estado === 'enviada'; }) : [];
+    if (otsAbiertas.length > 0) {
+      var ot0 = otsAbiertas[0];
+      var diasOt = _diasDesde(ot0.creadaAt);
+      score += (diasOt != null && diasOt >= 2) ? 18 : 8;
+      razonesRemoto.push('⏳ ' + otsAbiertas.length + ' OT pendiente' + (otsAbiertas.length > 1 ? 's' : '') + ' (' + ot0.id + ')');
+      if (accion.tipo === 'ok') accion = { label: 'Confirmar OT', mod: 'bitacora', tipo: 'remoto' };
+    }
+
+    // 8. Guardia sanitaria ligera automática en flota (si no hubo corrida manual reciente)
+    var clLive = lote && lote._climaPulvLive;
+    if (clLive && !riesgoSanAltas.length && !riesgoPlAltas.length && tieneSiembra) {
+      var cultLow = String(d.cultivo || ck.am_siembra_cultivo || '').toLowerCase();
+      var mesAct = new Date().getMonth() + 1;
+      if (cultLow.indexOf('ma') === 0 && (mesAct === 12 || mesAct <= 2) && isFinite(clLive.temp) && clLive.temp >= 23) {
+        score += 12;
+        razonesRemoto.push('🦟 Vigilar chicharrita / cogollero en Maíz tardío (' + Math.round(clLive.temp) + '°C)');
+        if (accion.tipo === 'ok') accion = { label: 'Ver Plagas', mod: 'plagas', tipo: 'remoto' };
+      } else if (isFinite(clLive.temp) && clLive.temp >= 20 && isFinite(clLive.hrPct) && clLive.hrPct >= 82) {
+        score += 10;
+        razonesRemoto.push('🍄 Condición predisponente a hongos (HR ' + Math.round(clLive.hrPct) + '% · ' + Math.round(clLive.temp) + '°C)');
+        if (accion.tipo === 'ok') accion = { label: 'Ver Sanidad', mod: 'alerta-sanitaria', tipo: 'remoto' };
+      }
+    }
+
     var nivel = razonesVisita.length > 0 ? 'visita' : (razonesRemoto.length > 0 ? 'remoto' : 'ok');
     var razones = razonesVisita.concat(razonesRemoto);
     var motivo = razones.length
@@ -236,7 +262,9 @@
       accion: accion,
       coords: coords,
       mapsUrl: mapsUrl,
-      whatsappMsg: whatsappMsg
+      whatsappMsg: whatsappMsg,
+      otsPendientes: otsAbiertas.length,
+      climaPulv: clLive || null
     };
   }
 
@@ -244,10 +272,12 @@
     var lista = Array.isArray(lotes) ? lotes : (window.AM_LOTES || []);
     var resultados = lista.map(evaluarLote);
     var porId = {};
-    var conteo = { total: resultados.length, visita: 0, remoto: 0, ok: 0 };
+    var conteo = { total: resultados.length, visita: 0, remoto: 0, ok: 0, otsPendientes: 0, aptosPulv: 0, conClimaPulv: 0 };
     resultados.forEach(function (r) {
       porId[r.loteId] = r;
       conteo[r.nivel] = (conteo[r.nivel] || 0) + 1;
+      conteo.otsPendientes += (r.otsPendientes || 0);
+      if (r.climaPulv) { conteo.conClimaPulv++; if (r.climaPulv.estado === 'apto') conteo.aptosPulv++; }
     });
     var ordenados = resultados.slice().sort(function (a, b) {
       var rank = { visita: 0, remoto: 1, ok: 2 };
@@ -300,6 +330,12 @@
     html += _pill('visita', '🔴 Requiere visita', fl.conteo.visita, 'visita');
     html += _pill('remoto', '🟡 Gestión remota', fl.conteo.remoto, 'remoto');
     html += _pill('ok', '🟢 Sin novedad', fl.conteo.ok, 'ok');
+    if (fl.conteo.conClimaPulv > 0) {
+      html += '<span class="rf-pill" style="cursor:default;border-color:rgba(79,195,247,.35);color:#7DD3FC" title="Lotes con ventana apta de pulverización en este momento (viento y ΔT)"><span>💦 Aptos pulverizar hoy</span><strong>' + fl.conteo.aptosPulv + '/' + fl.conteo.conClimaPulv + '</strong></span>';
+    }
+    if (fl.conteo.otsPendientes > 0) {
+      html += '<span class="rf-pill" style="cursor:default;border-color:rgba(216,177,91,.4);color:#F4D694" title="Órdenes de trabajo enviadas esperando confirmación de campo"><span>⏳ OTs pendientes</span><strong>' + fl.conteo.otsPendientes + '</strong></span>';
+    }
     html += '</div>';
 
     if (topPrioritarios.length > 0) {

@@ -854,8 +854,11 @@ window.pulvEmitirOTDesdeCaldo = function() {
       porTanque: c.tanque ? (pulvFmtNumero(c.tanque) + ' ' + c.unidad) : ''
     };
   });
-  var semEl = document.getElementById('sem-title');
-  var ventana = semEl ? semEl.textContent.trim() : 'Verificar viento <15 km/h y HR >55%';
+  var semEl = document.getElementById('pulv-estado-txt') || document.getElementById('sem-title');
+  var semDesc = document.getElementById('pulv-desc-txt');
+  var semTxt = semEl ? semEl.textContent.trim() : '';
+  var descTxt = semDesc ? semDesc.textContent.trim() : '';
+  var ventana = (semTxt && semTxt !== '—') ? (semTxt + (descTxt ? ' · ' + descTxt.slice(0, 90) : '')) : 'Verificar viento <15 km/h y HR >55%';
   window.amOTAbrirModal({
     tipo: 'pulverizacion',
     loteNombre: (lote && lote.nombre) || pulvGetValue('reg-lote') || 'Lote',
@@ -4925,17 +4928,20 @@ window.pulvPrepararOrdenRapida = function(opts) {
       }
     }
 
-    // 4. Limpiar mezcla previa y agregar el nuevo producto
-    caldoMezclaSeleccionada = [];
+    // 4. Conservar mezcla en curso (permite tanque combinado) salvo reemplazo explícito
+    if (opts.reemplazar === true || !Array.isArray(caldoMezclaSeleccionada)) caldoMezclaSeleccionada = [];
 
     if (opts.productoNombre) {
       var dbProd = null;
       var cat = PRODUCTOS[opts.tipo];
       var idx = -1;
       if (cat) {
+        var _normP = function(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
+        var _baseReq = _normP(String(opts.productoNombre).split('—')[0].split('(')[0]);
+        var _firstTok = _baseReq.split(/\s+/)[0] || '';
         idx = cat.findIndex(function(p) {
-          return p.nombre.toLowerCase().includes(opts.productoNombre.toLowerCase()) || 
-                 opts.productoNombre.toLowerCase().includes(p.nombre.toLowerCase());
+          var pn = _normP(p.nombre);
+          return pn.includes(_baseReq) || _baseReq.includes(pn) || (_firstTok.length >= 5 && pn.includes(_firstTok));
         });
         if (idx >= 0) dbProd = cat[idx];
       }
@@ -4966,7 +4972,8 @@ window.pulvPrepararOrdenRapida = function(opts) {
     }
 
     // 6. Activar la pestaña del caldo/mezcla si no está visible
-    var btnCaldo = document.querySelector('button[onclick*="pulvTab(\'caldo\'"]');
+    var btnCaldo = document.querySelector('[onclick*="pulvTab(\'caldo\'"]');
+    if (typeof fetchMeteo === 'function') { try { var _ltP = pulvGetLoteActivo(); if (_ltP && _ltP.id && window._pulvMeteoLoteId !== _ltP.id) { window._pulvMeteoLoteId = _ltP.id; fetchMeteo(); } } catch (_) {} }
     if (btnCaldo && typeof window.pulvTab === 'function') {
       window.pulvTab('caldo', btnCaldo);
     } else if (typeof window.pulvTab === 'function') {

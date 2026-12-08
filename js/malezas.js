@@ -444,15 +444,15 @@ window.mzEnviarAPulverizacion = function(malezaId) {
   var m = MALEZAS.find(function(x) { return x.id === malezaId; });
   if (!m) return;
   var hracMap = {
-    'A':  { nombre: 'Cletodim 24%', dosis: 0.8 },
-    'B':  { nombre: 'Metsulfurón metil 60%', dosis: 0.008 },
-    'C1': { nombre: 'Atrazina 50%', dosis: 2.0 },
-    'E':  { nombre: 'Fomesafén 25%', dosis: 1.0 },
-    'G':  { nombre: 'Glifosato 48%', dosis: 2.5 },
-    'H':  { nombre: 'Biciclopirona / Mesotriona', dosis: 0.35 },
-    'K3': { nombre: 'S-Metolacloro 96%', dosis: 1.2 },
-    'N':  { nombre: 'Glufosinato de amonio 20%', dosis: 2.0 },
-    'O':  { nombre: '2,4-D éster 60%', dosis: 0.8 }
+    'A':  { nombre: 'Cletodim 12%', dosis: 1.0, formulacion: 'EC', sigla: 'EC', grupo: 'A' },
+    'B':  { nombre: 'Metsulfurón 60%', dosis: 0.008, unidad: 'kg/ha', formulacion: 'WG', sigla: 'WG', grupo: 'B' },
+    'C1': { nombre: 'Atrazina 50%', dosis: 2.0, formulacion: 'SC', sigla: 'SC', grupo: 'C1' },
+    'E':  { nombre: 'Fomesafén 25%', dosis: 1.0, formulacion: 'SL', sigla: 'SL', grupo: 'E' },
+    'G':  { nombre: 'Glifosato 48%', dosis: 2.5, formulacion: 'SL', sigla: 'SL', grupo: 'G' },
+    'H':  { nombre: 'Mesotriona 48%', dosis: 0.35, formulacion: 'SC', sigla: 'SC', grupo: 'H' },
+    'K3': { nombre: 'S-Metolacloro 96%', dosis: 1.2, formulacion: 'EC', sigla: 'EC', grupo: 'K3' },
+    'N':  { nombre: 'Glufosinato de amonio 20%', dosis: 2.0, formulacion: 'SL', sigla: 'SL', grupo: 'N' },
+    'O':  { nombre: '2,4-D Amina 72%', dosis: 0.8, formulacion: 'SL', sigla: 'SL', grupo: 'O' }
   };
   var elegido = null;
   for (var i = 0; i < (m.hrac || []).length; i++) {
@@ -463,7 +463,11 @@ window.mzEnviarAPulverizacion = function(malezaId) {
     window.pulvPrepararOrdenRapida({
       tipo: 'herbicida',
       productoNombre: elegido.nombre + ' — ' + m.nombre,
-      dosis: elegido.dosis
+      dosis: elegido.dosis,
+      unidad: elegido.unidad || 'L/ha',
+      formulacion: elegido.formulacion || 'SL',
+      sigla: elegido.sigla || 'SL',
+      grupo: elegido.grupo || ''
     });
   } else if (typeof window.switchMod === 'function') {
     window.switchMod('pulverizacion');

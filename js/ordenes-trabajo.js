@@ -206,6 +206,23 @@
       var lista = Array.isArray(lote.data.ordenesTrabajo) ? lote.data.ordenesTrabajo.slice() : [];
       lista.unshift(ot);
       lote.data.ordenesTrabajo = lista.slice(0, 60);
+      if (ot.tipo === 'pulverizacion') {
+        lote.data.pulverizacion = lote.data.pulverizacion || {};
+        var apps = Array.isArray(lote.data.pulverizacion.aplicaciones) ? lote.data.pulverizacion.aplicaciones.slice() : [];
+        var regApp = {
+          otId: ot.id,
+          fecha: ot.creadaAt.slice(0, 10),
+          cultivo: ot.cultivo,
+          ha: ot.superficieHa,
+          caldoLha: ot.caldoLha,
+          productos: ot.productos,
+          estado: ot.estado,
+          ventana: ot.ventanaOptima || ''
+        };
+        apps.unshift(regApp);
+        lote.data.pulverizacion.aplicaciones = apps.slice(0, 50);
+        lote.data.pulverizacion.ultimaAplicacion = regApp;
+      }
       if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
     }
     if (ot.destinatarioNombre) {
@@ -231,6 +248,13 @@
     ot.estado = 'ejecutada';
     ot.ejecutadaAt = new Date().toISOString();
     if (notasCampo) ot.evidenciaCampo = notasCampo;
+    if (ot.tipo === 'pulverizacion' && lote.data.pulverizacion && Array.isArray(lote.data.pulverizacion.aplicaciones)) {
+      var appMatch = lote.data.pulverizacion.aplicaciones.find(function (a) { return a && a.otId === otId; });
+      if (appMatch) { appMatch.estado = 'ejecutada'; appMatch.ejecutadaAt = ot.ejecutadaAt; }
+      if (lote.data.pulverizacion.ultimaAplicacion && lote.data.pulverizacion.ultimaAplicacion.otId === otId) {
+        lote.data.pulverizacion.ultimaAplicacion.estado = 'ejecutada';
+      }
+    }
     if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
     if (typeof window.amBitacoraAgregar === 'function') {
       window.amBitacoraAgregar({

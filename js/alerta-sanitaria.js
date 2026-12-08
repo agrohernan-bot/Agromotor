@@ -502,6 +502,17 @@
     if (typeof window.dashOperativoRefresh === 'function') window.dashOperativoRefresh();
     if (typeof window.amToast === 'function') window.amToast('Resolución sanitaria guardada en Bitácora', 'ok');
     else alert('Resolución sanitaria guardada en Bitácora');
+    if (decision === 'aplicar' && typeof window.pulvPrepararOrdenRapida === 'function') {
+      var _topEnf = (d.riesgoSanitario && Array.isArray(d.riesgoSanitario.altas) && d.riesgoSanitario.altas[0]) ? d.riesgoSanitario.altas[0].name : '';
+      window.pulvPrepararOrdenRapida({
+        tipo: 'fungicida',
+        productoNombre: _topEnf ? ('Azoxistrobina + Ciproconazol — ' + _topEnf) : 'Azoxistrobina + Ciproconazol',
+        dosis: 0.35,
+        unidad: 'L/ha',
+        formulacion: 'SC',
+        sigla: 'SC'
+      });
+    }
     if (typeof window.asPrepararAutoLote === 'function') window.asPrepararAutoLote();
   };
   window.asPrepararAutoLote = function() {
