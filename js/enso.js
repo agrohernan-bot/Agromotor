@@ -278,22 +278,67 @@ function renderENSOMonthlyOutlook(options) {
   options = options || {};
   var prob = getENSOProbabilidadesSync();
   if (!prob || !Array.isArray(prob.rows) || !prob.rows.length) return '';
-  var colors = { nino:'#C94A2A', neutro:'#C8A255', nina:'#4F7DB8' };
-  var rows = prob.rows.slice(0, options.limit || 9);
-  var html = '<div class="dlw-panel" style="border-color:rgba(42,90,140,.22)">'
-    + '<div class="dlw-panel-titulo">ENSO proximos meses</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:.45rem">';
-  rows.forEach(function(r) {
-    var fase = r.dominante;
+  var colors = { nino:'#E06342', neutro:'#D8B15B', nina:'#5B9BF0' };
+  var allRows = prob.rows.slice();
+  if (options.onlyUpcoming) {
+    var now = new Date();
+    var curYm = now.getFullYear() * 12 + now.getMonth(); // mes actual (0-index)
+    var upcoming = allRows.filter(function(r) {
+      if (!r || !r.year || !r.centralMonth) return true;
+      return (r.year * 12 + (r.centralMonth - 1)) >= (curYm - 1);
+    });
+    if (upcoming.length >= 3) allRows = upcoming;
+  }
+  var rows = allRows.slice(0, options.limit || 9);
+  var critSeason = String(options.criticalSeason || '').toUpperCase();
+
+  var colsHtml = rows.map(function(r, idx) {
+    var fase = r.dominante || 'neutro';
     var col = colors[fase] || colors.neutro;
-    html += '<div class="dlw-card" style="min-height:82px;border-left:3px solid ' + col + '">'
-      + '<div class="dlw-card-titulo">' + escapeHtml(r.label + ' ' + r.year) + '</div>'
-      + '<div class="dlw-valor" style="font-size:1rem;color:' + col + '">' + escapeHtml(ensoLabelFase(fase)) + ' ' + r.confianza + '%</div>'
-      + '<div class="dlw-meta">Nina ' + r.nina + '% - Neutro ' + r.neutro + '% - Nino ' + r.nino + '%</div>'
+    var nina = Math.max(0, Math.min(100, Number(r.nina) || 0));
+    var neutro = Math.max(0, Math.min(100, Number(r.neutro) || 0));
+    var nino = Math.max(0, Math.min(100, Number(r.nino) || 0));
+    var total = nina + neutro + nino || 100;
+    var pNina = (nina / total * 100).toFixed(1);
+    var pNeutro = (neutro / total * 100).toFixed(1);
+    var pNino = (nino / total * 100).toFixed(1);
+    var esCritico = critSeason && String(r.season || '').toUpperCase() === critSeason;
+    var shortLbl = String(r.label || r.season || '').replace(/-/g, '·');
+    var prevYear = idx > 0 ? rows[idx - 1].year : null;
+    var crossYear = (r.season === 'NDJ' || r.season === 'DJF') ? (String(r.year).slice(-2) + '/' + String(r.year + 1).slice(-2)) : ("'" + String(r.year || '').slice(-2));
+    var showYr = idx === 0 || r.year !== prevYear;
+    var tooltip = (r.label || r.season) + ' ' + r.year + ' — ' + ensoLabelFase(fase) + ' ' + r.confianza + '% (Niña ' + nina + '% · Neutro ' + neutro + '% · Niño ' + nino + '%)';
+
+    return '<div class="am-enso-col' + (esCritico ? ' is-crit' : '') + '" title="' + escapeHtml(tooltip) + '">'
+      + (esCritico ? '<div class="am-enso-crit-tag">★ Crítico</div>' : '<div class="am-enso-crit-spacer"></div>')
+      + '<div class="am-enso-pct" style="color:' + col + '">' + r.confianza + '%</div>'
+      + '<div class="am-enso-bar-track">'
+        + (nina > 0 ? '<div class="am-enso-seg am-enso-seg-nina" style="height:' + pNina + '%"></div>' : '')
+        + (neutro > 0 ? '<div class="am-enso-seg am-enso-seg-neutro" style="height:' + pNeutro + '%"></div>' : '')
+        + (nino > 0 ? '<div class="am-enso-seg am-enso-seg-nino" style="height:' + pNino + '%"></div>' : '')
+      + '</div>'
+      + '<div class="am-enso-lbl">' + escapeHtml(shortLbl) + '</div>'
+      + '<div class="am-enso-yr">' + (showYr ? escapeHtml(crossYear) : '&nbsp;') + '</div>'
       + '</div>';
-  });
-  html += '</div><div class="dlw-meta" style="margin-top:.55rem">Fuente NOAA/CPC RONI - trimestres moviles como aproximacion mensual de campania.</div></div>';
-  return html;
+  }).join('');
+
+  var legend = '<div class="am-enso-legend">'
+    + '<span><i class="am-enso-dot" style="background:#E06342"></i>El Niño</span>'
+    + '<span><i class="am-enso-dot" style="background:#D8B15B"></i>Neutro</span>'
+    + '<span><i class="am-enso-dot" style="background:#5B9BF0"></i>La Niña</span>'
+    + '<span class="am-enso-src">NOAA/CPC · ' + escapeHtml(prob.issued || 'trimestres móviles') + '</span>'
+    + '</div>';
+
+  var inner = '<div class="am-enso-chart-wrap" aria-label="ENSO proximos meses">'
+    + '<div class="am-enso-chart-head">'
+    +   '<span class="am-enso-chart-title">Evolución probabilística por trimestre</span>'
+    +   legend
+    + '</div>'
+    + '<div class="am-enso-cols">' + colsHtml + '</div>'
+    + '</div>';
+
+  if (options.embedded) return inner;
+  return '<div class="am-enso-standalone">' + inner + '</div>';
 }
 
 function faseDbToLabel(faseDb) {

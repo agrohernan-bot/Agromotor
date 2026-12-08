@@ -493,7 +493,6 @@
     html +=   '</div>';
     html += '</div>';
 
-    html += renderIntegridadLotes();
     var _radarEval = (typeof window.amRadarEvaluarFlota === 'function') ? window.amRadarEvaluarFlota(lotesVisibles) : null;
     if (typeof window.amRadarRenderPanel === 'function' && lotesVisibles.length > 0) {
       html += '<div id="dl-radar-panel-wrap">' + window.amRadarRenderPanel(lotesVisibles) + '</div>';
@@ -568,6 +567,7 @@
     }
 
     html += '</div>'; // .dl-grid
+    html += renderIntegridadLotes();
     html += '</div>'; // .dl-page
 
     return html;
@@ -576,13 +576,11 @@
   function renderIntegridadLotes() {
     if (typeof window.amAuditarIntegridadLotes !== 'function') return '';
     var a = window.amAuditarIntegridadLotes();
-    var col = a.ok ? '#6DBF82' : '#D4522A';
-    return '<div class="dlw-panel" style="border-color:rgba(109,191,130,.2);margin-bottom:.75rem">'
-      + '<div style="display:flex;justify-content:space-between;gap:.7rem;align-items:center;flex-wrap:wrap">'
-      + '<div><div class="dlw-panel-titulo">Respaldo de lotes</div>'
-      + '<div class="dlw-meta">' + a.total + ' lotes en este dispositivo - ' + a.reales + ' con datos - ' + a.backups + ' backups locales</div></div>'
-      + '<div style="font-size:.74rem;font-weight:800;color:' + col + '">' + (a.remoto ? 'Sync remota activa' : 'Solo local') + '</div>'
-      + '</div></div>';
+    var col = a.ok ? '#6DBF82' : '#E06342';
+    return '<div class="dl-sync-footer">'
+      + '<span>🛡️ Respaldo: <strong>' + a.total + '</strong> lotes en este dispositivo · ' + a.reales + ' con datos · ' + a.backups + ' backups locales</span>'
+      + '<span style="font-weight:800;color:' + col + '">' + (a.remoto ? '☁️ Sync remota activa' : '💾 Solo local') + '</span>'
+      + '</div>';
   }
 
   function renderDuplicadosLote(lote) {
@@ -605,16 +603,23 @@
           try { renderPanel(); } catch(_) {}
         });
       }
-      return '<div class="dl-kv"><span class="dl-kv-k">ENSO</span><span class="dl-kv-v">cargando proyeccion</span></div>';
+      return '<div class="dl-kv"><span class="dl-kv-k">🌊 ENSO</span><span class="dl-kv-v">cargando proyección</span></div>';
     }
-    var col = outlook.fase === 'nino' ? '#C94A2A' : outlook.fase === 'nina' ? '#7AAEF5' : '#C8A255';
+    var col = outlook.fase === 'nino' ? '#F5896B' : outlook.fase === 'nina' ? '#8AC0FF' : '#F0CF82';
+    var nina = Math.max(0, Number(outlook.nina) || 0);
+    var neutro = Math.max(0, Number(outlook.neutro) || 0);
+    var nino = Math.max(0, Number(outlook.nino) || 0);
     return '<div onclick="event.stopPropagation();window.dlAbrirLote(\'' + esc(lote.id) + '\');setTimeout(function(){window.dlAbrirSeccion&&window.dlAbrirSeccion(\'monitoreo\')},30)" '
-      + 'style="margin-top:.45rem;padding:.48rem .55rem;border-radius:8px;background:rgba(42,90,140,.12);border:1px solid rgba(42,90,140,.28);cursor:pointer">'
-      + '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center">'
-      + '<span style="font-size:.68rem;color:rgba(237,224,196,.62);font-weight:800">ENSO proximo</span>'
-      + '<strong style="font-size:.74rem;color:' + col + '">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</strong>'
+      + 'style="margin-top:.5rem;padding:.45rem .6rem;border-radius:10px;background:rgba(91,155,240,.08);border:1px solid rgba(91,155,240,.22);cursor:pointer" title="Ver evolución ENSO de la campaña">'
+      + '<div style="display:flex;justify-content:space-between;gap:.45rem;align-items:center">'
+      + '<span style="font-size:.66rem;color:rgba(237,224,196,.68);font-weight:700" aria-label="ENSO proximo">🌊 ENSO · ' + esc(outlook.temporada || outlook.season || 'campaña') + '</span>'
+      + '<strong style="font-size:.72rem;color:' + col + '">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</strong>'
       + '</div>'
-      + '<div style="font-size:.62rem;color:rgba(237,224,196,.58);margin-top:.18rem">' + esc(outlook.temporada || outlook.season || 'campania') + ' - ver meses</div>'
+      + '<div style="display:flex;height:4px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:.32rem;gap:1px">'
+      + (nina > 0 ? '<span style="width:' + nina + '%;background:#5B9BF0"></span>' : '')
+      + (neutro > 0 ? '<span style="width:' + neutro + '%;background:#D8B15B"></span>' : '')
+      + (nino > 0 ? '<span style="width:' + nino + '%;background:#E06342"></span>' : '')
+      + '</div>'
       + '</div>';
   }
 
@@ -890,23 +895,39 @@
       });
     }
     if (!outlook) return '';
-    var col = outlook.fase === 'nino' ? '#C94A2A' : outlook.fase === 'nina' ? '#4F7DB8' : '#C8A255';
-    var nota = outlook.fase === 'nino'
-      ? 'Mayor probabilidad de excesos y ventanas operativas cortas; cuidar drenaje y sanidad.'
-      : outlook.fase === 'nina'
-        ? 'Mayor riesgo de deficit; ajustar objetivo de rendimiento a reserva y ambiente.'
-        : 'Escenario neutral; priorizar agua util del perfil y pronostico corto.';
-    return '<div class="dlw-panel" style="border-color:rgba(42,90,140,.22)">'
-      + '<div class="dlw-panel-titulo">ENSO probable para la campania</div>'
-      + '<div class="dlw-grid">'
-      + '<div class="dlw-card"><div class="dlw-card-titulo">Periodo critico estimado</div>'
-      + '<div class="dlw-valor" style="color:' + col + '">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</div>'
-      + '<div class="dlw-meta">' + esc(cultivo || 'Cultivo') + (fecha ? ' - siembra ' + esc(fecha) : '') + ' - ' + esc(outlook.temporada) + '</div></div>'
-      + '<div class="dlw-card"><div class="dlw-card-titulo">Lectura para planificar</div>'
-      + '<div class="dlw-meta">' + esc(nota) + '</div>'
-      + '<div class="dlw-meta">Nina ' + outlook.nina + '% - Neutro ' + outlook.neutro + '% - Nino ' + outlook.nino + '%</div></div>'
-      + '</div></div>'
-      + (typeof window.amEnsoRenderMonthlyOutlook === 'function' ? window.amEnsoRenderMonthlyOutlook({ limit: 9 }) : '');
+    var fase = outlook.fase || 'neutro';
+    var faseTxt = fase === 'nino' ? 'El Niño' : fase === 'nina' ? 'La Niña' : 'Neutro';
+    var nota = fase === 'nino'
+      ? 'Mayor probabilidad de excesos hídricos y ventanas operativas cortas: priorizar drenaje, fungicidas preventivos y ciclos que aprovechen mayor oferta de agua.'
+      : fase === 'nina'
+        ? 'Mayor riesgo de déficit hídrico: ajustar objetivo de rendimiento, priorizar genética estable y cuidar la recarga del perfil.'
+        : 'Escenario neutral: definir densidad, fecha y nutrición según agua útil del perfil y pronóstico de corto plazo.';
+    var chartHtml = typeof window.amEnsoRenderMonthlyOutlook === 'function'
+      ? window.amEnsoRenderMonthlyOutlook({ limit: 8, onlyUpcoming: true, criticalSeason: outlook.season, embedded: true })
+      : '';
+    return '<div class="am-enso-card">'
+      + '<div class="am-enso-summary">'
+      +   '<div>'
+      +     '<div class="am-enso-kicker">🌊 Escenario ENSO para la campaña</div>'
+      +     '<div class="am-enso-hero" style="margin-top:.35rem">'
+      +       '<span class="am-enso-badge ' + fase + '">' + faseTxt + ' · ' + outlook.probabilidad + '%</span>'
+      +       '<span class="am-enso-window">Período crítico' + (cultivo ? ' · ' + esc(cultivo) : '') + ' (' + esc(outlook.temporada) + ')</span>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="am-enso-nota">' + esc(nota) + '</div>'
+      +   '<div>'
+      +     '<div class="am-enso-prob-bar">'
+      +       (outlook.nina > 0 ? '<span style="width:' + outlook.nina + '%;background:#5B9BF0"></span>' : '')
+      +       (outlook.neutro > 0 ? '<span style="width:' + outlook.neutro + '%;background:#D8B15B"></span>' : '')
+      +       (outlook.nino > 0 ? '<span style="width:' + outlook.nino + '%;background:#E06342"></span>' : '')
+      +     '</div>'
+      +     '<div class="am-enso-prob-meta" style="margin-top:.3rem">'
+      +       '<span>La Niña ' + outlook.nina + '%</span><span>Neutro ' + outlook.neutro + '%</span><span>El Niño ' + outlook.nino + '%</span>'
+      +     '</div>'
+      +   '</div>'
+      + '</div>'
+      + chartHtml
+      + '</div>';
   }
 
   function renderEnsoMonitoreo(lote) {
@@ -927,27 +948,29 @@
           try { renderPanel(); } catch(_) {}
         });
       }
-      return '<div class="dlw-panel" style="border-color:rgba(42,90,140,.22)">'
-        + '<div class="dlw-panel-titulo">ENSO de campania</div>'
-        + '<div class="dlw-meta">Cargando proyeccion mensual NOAA/CPC...</div>'
-        + '</div>';
+      return '<div class="am-enso-strip" aria-label="ENSO de campania"><div class="am-enso-strip-top"><span class="am-enso-kicker">🌊 ENSO de campaña</span><span class="dlw-meta">Cargando proyección NOAA/CPC...</span></div></div>';
     }
-    var col = outlook.fase === 'nino' ? '#C94A2A' : outlook.fase === 'nina' ? '#4F7DB8' : '#C8A255';
-    return '<div class="dlw-panel" style="border-color:rgba(42,90,140,.22)">'
-      + '<div class="dlw-panel-titulo">ENSO de campania</div>'
-      + '<div class="dlw-grid">'
-      + '<div class="dlw-card"><div class="dlw-card-titulo">Periodo a monitorear</div>'
-      + '<div class="dlw-valor" style="color:' + col + '">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</div>'
-      + '<div class="dlw-meta">' + esc(cultivo || 'Cultivo') + (fecha ? ' - siembra ' + esc(fecha) : '') + ' - ' + esc(outlook.temporada) + '</div></div>'
-      + '<div class="dlw-card"><div class="dlw-card-titulo">Probabilidades</div>'
-      + '<div class="dlw-meta">Nina ' + outlook.nina + '% - Neutro ' + outlook.neutro + '% - Nino ' + outlook.nino + '%</div>'
-      + '<div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:.5rem">'
-      + '<span style="width:' + outlook.nina + '%;background:#4F7DB8"></span>'
-      + '<span style="width:' + outlook.neutro + '%;background:#C8A255"></span>'
-      + '<span style="width:' + outlook.nino + '%;background:#C94A2A"></span>'
-      + '</div></div>'
+    var fase = outlook.fase || 'neutro';
+    var chartHtml = typeof window.amEnsoRenderMonthlyOutlook === 'function'
+      ? window.amEnsoRenderMonthlyOutlook({ limit: 8, onlyUpcoming: true, criticalSeason: outlook.season, embedded: true })
+      : '';
+    return '<div class="am-enso-strip" aria-label="ENSO de campania">'
+      + '<div class="am-enso-strip-top">'
+      +   '<div class="am-enso-strip-left">'
+      +     '<span class="am-enso-kicker">🌊 ENSO de campaña</span>'
+      +     '<span class="am-enso-badge ' + fase + '" style="font-size:.76rem;padding:.18rem .58rem">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</span>'
+      +     '<span class="am-enso-window">' + esc(cultivo || 'Cultivo') + ' · ' + esc(outlook.temporada) + '</span>'
+      +   '</div>'
+      +   '<div style="display:flex;align-items:center;gap:.6rem">'
+      +     '<div class="am-enso-prob-bar" style="width:92px">'
+      +       (outlook.nina > 0 ? '<span style="width:' + outlook.nina + '%;background:#5B9BF0"></span>' : '')
+      +       (outlook.neutro > 0 ? '<span style="width:' + outlook.neutro + '%;background:#D8B15B"></span>' : '')
+      +       (outlook.nino > 0 ? '<span style="width:' + outlook.nino + '%;background:#E06342"></span>' : '')
+      +     '</div>'
+      +     (chartHtml ? '<button type="button" class="am-enso-toggle" onclick="window.dlToggleEnsoMeses&&window.dlToggleEnsoMeses(this)">Ver evolución ▾</button>' : '')
+      +   '</div>'
       + '</div>'
-      + (typeof window.amEnsoRenderMonthlyOutlook === 'function' ? window.amEnsoRenderMonthlyOutlook({ limit: 9 }) : '')
+      + (chartHtml ? '<div id="dl-enso-meses" style="display:none;margin-top:.75rem;padding-top:.7rem;border-top:1px solid rgba(237,224,196,.09)">' + chartHtml + '</div>' : '')
       + '</div>';
   }
 
@@ -969,15 +992,23 @@
     var html = '<div class="dl-page dl-page-sec">';
 
     // Header sección
-    html += '<div class="dl-sec-header" style="border-left-color:' + sec.color + '"><button type="button" class="dl-sec-back" onclick="window.dlAbrirLote(\'' + esc(loteId) + '\')" title="Volver al resumen del lote">← ' + esc(lote.nombre) + '</button>';
+    var _dSec = lote.data || {};
+    var _ckSec = _dSec.calcKeys || {};
+    var _supSec = _dSec.superficie ? (Math.round(parseFloat(_dSec.superficie) * 10) / 10 + ' ha') : '';
+    var _sueloSec = _dSec['sg-textura'] || _ckSec['am_siembra_suelo'] || '';
+    html += '<div class="dl-sec-header" style="border-left-color:' + sec.color + '">';
+    html +=   '<button type="button" class="dl-sec-back" onclick="window.dlAbrirLote(\'' + esc(loteId) + '\')" title="Volver al resumen del lote">← ' + esc(lote.nombre) + '</button>';
     html +=   '<span class="dl-sec-emoji">' + sec.emoji + '</span>';
     html +=   '<span class="dl-sec-titulo">' + titulo + '</span>';
+    html +=   '<div class="dl-sec-meta">';
+    if (_supSec) html += '<span class="dl-sec-chip">📐 ' + esc(_supSec) + '</span>';
+    if (_sueloSec) html += '<span class="dl-sec-chip">🌍 ' + esc(_sueloSec) + '</span>';
+    html +=   '</div>';
     html += '</div>';
 
     // Widgets contextuales según sección
     if (secKey === 'monitoreo') {
       html += renderPreSiembraWidget(lote, loteId);
-      html += renderWidgetPlanFina(lote);
       html += renderFenologiaMonitoreo(lote);
       if (typeof window.amRendimientoRenderCompacto === 'function') html += window.amRendimientoRenderCompacto();
       html += renderEnsoMonitoreo(lote);
@@ -986,7 +1017,6 @@
       html += renderDatosLotePanel(loteId);
     }
     if (secKey === 'planfina' || secKey === 'plangruesa') {
-      html += renderWidgetPlanFina(lote);
       html += renderEnsoPlanificacion(lote, sec.grupo || '');
       // Score de cultivos filtrado por grupo (invierno / verano)
       if (typeof window.dlRenderScoreCultivares === 'function') {
@@ -1422,9 +1452,6 @@
         (d.probabilidad >= 50 || d.estresPronostico ? '1' : '.55') + '"></span>';
     });
     html += '</div></div>';
-    html += '<div id="dl-enso-meses" style="display:block;margin-top:.65rem">' +
-      (typeof window.amEnsoRenderMonthlyOutlook === 'function' ? window.amEnsoRenderMonthlyOutlook({ limit: 9 }) : '') +
-      '</div>';
     return html;
   }
 
@@ -3139,10 +3166,12 @@
     renderPanel();
   };
 
-  window.dlToggleEnsoMeses = function () {
+  window.dlToggleEnsoMeses = function (btn) {
     var el = document.getElementById('dl-enso-meses');
     if (!el) return;
-    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    var abrir = el.style.display === 'none';
+    el.style.display = abrir ? 'block' : 'none';
+    if (btn) btn.textContent = abrir ? 'Ocultar evolución ▴' : 'Ver evolución ▾';
   };
 
   window.dlEliminarLote = function (loteId) {
