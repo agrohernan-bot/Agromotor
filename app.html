@@ -1367,11 +1367,11 @@
         <div class="grid-2">
           <div class="fg">
             <label>Agua útil actual (mm) <span class="it" title="Se puede autocompletar desde el módulo de Siembra si ya obtuviste datos de Open-Meteo">?</span></label>
-            <input type="number" id="bh-agua-perfil" value="120" min="0" max="400" oninput="bhActualizar()">
+            <input type="number" id="bh-agua-perfil" value="120" min="0" max="400" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
           <div class="fg">
             <label>Capacidad máx. perfil (mm)</label>
-            <input type="number" id="bh-cap-max" value="180" min="50" max="500" oninput="bhActualizar()">
+            <input type="number" id="bh-cap-max" value="180" min="50" max="500" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
         </div>
       </div>
@@ -4681,6 +4681,8 @@ function _fsCalcularRendimiento(res, diasTranscurridos) {
     rendObj: +rendObj.toFixed(2),
     rendProyectado: +rendProyectado.toFixed(2),
     rendProyectadoQq: Math.round(rendProyectado * 10),
+    p50: +rendProyectado.toFixed(2),
+    qq: Math.round(rendProyectado * 10),
     deltaRend: +(rendProyectado - rendObj).toFixed(2),
     pctLogro: Math.round(rendProyectado / rendObj * 100),
     etcObj: Math.round(etcObj),
@@ -5251,7 +5253,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=231"></script>
+<script src="js/config.js?v=232"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

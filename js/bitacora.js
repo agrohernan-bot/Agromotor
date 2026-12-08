@@ -130,23 +130,26 @@ function capturarContexto() {
   var alertCount = 0;
   try { alertCount = JSON.parse(ls('am_alertas_activas') || '[]').length; } catch(_) {}
 
+  var dLote = (loteObj && loteObj.data) || {};
+  var ckLote = dLote.calcKeys || {};
+  var liveH = loteObj && loteObj._hidricoLive;
+  var fechaLote = dLote.fechaSiembraReal || dLote.fecha || ckLote.am_siembra_fecha || ls('am_siembra_fecha');
+  var hidroPctLive = (liveH && isFinite(liveH.pct)) ? Math.round(liveH.pct) : (dLote.hydricAutomation && isFinite(dLote.hydricAutomation.current_pct) ? Math.round(dLote.hydricAutomation.current_pct) : calcHidroPct());
   return {
     id:           ahora.getTime().toString(),
     fecha:        fechaLocal(ahora),
     hora:         ahora.toTimeString().slice(0, 5),
     loteId:       loteActivo,
     loteNombre:   loteNombre || ls('am_lote_nombre') || 'Lote Principal',
-    cultivo:      ls('am_siembra_cultivo') || '',
-    etapa:        ls('am_fen_etapa_hoy') || '',
-    diasSiembra:  diasDesde(ls('am_siembra_fecha')),
-    coord:        ls('am_siembra_lat') && ls('am_siembra_lon')
-                    ? ls('am_siembra_lat') + ', ' + ls('am_siembra_lon')
-                    : (document.getElementById('s-coord') ? (document.getElementById('s-coord').value || '') : ''),
+    cultivo:      dLote.cultivo || ckLote.am_siembra_cultivo || ls('am_siembra_cultivo') || '',
+    etapa:        ckLote.am_fen_etapa_hoy || ls('am_fen_etapa_hoy') || '',
+    diasSiembra:  diasDesde(fechaLote),
+    coord:        dLote.coord || (ls('am_siembra_lat') && ls('am_siembra_lon') ? ls('am_siembra_lat') + ', ' + ls('am_siembra_lon') : (document.getElementById('s-coord') ? (document.getElementById('s-coord').value || '') : '')),
     tempC:        tempStr,
     et0:          et0Str,
     viento:       vientoStr,
-    ensoFase:     ls('am_enso_fase') || '',
-    hidroPct:     calcHidroPct(),
+    ensoFase:     ckLote.am_enso_fase || ls('am_enso_fase') || '',
+    hidroPct:     hidroPctLive,
     alertas:      alertCount,
   };
 }
@@ -310,13 +313,13 @@ function _htmlLista() {
   var entradas = (_btFiltroSoloLote && loteAct) ? todas.filter(function(e) { return e.loteId === loteAct.id || (!e.loteId && e.loteNombre === loteAct.nombre); }) : todas;
   var filterBar = loteAct ? ('<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.85rem;margin-bottom:.35rem;flex-wrap:wrap"><div style="display:flex;gap:.35rem"><button type="button" onclick="window.btSetFiltroLote(true)" style="border:1px solid ' + (_btFiltroSoloLote ? '#1f4d7a' : '#d1d5db') + ';background:' + (_btFiltroSoloLote ? '#1f4d7a' : '#fff') + ';color:' + (_btFiltroSoloLote ? '#fff' : '#374151') + ';border-radius:7px;padding:.28rem .65rem;font-size:.72rem;font-weight:700;cursor:pointer">📂 Solo ' + _esc(loteAct.nombre || 'lote activo') + '</button><button type="button" onclick="window.btSetFiltroLote(false)" style="border:1px solid ' + (!_btFiltroSoloLote ? '#1f4d7a' : '#d1d5db') + ';background:' + (!_btFiltroSoloLote ? '#1f4d7a' : '#fff') + ';color:' + (!_btFiltroSoloLote ? '#fff' : '#374151') + ';border-radius:7px;padding:.28rem .65rem;font-size:.72rem;font-weight:700;cursor:pointer">🗂️ Todos los lotes (' + todas.length + ')</button></div><span style="font-size:.68rem;color:#6b7280">Mostrando ' + entradas.length + ' registro(s)</span></div>') : '';
   if (entradas.length === 0) {
-    return filterBar + `
+    return '<div id="bt-lista-wrap">' + filterBar + `
       <div style="text-align:center;padding:3rem 1rem;color:rgba(28,18,8,.3)">
         <div style="font-size:3rem;margin-bottom:.75rem">📓</div>
         <div style="font-size:.9rem">Sin entradas todavía.</div>
         <div style="font-size:.8rem;margin-top:.3rem">Registrá tu primera actividad con el formulario de arriba.</div>
       </div>
-    `;
+    ` + '</div>';
   }
 
   // Agrupar por fecha
@@ -326,7 +329,7 @@ function _htmlLista() {
     porFecha[e.fecha].push(e);
   });
 
-  var html = filterBar + '<div class="bt-lista" style="display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem">';
+  var html = '<div id="bt-lista-wrap">' + filterBar + '<div class="bt-lista" style="display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem">';
 
   Object.keys(porFecha).forEach(function(fecha) {
     var label = _labelFecha(fecha);
@@ -337,7 +340,7 @@ function _htmlLista() {
     });
   });
 
-  html += '</div>';
+  html += '</div></div>';
   return html;
 }
 
@@ -413,17 +416,13 @@ function _labelFecha(fechaISO) {
 function renderLista() {
   var el = document.getElementById('mod-bitacora');
   if (!el) return;
-  var listaDiv = el.querySelector('.bt-lista');
-  var parent   = listaDiv ? listaDiv.parentNode : null;
-  if (!parent) { renderModulo(); return; }
-  // Replace only the list section
+  var wrap = el.querySelector('#bt-lista-wrap');
+  if (!wrap) { renderModulo(); return; }
   var tmp = document.createElement('div');
   tmp.innerHTML = _htmlLista();
-  var newList = tmp.firstElementChild;
-  if (listaDiv && newList) {
-    parent.replaceChild(newList, listaDiv);
-  } else if (!listaDiv && newList) {
-    parent.appendChild(newList);
+  var newWrap = tmp.firstElementChild;
+  if (newWrap && wrap.parentNode) {
+    wrap.parentNode.replaceChild(newWrap, wrap);
   } else {
     renderModulo();
   }

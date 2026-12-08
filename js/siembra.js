@@ -150,9 +150,22 @@
       if(dRef){
         if(dRef.st6!=null)setR('s-t6',dRef.st6);
         if(dRef.st18!=null)setR('s-t18',dRef.st18);
-        if(dRef.sm39!=null)setR('s-h1',Math.min(50,dRef.sm39));
-        if(dRef.sm927!=null)setR('s-h2',Math.min(50,dRef.sm927));
-        if(dRef.sm2781!=null)setR('s-h3',Math.min(50,dRef.sm2781));
+        var _sm1 = dRef.sm39, _sm2 = dRef.sm927, _sm3 = dRef.sm2781;
+        if (typeof window.amReconcileOpenMeteoForLote === 'function' && (_sm1 != null || _sm2 != null || _sm3 != null)) {
+          var _recSm = window.amReconcileOpenMeteoForLote({
+            soil_moisture_3_to_9cm: _sm1 != null ? _sm1 / 100 : null,
+            soil_moisture_9_to_27cm: _sm2 != null ? _sm2 / 100 : null,
+            soil_moisture_27_to_81cm: _sm3 != null ? _sm3 / 100 : null
+          });
+          if (_recSm && _recSm.reconciled && _recSm.current) {
+            if (_recSm.current.soil_moisture_3_to_9cm != null) _sm1 = _recSm.current.soil_moisture_3_to_9cm * 100;
+            if (_recSm.current.soil_moisture_9_to_27cm != null) _sm2 = _recSm.current.soil_moisture_9_to_27cm * 100;
+            if (_recSm.current.soil_moisture_27_to_81cm != null) _sm3 = _recSm.current.soil_moisture_27_to_81cm * 100;
+          }
+        }
+        if(_sm1!=null)setR('s-h1',Math.min(50,_sm1));
+        if(_sm2!=null)setR('s-h2',Math.min(50,_sm2));
+        if(_sm3!=null)setR('s-h3',Math.min(50,_sm3));
         if(dRef.et0d!=null)setR('s-et0',dRef.et0d,1);
         if(dRef.vpdh!=null)setR('s-vpd',dRef.vpdh,2);
         if(dRef.windh!=null)setR('s-viento',dRef.windh);

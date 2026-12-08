@@ -173,16 +173,26 @@ function calcular() {
   p20 = Math.round((p20 * (1 - convFactor) + p50 * convFactor) * 10) / 10;
   p80 = Math.round((p80 * (1 - convFactor) + p50 * convFactor) * 10) / 10;
 
-  // Precio por quintal para mostrar $/ha
-  var precioStr = _ls('am_precio_quintal') || '';
-  if (!precioStr) {
-    var ecPrecio = document.getElementById('ec-precio-disp');
-    if (ecPrecio && ecPrecio.value) precioStr = ecPrecio.value;
-  }
-  var precio = parseFloat(precioStr) || 0;
-  if (!precio && typeof window.amGetPrecioGranoSync === 'function') {
+  // Precio por quintal (USD/qq) del cultivo activo — evita multiplicar qq/ha × USD/ton (bug 10×)
+  var precio = 0;
+  if (typeof window.amGetPrecioGranoSync === 'function') {
     var fobObj = window.amGetPrecioGranoSync(cultKey);
     if (fobObj && fobObj.disponible > 0) precio = Math.round((fobObj.disponible / 10) * 100) / 100;
+  }
+  if (!precio) {
+    var precioStr = _ls('am_precio_quintal_' + cultKey) || _ls('am_precio_quintal') || '';
+    var parsedQq = parseFloat(precioStr) || 0;
+    if (parsedQq > 0 && parsedQq < 120) precio = parsedQq;
+  }
+  if (!precio) {
+    var ecPrecio = document.getElementById('ec-precio-disp');
+    var ecCult = (document.getElementById('s-cultivo') || {}).value || '';
+    var ecVal = ecPrecio ? parseFloat(ecPrecio.value) : 0;
+    var ecNorm = ecCult ? ecCult.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+    if (ecVal > 0 && (!ecNorm || ecNorm.indexOf(cultKey) >= 0 || cultKey.indexOf(ecNorm) >= 0)) {
+      // #ec-precio-disp está en USD/tonelada → dividir por 10 para pasar a USD/qq
+      precio = ecVal > 80 ? Math.round((ecVal / 10) * 100) / 100 : ecVal;
+    }
   }
 
   return {

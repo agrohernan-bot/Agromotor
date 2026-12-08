@@ -137,6 +137,24 @@ const CULTIVOS = {
     ],
   },
 
+  // ── CEBADA ────────────────────────────────────────────────────────────────
+  // GDD base 0°C, techo 26°C (ciclo ~1500 GDD, FAO-56 / INTA Bordenave)
+  cebada: {
+    tBase:    0,
+    tCeiling: 26,
+    etapas: [
+      { id: "siembra",    nombre: "Siembra",               gdd:    0, kcIni: 0.20, kcFin: 0.20, esCritica: false },
+      { id: "emergencia", nombre: "Emergencia",             gdd:   75, kcIni: 0.30, kcFin: 0.40, esCritica: false },
+      { id: "macollaje",  nombre: "Macollaje",              gdd:  280, kcIni: 0.40, kcFin: 0.72, esCritica: false },
+      { id: "encanazon",  nombre: "Encañazón",              gdd:  540, kcIni: 0.72, kcFin: 1.05, esCritica: false },
+      { id: "espigazon",  nombre: "Espigazón",              gdd:  820, kcIni: 1.05, kcFin: 1.15, esCritica: true  },
+      { id: "antesis",    nombre: "Antesis",                gdd:  920, kcIni: 1.15, kcFin: 1.15, esCritica: true  },
+      { id: "llenado",    nombre: "Llenado de granos",      gdd: 1120, kcIni: 1.15, kcFin: 0.72, esCritica: true  },
+      { id: "madGrano",   nombre: "Madurez de cosecha",     gdd: 1380, kcIni: 0.72, kcFin: 0.30, esCritica: false },
+      { id: "madurez",    nombre: "Cosecha",                gdd: 1500, kcIni: 0.30, kcFin: 0.30, esCritica: false },
+    ],
+  },
+
   // ── GIRASOL ───────────────────────────────────────────────────────────────
   // GDD base 6°C, techo 30°C
   girasol: {
@@ -904,6 +922,25 @@ function _persistirResultado(res) {
     localStorage.setItem("am_fen_precip_total", String(Math.round(precipTotal)));
     localStorage.setItem("am_fen_precip_nasa",  String(Math.round(precipNasa)));
 
+    // Persistir también en el lote activo (evita contaminación cruzada al cambiar de lote)
+    try {
+      const _ltFen = typeof window !== "undefined" && typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
+      if (_ltFen) {
+        _ltFen.data = _ltFen.data || {};
+        _ltFen.data.calcKeys = _ltFen.data.calcKeys || {};
+        _ltFen.data.calcKeys.am_fen_duracion_ciclo = String(res.dias);
+        _ltFen.data.calcKeys.am_fen_etc_total = String(Math.round(etcTotal));
+        _ltFen.data.calcKeys.am_fen_precip_total = String(Math.round(precipTotal));
+        _ltFen.data.calcKeys.am_fen_precip_nasa = String(Math.round(precipNasa));
+        if (idxHoy >= 0) {
+          _ltFen.data.calcKeys.am_fen_kc_hoy = String(res.kcPorDia[idxHoy]);
+          _ltFen.data.calcKeys.am_fen_etapa_hoy = res.etapaPorDia[idxHoy];
+          _ltFen.data.calcKeys.am_fen_gdd_acum = String(res.gddAcumPorDia[idxHoy]);
+        }
+        if (typeof window.amGuardarLotesEstado === "function") window.amGuardarLotesEstado();
+      }
+    } catch (_) {}
+
     // ── Sincronizar DOM del módulo hídrico si está activo en la página ────
     if (typeof document !== "undefined") {
       const elPrecipHist = document.getElementById("bh-precip-hist");
@@ -938,8 +975,9 @@ function _persistirResultado(res) {
             : (Math.max(0,h1v-pm)*6 + Math.max(0,h2v-pm)*18 + Math.max(0,h3v-pm)*54) / 10);
           localStorage.setItem("am_fen_agua_perfil", String(aguaPerfil));
           if (perfil) localStorage.setItem("am_lote_awc_mm", String(Math.round(perfil.capacidadUtilMm)));
+          const _ltLiveFen = typeof window !== "undefined" && typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
           const elAgua = document.getElementById("bh-agua-perfil");
-          if (elAgua) elAgua.value = aguaPerfil;
+          if (elAgua && !elAgua.dataset.userEdited && !(_ltLiveFen && _ltLiveFen._hidricoLive && isFinite(_ltLiveFen._hidricoLive.aguaUtilMm))) elAgua.value = aguaPerfil;
         }
       } else {
         // Barbecho ya calculó el agua; solo sincronizar al DOM si bh-agua-perfil está vacío

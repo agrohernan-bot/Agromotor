@@ -794,7 +794,7 @@ test('Sprint 2 power-ups: precios FOB, cultivar al lote, rinde con NDVI, IA por 
     amBitacoraAgregar: () => {},
     amToast: () => {},
     location: { origin: 'https://agromotor.com.ar' },
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, addEventListener() {} },
     window: null,
   };
   otCtx.window = otCtx;
@@ -879,7 +879,7 @@ test('score de cultivos v2 hereda agua viva y ENSO sin pedir carga manual y calc
       return { disponible: m[c] || 250, fob: 350, fuente: 'MAGyP FOB' };
     },
     amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 90, temporada: 'Oct-Nov-Dic', season: 'OND' }),
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, addEventListener() {} },
     window: null,
   };
   ctx.window = ctx;
@@ -924,7 +924,7 @@ test('Etapa A: modalidades dinamicas por fecha probable (Soja 2a, Maiz tardio + 
         }
       }
     },
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, addEventListener() {} },
     window: null,
   };
   ctx.window = ctx;
@@ -975,7 +975,7 @@ test('Etapa B: detector de fin de ciclo, importador de mapa de rendimiento CSV/G
     amBitacoraAgregar: (e) => { bitacora.push(e); },
     amToast: () => {},
     dlRefrescar: () => {},
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, addEventListener() {} },
     window: null,
   };
   ctx.window = ctx;
@@ -1153,4 +1153,63 @@ test('v232: cierre de campana conecta Nutricion (extraccion NPK + credito N soja
   const htmlTardio = spCtx.spRender(loteMaizTardio, 'verano');
   assert.ok(htmlTardio.includes('Maíz tardío'), 'debe mostrar pill de modalidad Maíz tardío');
   assert.ok(htmlTardio.includes('100% en ventana'), 'Maíz tardío en diciembre debe computar dentro de ventana tardía, no 0%');
+});
+
+
+test('Paquete 1 (v233): reconciliacion ECMWF unificada, predictor sin bug 10x, Bitacora renderLista y Fenologia cebada', () => {
+  // 1. core.js: amReconcileOpenMeteoForLote reconcilia textura arenosa Open-Meteo sobre Molisol
+  const lsCore = makeStorage();
+  lsCore.setItem('am_om_soilcls_v1_-31.39,-58.02', JSON.stringify({
+    ts: Date.now(),
+    cls: { id: 1, label: 'Coarse (Arenoso)', pwp: 0.059, cap: 0.244, sat: 0.403 }
+  }));
+  const coreCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: lsCore,
+    document: { getElementById: () => null, addEventListener() {} },
+    window: null,
+  };
+  coreCtx.window = coreCtx;
+  vm.createContext(coreCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core.js'), 'utf8'), coreCtx);
+
+  const loteCoco = { id: 'coco', data: { coord: '-31.39,-58.02', 'sg-textura': 'Molisol' } };
+  const rec = coreCtx.amReconcileOpenMeteoForLote({
+    soil_moisture_3_to_9cm: 0.16,
+    soil_moisture_9_to_27cm: 0.16,
+    soil_moisture_27_to_81cm: 0.16
+  }, loteCoco);
+  assert.equal(rec.reconciled, true);
+  assert.ok(rec.current.soil_moisture_9_to_27cm > 0.24, 'debe mapear 0.16 de píxel arenoso a ~0.25+ en Molisol');
+
+  // 2. rendimiento-predictor.js: no multiplica qq/ha por USD/ton (bug 10x) cuando lee #ec-precio-disp
+  const rCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => ({ id: 'l1', data: { cultivo: 'Soja', fechaSiembraReal: new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10) } }),
+    document: {
+      getElementById: (id) => id === 'ec-precio-disp' ? { value: '290' } : (id === 's-cultivo' ? { value: 'Soja' } : null),
+      addEventListener() {}
+    },
+    addEventListener() {},
+    window: null,
+  };
+  rCtx.window = rCtx;
+  vm.createContext(rCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/rendimiento-predictor.js'), 'utf8'), rCtx);
+  const pred = rCtx.amRendimientoCalcular();
+  assert.equal(pred.precio, 29, 'USD 290/t en #ec-precio-disp debe convertirse a USD 29/qq, nunca 290/qq');
+
+  // 3. Bitácora: _htmlLista envuelve en #bt-lista-wrap y renderLista no destruye las entradas
+  const btSrc = fs.readFileSync(path.join(ROOT, 'js/bitacora.js'), 'utf8');
+  assert.ok(btSrc.includes('id="bt-lista-wrap"') && btSrc.includes("el.querySelector('#bt-lista-wrap')"));
+  assert.ok(btSrc.includes('_hidricoLive'), 'Bitácora debe capturar humedad viva del lote');
+
+  // 4. Fenología soporta cebada y persiste en lote.data.calcKeys; graficos-hidrico sin daily= duplicado
+  const fenSrc = fs.readFileSync(path.join(ROOT, 'js/fenologia.js'), 'utf8');
+  assert.ok(fenSrc.includes('cebada: {') && fenSrc.includes('_ltFen.data.calcKeys.am_fen_kc_hoy'));
+  const ghSrc = fs.readFileSync(path.join(ROOT, 'js/graficos-hidrico.js'), 'utf8');
+  assert.ok(!ghSrc.includes("+ '&daily=precipitation_probability_max&forecast_days=10'"));
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('p50: +rendProyectado.toFixed(2)'));
 });

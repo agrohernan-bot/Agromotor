@@ -465,37 +465,63 @@ function _activarModulo(mod) {
     var bhs = document.getElementById('bh-suelo');
     var ss = document.getElementById('s-suelo');
     if (bhs && ss) bhs.value = ss.value || 'Molisol';
+    var loteHidPre = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
+    var liveHid = loteHidPre && loteHidPre._hidricoLive;
+    var autoHid = loteHidPre && loteHidPre.data && loteHidPre.data.hydricAutomation;
+    var elBhAgua = document.getElementById('bh-agua-perfil');
+    var elBhCap  = document.getElementById('bh-cap-max');
+    var hidAplicado = false;
+    if (liveHid && isFinite(liveHid.aguaUtilMm) && elBhAgua && !elBhAgua.dataset.userEdited) {
+      elBhAgua.value = Math.round(liveHid.aguaUtilMm);
+      if (elBhCap && !elBhCap.dataset.userEdited && isFinite(liveHid.capacidadUtilMm) && liveHid.capacidadUtilMm > 40) elBhCap.value = Math.round(liveHid.capacidadUtilMm);
+      hidAplicado = true;
+    } else if (autoHid && elBhAgua && !elBhAgua.dataset.userEdited) {
+      var mmAutoNav = Number(autoHid.current_useful_mm != null ? autoHid.current_useful_mm : autoHid.agua_util_mm);
+      var capAutoNav = Number(autoHid.capacidad_mm != null ? autoHid.capacidad_mm : autoHid.cap_max_mm);
+      if (isFinite(mmAutoNav) && mmAutoNav >= 0) { elBhAgua.value = Math.round(mmAutoNav); hidAplicado = true; }
+      if (elBhCap && !elBhCap.dataset.userEdited && isFinite(capAutoNav) && capAutoNav > 40) elBhCap.value = Math.round(capAutoNav);
+    }
     var h1 = parseFloat((document.getElementById('s-h1') || {}).value) || 0;
     var h2 = parseFloat((document.getElementById('s-h2') || {}).value) || 0;
     var h3 = parseFloat((document.getElementById('s-h3') || {}).value) || 0;
-    if (h1 > 0 && document.getElementById('bh-agua-perfil')) {
+    if (!hidAplicado && h1 > 0 && elBhAgua && !elBhAgua.dataset.userEdited) {
       var sgBh = Object.assign({}, window._sgDatos || {});
       var labBh = window._labDatos || {};
       if (labBh.da != null) sgBh.da = labBh.da;
       if (labBh.cc != null) sgBh.cc = labBh.cc;
       if (labBh.pmp != null) sgBh.pmp = labBh.pmp;
       if (labBh.retencionBase) sgBh.retencionBase = labBh.retencionBase;
+      var sueloBh = ss ? ss.value : 'Molisol';
+      var t1 = h1, t2 = h2, t3 = h3;
+      if (typeof window.amReconcileOpenMeteoForLote === 'function') {
+        var recBh = window.amReconcileOpenMeteoForLote({ soil_moisture_3_to_9cm: h1 / 100, soil_moisture_9_to_27cm: h2 / 100, soil_moisture_27_to_81cm: h3 / 100 }, loteHidPre, sueloBh, sgBh);
+        if (recBh && recBh.reconciled && recBh.current) {
+          if (recBh.current.soil_moisture_3_to_9cm != null) t1 = recBh.current.soil_moisture_3_to_9cm * 100;
+          if (recBh.current.soil_moisture_9_to_27cm != null) t2 = recBh.current.soil_moisture_9_to_27cm * 100;
+          if (recBh.current.soil_moisture_27_to_81cm != null) t3 = recBh.current.soil_moisture_27_to_81cm * 100;
+        }
+      }
       var cultBh = (document.getElementById('s-cultivo') || {}).value || '';
       var et0Bh = parseFloat((document.getElementById('s-et0') || {}).value);
       var perfilBh = typeof window.amSoilWaterProfile === 'function'
         ? window.amSoilWaterProfile([
-            {theta:h1,depthCm:6,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,3,9):sgBh},
-            {theta:h2,depthCm:18,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,9,27):sgBh},
-            {theta:h3,depthCm:54,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,27,81):sgBh}
-          ], ss ? ss.value : 'Molisol', sgBh, {cultivo:cultBh, et0:et0Bh, kc:0.4})
+            {theta:t1,depthCm:6,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,3,9):sgBh},
+            {theta:t2,depthCm:18,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,9,27):sgBh},
+            {theta:t3,depthCm:54,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,27,81):sgBh}
+          ], sueloBh, sgBh, {cultivo:cultBh, et0:et0Bh, kc:0.4})
         : null;
       if (perfilBh) {
-        document.getElementById('bh-agua-perfil').value = Math.round(perfilBh.aguaUtilMm);
-        var capBh = document.getElementById('bh-cap-max');
-        if (capBh) capBh.value = Math.round(perfilBh.capacidadUtilMm);
+        elBhAgua.value = Math.round(perfilBh.aguaUtilMm);
+        if (elBhCap && !elBhCap.dataset.userEdited) elBhCap.value = Math.round(perfilBh.capacidadUtilMm);
+        hidAplicado = true;
       }
     }
-    // Si no hay datos de suelo, usar agua calculada por fenología si está disponible
-    if (h1 <= 0) {
-      var fenAgua = localStorage.getItem('am_fen_agua_perfil');
-      if (fenAgua && document.getElementById('bh-agua-perfil'))
-        document.getElementById('bh-agua-perfil').value = fenAgua;
+    if (!hidAplicado && elBhAgua && !elBhAgua.dataset.userEdited) {
+      var ckHid = (loteHidPre && loteHidPre.data && loteHidPre.data.calcKeys) || {};
+      var fenAgua = ckHid.am_fen_agua_perfil || localStorage.getItem('am_fen_agua_perfil');
+      if (fenAgua) elBhAgua.value = fenAgua;
     }
+
     // Precargar precipitación histórica base desde fenología (NASA, sin ajuste ENSO)
     // hidrico.js aplica su propio factor ENSO sobre bh-precip-hist → bh-precip
     var fenPrecipNasa = localStorage.getItem('am_fen_precip_nasa');

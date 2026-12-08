@@ -352,25 +352,7 @@
     if (panel) panel.style.display = 'none';
   };
 
-  // Reactualizar si el balance hídrico se recalculó
-  window.addEventListener('storage', function (e) {
-    if (e.key !== 'am_hidrico_ultimo') return;
-    var panel = document.getElementById('gh-hidrico-panel');
-    if (panel && panel.style.display !== 'none') {
-      setTimeout(window.ghGraficoRender, 120);
-    }
-    // Invalida caché diaria y recarga
-    _ghdCacheInvalidar();
-    setTimeout(window.ghDiarioRender, 300);
-  });
-
-  document.addEventListener('am:hidrico-actualizado', function () {
-    var panel = document.getElementById('gh-hidrico-panel');
-    if (panel && panel.style.display !== 'none') {
-      setTimeout(window.ghGraficoRender, 120);
-    }
-    setTimeout(window.ghDiarioRender, 300);
-  });
+  // (listeners unificados al pie del módulo)
 
   // Auto-render cuando el módulo hídrico se activa
   // Botón refrescar del gráfico diario
@@ -379,11 +361,7 @@
     window.ghDiarioRender();
   };
 
-  document.addEventListener('am:modulo-activado', function (e) {
-    if (e.detail && e.detail.mod === 'hidrico') {
-      setTimeout(window.ghDiarioRender, 400);
-    }
-  });
+  // (listener de modulo-activado unificado al pie)
 
   // ══════════════════════════════════════════════════════
   // GRÁFICO 2 — EVOLUCIÓN DIARIA DEL AGUA EN PERFIL
@@ -453,8 +431,8 @@
 
     var urlArch = 'https://archive-api.open-meteo.com/v1/archive?' + params + base
                 + '&start_date=' + _ghdFmt(siembra) + '&end_date=' + _ghdFmt(ayer);
-    var urlFore = 'https://api.open-meteo.com/v1/forecast?' + params + base
-                + '&daily=precipitation_probability_max&forecast_days=10';
+    var paramsFore = 'daily=precipitation_sum,et0_fao_evapotranspiration,precipitation_probability_max&timezone=America%2FArgentina%2FBuenos_Aires';
+    var urlFore = 'https://api.open-meteo.com/v1/forecast?' + paramsFore + base + '&forecast_days=10';
 
     var ctrl  = new AbortController();
     var timer = setTimeout(function() { ctrl.abort(); }, 18000);

@@ -279,6 +279,42 @@ function amReconcileOpenMeteoSoilMoisture(cur, soilClass, suelo, sg) {
   return { current: out, reconciled: changed, modelClass: soilClass };
 }
 
+function amGetCachedOmSoilClass(lat, lon) {
+  var la = Number(lat), lo = Number(lon);
+  if (!isFinite(la) || !isFinite(lo)) return null;
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    var key = 'am_om_soilcls_v1_' + la.toFixed(2) + ',' + lo.toFixed(2);
+    var raw = localStorage.getItem(key);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    if (p && p.cls && (Date.now() - Number(p.ts || 0)) < 30 * 86400000) return p.cls;
+  } catch (_) {}
+  return null;
+}
+
+function amReconcileOpenMeteoForLote(cur, lote, sueloOverride, sgOverride) {
+  if (!cur) return { current: cur, reconciled: false, modelClass: null };
+  var lt = lote || (typeof window !== 'undefined' && typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
+  var d = (lt && lt.data) || {};
+  var lat = null, lon = null;
+  if (d.coord && String(d.coord).indexOf(',') >= 0) {
+    var parts = String(d.coord).split(',');
+    lat = parseFloat(parts[0]); lon = parseFloat(parts[1]);
+  }
+  if (!isFinite(lat) || !isFinite(lon)) return { current: cur, reconciled: false, modelClass: null };
+  var cls = amGetCachedOmSoilClass(lat, lon);
+  if (!cls) return { current: cur, reconciled: false, modelClass: null };
+  var suelo = sueloOverride || d['sg-textura'] || (d.calcKeys || {})['am_siembra_suelo'] || 'Molisol';
+  var sg = sgOverride || Object.assign({}, d.sgDatos || (typeof window !== 'undefined' ? window._sgDatos : null) || {});
+  var lab = d.labDatos || (typeof window !== 'undefined' ? window._labDatos : null) || {};
+  if (lab.da != null) sg.da = lab.da;
+  if (lab.cc != null) sg.cc = lab.cc;
+  if (lab.pmp != null) sg.pmp = lab.pmp;
+  if (lab.retencionBase) sg.retencionBase = lab.retencionBase;
+  return amReconcileOpenMeteoSoilMoisture(cur, cls, suelo, sg);
+}
+
 function amSoilWaterProfile(layers, suelo, sg, options) {
   const umbral = amSoilWaterThresholds(suelo, sg);
   const dep = amSoilWaterDepletion(
@@ -608,6 +644,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.amSoilAtDepth = amSoilAtDepth;
   window.amInferOpenMeteoSoilClass = amInferOpenMeteoSoilClass;
   window.amReconcileOpenMeteoSoilMoisture = amReconcileOpenMeteoSoilMoisture;
+  window.amGetCachedOmSoilClass = amGetCachedOmSoilClass;
+  window.amReconcileOpenMeteoForLote = amReconcileOpenMeteoForLote;
   window.amSoilWaterProfile = amSoilWaterProfile;
   window.amCropWaterStage = amCropWaterStage;
   window.amRainInfiltrationFactor = amRainInfiltrationFactor;
