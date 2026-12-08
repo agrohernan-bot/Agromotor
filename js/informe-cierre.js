@@ -88,21 +88,28 @@ function parseJSON(raw, def) {
 function _leerEstados() {
   const hidricoRaw = leerLS(CIERRE_LS_IN_HIDRICO_OBJ, null);
   const hidrico    = hidricoRaw ? parseJSON(hidricoRaw, null) : null;
+  const lt         = typeof window !== 'undefined' && typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const ld         = (lt && lt.data) || {};
+  const uc         = ld.ultimaCosecha || null;
+  const coordParts = ld.coord && String(ld.coord).includes(',') ? String(ld.coord).split(',') : null;
+  const latLote    = coordParts ? parseFloat(coordParts[0]) : NaN;
+  const lonLote    = coordParts ? parseFloat(coordParts[1]) : NaN;
+  const liveH      = lt && lt._hidricoLive;
 
   return {
     campanaId   : leerLS(CIERRE_LS_IN_CAMPANA_ID, `campaña-${hoyISO()}`),
-    cultivo     : leerLS(CIERRE_LS_IN_CULTIVO, "soja"),
+    cultivo     : ld.cultivo || (uc && uc.cultivo) || leerLS(CIERRE_LS_IN_CULTIVO, "soja"),
     modo        : leerLS(CIERRE_LS_IN_MODO, "planificacion"),
-    lat         : parseFloat(leerLS(CIERRE_LS_IN_LAT, "-34")) || -34,
-    lon         : parseFloat(leerLS(CIERRE_LS_IN_LON, "-60")) || -60,
-    lote        : leerLS(CIERRE_LS_IN_LOTE, "Sin nombre"),
-    awcMm       : parseFloat(leerLS(CIERRE_LS_IN_AWC, "200")) || 200,
-    fechaSiembra: leerLS(CIERRE_LS_IN_FECHA_SIEM, null),
-    fechaCosecha: leerLS(CIERRE_LS_IN_FECHA_COS, hoyISO()),
+    lat         : isFinite(latLote) ? latLote : (parseFloat(leerLS(CIERRE_LS_IN_LAT, "-34")) || -34),
+    lon         : isFinite(lonLote) ? lonLote : (parseFloat(leerLS(CIERRE_LS_IN_LON, "-60")) || -60),
+    lote        : (lt && lt.nombre) || leerLS(CIERRE_LS_IN_LOTE, "Sin nombre"),
+    awcMm       : (liveH && isFinite(liveH.capacidadUtilMm) && liveH.capacidadUtilMm > 40) ? Math.round(liveH.capacidadUtilMm) : (parseFloat(leerLS(CIERRE_LS_IN_AWC, "200")) || 200),
+    fechaSiembra: ld.fechaSiembraReal || ld.fecha || (uc && uc.fechaSiembra) || leerLS(CIERRE_LS_IN_FECHA_SIEM, null),
+    fechaCosecha: (uc && uc.fechaCosecha) || leerLS(CIERRE_LS_IN_FECHA_COS, hoyISO()),
 
     // Hídrico
     hidrico,
-    aguaFinalMm : hidrico?.aguaFinalMm  ?? (parseFloat(leerLS(CIERRE_LS_IN_AGUA_FINAL, "0")) || 0),
+    aguaFinalMm : (liveH && isFinite(liveH.aguaUtilMm)) ? Math.round(liveH.aguaUtilMm) : (hidrico?.aguaFinalMm ?? (parseFloat(leerLS(CIERRE_LS_IN_AGUA_FINAL, "0")) || 0)),
     deficitAcum : hidrico?.deficitAcum  ?? (parseFloat(leerLS(CIERRE_LS_IN_DEFICIT, "0")) || 0),
     diasEstres  : hidrico?.diasEstres   ?? (parseInt(leerLS(CIERRE_LS_IN_DIAS_ESTRES, "0"), 10) || 0),
     diasEtCrit  : hidrico?.diasEtCritica ?? (parseInt(leerLS(CIERRE_LS_IN_DIAS_ET_CRIT, "0"), 10) || 0),
@@ -225,6 +232,9 @@ async function cerrarCampana({
 
     // Rendimiento (si disponible)
     rendimientoReal : rendimientoReal ?? null,
+
+    // Decisiones del ciclo
+    decisiones      : Array.isArray(est.decisiones) ? est.decisiones : [],
 
     // Notas manuales
     notas           : notas || null,

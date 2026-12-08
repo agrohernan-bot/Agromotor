@@ -1443,3 +1443,32 @@ test('Paquete 5 (v237): Plagas sin mojibake y Maiz estacional, Rotacion por lote
   assert.ok(hcSrc.includes('rawTon > 80 ? Math.round((rawTon / 10) * 100) / 100') && hcSrc.includes('cols[i + 1].data'));
   assert.ok(hcSrc.includes('ld.ultimaCosecha'));
 });
+
+
+test('Paquete 6 (v238): PDFs sanitizan emojis WinAnsi, Informe Cierre guarda decisiones, sw.js precache completo, campo.html checklist y timeouts API', () => {
+  const pdfSrc = fs.readFileSync(path.join(ROOT, 'js/pdf.js'), 'utf8');
+  const pdfModSrc = fs.readFileSync(path.join(ROOT, 'js/pdf-modulo.js'), 'utf8');
+  assert.ok(pdfSrc.includes('_amPdfSanitize') && pdfSrc.includes('parseFloat(compV) > 2') && pdfSrc.includes('amGetLoteActivo'));
+  assert.ok(pdfModSrc.includes('_amPdfSanitize'));
+
+  const icSrc = fs.readFileSync(path.join(ROOT, 'js/informe-cierre.js'), 'utf8');
+  assert.ok(icSrc.includes('decisiones      : Array.isArray(est.decisiones)') && icSrc.includes('amGetLoteActivo'));
+
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('P disponible y K solo existen en lab'));
+  assert.ok(!htmlSrc.includes('P y K solo se calculan si cargaste un análisis de laboratorio'));
+  assert.ok(htmlSrc.includes('Imágenes satelitales') && htmlSrc.includes('Evolución observada'));
+
+  const campoSrc = fs.readFileSync(path.join(ROOT, 'campo.html'), 'utf8');
+  assert.ok(campoSrc.includes('prod-chk') && campoSrc.includes('cf-copy-btn') && campoSrc.includes('buildConfirmMsg()'));
+
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const swAssets = [...swSrc.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]);
+  const missingOnDisk = swAssets.filter((f) => !fs.existsSync(path.join(ROOT, f)));
+  assert.deepEqual(missingOnDisk, [], 'todos los assets en sw.js deben existir en disco');
+  assert.ok(swAssets.includes('js/cierre-campana.js') && swAssets.includes('js/score-cultivares.js') && swAssets.includes('js/densidad-retaa.js'));
+
+  const ensoApi = fs.readFileSync(path.join(ROOT, 'api/enso.js'), 'utf8');
+  const wxApi = fs.readFileSync(path.join(ROOT, 'api/weather.js'), 'utf8');
+  assert.ok(ensoApi.includes('AbortController') && wxApi.includes('AbortController'));
+});

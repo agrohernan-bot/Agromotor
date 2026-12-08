@@ -565,7 +565,7 @@
 
       <!-- Nota de fuente -->
       <div style="margin-top:1rem;padding:.6rem .9rem;background:#fbf6ec;border-radius:8px;font-size:.72rem;color:rgba(74,46,26,.45);border:1px solid var(--border)">
-        📡 <strong>Fuente:</strong> SoilGrids 2.0 — ISRIC/Wageningen · Modelo de machine learning entrenado con 230.000 perfiles de suelo · Resolución 250 m · Profundidad 0-5 cm · Licencia CC BY 4.0 · Datos de orientación — validar con análisis local para decisiones críticas.
+        📡 <strong>Fuente:</strong> SoilGrids 2.0 — ISRIC/Wageningen · Modelo de machine learning entrenado con 230.000 perfiles de suelo · Resolución 250 m · Profundidad 0-5 cm · Licencia CC BY 4.0 · Cobertura base automatizada; los valores de laboratorio tienen prioridad si los cargás.
       </div>
     </div>
   </div>
@@ -577,7 +577,7 @@
       <span style="font-size:1.1rem">🔬</span>
       <div>
         <div style="font-size:.84rem;font-weight:700;color:rgba(232,184,75,.95)">Análisis de laboratorio</div>
-        <div style="font-size:.72rem;color:rgba(232,184,75,.6)">Tus datos prevalecen sobre SoilGrids · P disponible y K solo existen en lab</div>
+        <div style="font-size:.72rem;color:rgba(232,184,75,.6)">Tus datos de laboratorio prevalecen sobre SoilGrids, OpenLandMap e IDECOR</div>
       </div>
       <span id="lab-status-badge" style="display:none;font-size:.67rem;font-weight:700;background:rgba(74,140,92,.25);color:#6fd98a;border:1px solid rgba(74,140,92,.4);padding:.15rem .6rem;border-radius:8px;margin-left:.4rem">🔬 Lab activo</span>
       <span id="lab-toggle-icon" style="margin-left:auto;font-size:.9rem;color:rgba(232,184,75,.55);transition:transform .2s">▸</span>
@@ -602,7 +602,7 @@
 
       <div style="font-size:.72rem;color:rgba(74,46,26,.5);margin-bottom:.9rem;line-height:1.5">
         Completá solo los campos que tengas del análisis. Dejá vacíos los que no tenés.<br>
-        <strong>P disponible</strong> (Bray I) y <strong>K intercambiable</strong> no están en SoilGrids — son exclusivos del laboratorio y esenciales para el plan de fertilización.
+        Si no cargás laboratorio, AgroMotor estima <strong>P</strong> y <strong>K</strong> desde OpenLandMap / IDECOR / DB regional. Cargar tu análisis Bray I local maximiza la precisión del plan.
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.65rem">
         <div class="fg" style="margin-bottom:0">
@@ -618,12 +618,12 @@
           <input type="number" id="lab-n" placeholder="ej: 1.8" min="0" max="10" step="0.1" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
-          <label style="display:flex;align-items:center;gap:.3rem">P disponible <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Solo lab</span></label>
+          <label style="display:flex;align-items:center;gap:.3rem">P disponible <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
           <input type="number" id="lab-p" placeholder="ej: 18" min="0" max="200" step="0.1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm Bray I · 0-20 cm</div>
         </div>
         <div class="fg" style="margin-bottom:0">
-          <label style="display:flex;align-items:center;gap:.3rem">K intercambiable <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Solo lab</span></label>
+          <label style="display:flex;align-items:center;gap:.3rem">K intercambiable <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
           <input type="number" id="lab-k" placeholder="ej: 180" min="0" max="1000" step="1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm · 0-20 cm</div>
         </div>
@@ -721,7 +721,7 @@
           <div class="fg"><label>KCl (60% K₂O) <span style="font-size:.63rem;color:rgba(74,46,26,.4)">si hay dato lab</span></label>
             <input type="number" id="nc-precio-k" value="480" step="5"></div>
         </div>
-        <div style="font-size:.67rem;color:rgba(74,46,26,.42);margin-top:.5rem;padding:.3rem .55rem;background:rgba(74,46,26,.04);border-radius:5px">💡 Precios de referencia — verificar con valores actuales de mercado antes de calcular.</div>
+        <div style="font-size:.67rem;color:rgba(74,46,26,.42);margin-top:.5rem;padding:.3rem .55rem;background:rgba(74,46,26,.04);border-radius:5px">💡 Precios de fertilizantes editables en USD/t según tu proveedor.</div>
         <div class="divider"></div>
         <div style="font-size:.72rem;font-weight:700;color:rgba(74,46,26,.55);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.45rem">Estrategia de fertilización</div>
         <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.55rem">
@@ -744,7 +744,7 @@
           <div>📊 <strong>Déficit</strong>: requerimiento del cultivo − disponible en suelo</div>
           <div>📈 <strong>Dosis óptima</strong>: curva respuesta cuadrática INTA · donde costo fert = valor grano extra</div>
           <div>✅ <strong>Recomendación</strong>: integra ambos · pondera según disponibilidad de datos</div>
-          <div style="margin-top:.5rem;font-size:.7rem;color:rgba(74,46,26,.4)">P y K solo se calculan si cargaste un análisis de laboratorio en el módulo Suelo</div>
+          <div style="margin-top:.5rem;font-size:.7rem;color:rgba(74,46,26,.4)">P y K utilizan tu análisis de laboratorio cuando está cargado, o estimación regional (IDECOR / OpenLandMap / INTA).</div>
         </div>
       </div>
     </div>
@@ -1930,8 +1930,8 @@
 
 <!-- ══ MÓDULO MAPA / IMÁGENES SATELITALES ══ -->
 <div id="mod-mapa" class="module-panel">
-  <div class="module-title">🛰️ Mapa / <em>Imagenes satelitales</em></div>
-  <div class="module-subtitle">NDVI observado · escenas trazables · contexto agronomico · Sentinel-2</div>
+  <div class="module-title">🛰️ Mapa / <em>Imágenes satelitales</em></div>
+  <div class="module-subtitle">NDVI observado · escenas trazables · contexto agronómico · Sentinel-2</div>
 
   <div class="grid-2" style="gap:1.2rem">
     <div>
@@ -1939,20 +1939,20 @@
         <div class="card-title">📍 Lote activo</div>
         <div id="mapa-sat-contexto" style="display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0"></div>
         <div style="font-size:.78rem;color:rgba(28,18,8,.68);line-height:1.55">
-          El mapa hereda el poligono de Mis Lotes. El NDVI requiere el perimetro completo; las coordenadas solas se usan unicamente para ubicar el lote.
+          El mapa hereda el polígono de Mis Lotes. El NDVI requiere el perímetro completo; las coordenadas solas se usan únicamente para ubicar el lote.
         </div>
         <div id="mapa-sat-contexto-agro" style="margin-top:.7rem;padding:.65rem .7rem;border:1px solid rgba(74,140,92,.24);background:rgba(74,140,92,.07);border-radius:10px"></div>
       </div>
 
       <div class="card gap-top" style="padding:.95rem">
-        <div class="card-title">🧭 Visualizacion</div>
+        <div class="card-title">🧭 Visualización</div>
         <div style="display:grid;gap:.55rem">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
             <button type="button" data-sat-product="ndvi" aria-pressed="true" onclick="satMostrarProducto('ndvi')" class="sat-layer-button sat-layer-active">NDVI real</button>
             <button type="button" data-sat-product="base" aria-pressed="false" onclick="satMostrarProducto('base')" class="sat-layer-button">Imagen de referencia</button>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
-            <button type="button" onclick="mapaSatCambiarCapa('sat')" class="sat-base-button">Esri satelite</button>
+            <button type="button" onclick="mapaSatCambiarCapa('sat')" class="sat-base-button">Esri satélite</button>
             <button type="button" onclick="mapaSatCambiarCapa('osm')" class="sat-base-button">Mapa callejero</button>
           </div>
           <button type="button" onclick="mapaSatAnalizar()" id="mapa-sat-btn-analizar" class="sat-analyze-button">Actualizar NDVI real</button>
@@ -1966,7 +1966,7 @@
       </div>
 
       <div class="card gap-top" style="padding:.95rem">
-        <div class="card-title">Evolucion observada</div>
+        <div class="card-title">Evolución observada</div>
         <div style="height:140px;max-height:140px;margin-top:.55rem;position:relative">
           <canvas id="mapa-sat-chart" style="width:100%;height:140px;max-height:140px;display:block"></canvas>
         </div>
@@ -1979,10 +1979,10 @@
         <div id="mapa-sat-map" style="height:560px;min-height:58vh;width:100%"></div>
         <div id="mapa-sat-info" style="position:absolute;left:12px;right:12px;bottom:12px;z-index:500;background:rgba(6,22,13,.86);border:1px solid rgba(109,191,130,.45);border-radius:12px;padding:.65rem .8rem;color:#F4EBD7;box-shadow:0 8px 20px rgba(0,0,0,.28);font-size:.76rem;line-height:1.35"></div>
         <div id="mapa-sat-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:2rem;text-align:center;background:rgba(6,22,13,.86);color:rgba(237,224,196,.76);font-size:.9rem;line-height:1.5">
-          Selecciona un lote con coordenadas o poligono para visualizarlo en el mapa.
+          Seleccioná un lote con coordenadas o polígono para visualizarlo en el mapa.
         </div>
       </div>
-      <div style="margin-top:.65rem;font-size:.7rem;color:rgba(237,224,196,.52);text-align:center">NDVI: Agromonitoring / Copernicus Sentinel-2 L2A · Esri: referencia visual sin fecha comun con la escena · Leaflet.js</div>
+      <div style="margin-top:.65rem;font-size:.7rem;color:rgba(237,224,196,.52);text-align:center">NDVI: Agromonitoring / Copernicus Sentinel-2 L2A · Esri: referencia visual sin fecha común con la escena · Leaflet.js</div>
     </div>
   </div>
 </div>
@@ -5253,7 +5253,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=236"></script>
+<script src="js/config.js?v=237"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -71,9 +71,15 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const r = await fetch(upstream.url, {
-      headers: { 'User-Agent': 'AgroMotor/1.0 weather proxy' },
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    let r;
+    try {
+      r = await fetch(upstream.url, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'AgroMotor/1.0 weather proxy' },
+      });
+    } finally { clearTimeout(timer); }
     const body = await r.text();
     const contentType = r.headers.get('content-type') || 'application/json; charset=utf-8';
     res.setHeader('Content-Type', contentType);

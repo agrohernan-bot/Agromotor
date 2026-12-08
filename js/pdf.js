@@ -17,6 +17,20 @@ async function generarPDF() {
   try {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+    function _amPdfSanitize(val) {
+      const cleanOne = (s) => String(s == null ? '' : s)
+        .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2').replace(/₃/g, '3').replace(/₅/g, '5')
+        .replace(/[✓✅]/g, '[OK]').replace(/[✗✕❌]/g, '[X]').replace(/⚠/g, '[!]')
+        .replace(/→/g, '->').replace(/←/g, '<-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≈/g, '~').replace(/Δ/g, 'Delta ')
+        .replace(/🥇/g, '#1 ').replace(/🥈/g, '#2 ').replace(/🥉/g, '#3 ')
+        .replace(/[\uD800-\uDFFF]/g, '')
+        .replace(/[\u2600-\u27BF\uFE0F]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      return Array.isArray(val) ? val.map(cleanOne) : cleanOne(val);
+    }
+    const _origPdfText = doc.text.bind(doc);
+    doc.text = function(txt, x, y, opts) { return _origPdfText(_amPdfSanitize(txt), x, y, opts); };
     const PW = 210, PH = 297;
     const ML = 15, MR = 15, MT = 15;
     let y = MT;
@@ -118,7 +132,7 @@ async function generarPDF() {
     doc.roundedRect(ML, 8, 22, 22, 3, 3, 'F');
     doc.setTextColor(255,255,255);
     doc.setFontSize(16);
-    doc.text('🌱', ML+4, 23);
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('AM', ML+5, 22);
 
     // Título
     doc.setTextColor(255,255,255);
@@ -137,11 +151,11 @@ async function generarPDF() {
     const horaStr  = ahora.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
     doc.setTextColor(200,220,200);
     doc.setFontSize(7.5);
-    doc.text(`Generado: ${fechaStr} · ${horaStr}`, PW-ML, 30, { align:'right' });
+    doc.text(`Generado: ${fechaStr} · ${horaStr}`, PW-ML, AM_SESION ? 35 : 30, { align:'right' });
 
     // ── MEMBRETE PROFESIONAL DEL ING. ─────────────────
     if (AM_SESION) {
-      const planInfo = AM_PLANES[AM_SESION.plan];
+      const planInfo = (typeof AM_PLANES !== 'undefined' && AM_PLANES[AM_SESION.plan]) || { nombre: AM_SESION.plan || 'Profesional' };
       doc.setTextColor(...DORADO);
       doc.setFontSize(9);
       doc.setFont('helvetica','bold');
@@ -166,11 +180,13 @@ async function generarPDF() {
     // ── DATOS DEL LOTE ────────────────────────────────────
     seccion('📍 Identificación del lote', VERDE);
 
-    const coord   = inpV('s-coord');
-    const cultivo = inpV('s-cultivo') || inpV('bh-cultivo') || '—';
-    const fechaSiem = inpV('s-fecha');
-    const suelo   = inpV('s-suelo');
-    const loc     = txtV('s-loc') || '—';
+    const _ltPdf  = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const _ldPdf  = (_ltPdf && _ltPdf.data) || {};
+    const coord   = _ldPdf.coord || inpV('s-coord') || '—';
+    const cultivo = _ldPdf.cultivo || inpV('s-cultivo') || inpV('bh-cultivo') || '—';
+    const fechaSiem = _ldPdf.fechaSiembraReal || _ldPdf.fecha || inpV('s-fecha') || '—';
+    const suelo   = _ldPdf['sg-textura'] || inpV('s-suelo') || '—';
+    const loc     = _ldPdf['geo-lugar'] || txtV('s-loc') || (_ltPdf && _ltPdf.nombre) || '—';
 
     filaBanda('Coordenadas GPS',   coord,      false);
     filaBanda('Ubicación',         loc,         true);
@@ -227,7 +243,7 @@ async function generarPDF() {
     const compV = inpV('s-compact') || txtV('sv-compact');
     const compSrc = txtV('compact-source');
     if (compV && compV !== '—') {
-      fila('Riesgo de compactación', `${compV} MPa ${compSrc ? '· '+compSrc.replace('←','').trim() : ''}`, compV > 2 ? [201,74,42] : [184,122,32]);
+      fila('Riesgo de compactación', `${compV} MPa ${compSrc ? '· '+compSrc.replace('←','').trim() : ''}`, parseFloat(compV) > 2 ? [201,74,42] : [184,122,32]);
     }
 
     saltoLinea(4);

@@ -28,6 +28,20 @@
   function crearPDFBase(tituloModulo, subtitulo) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  function _amPdfSanitize(val) {
+    const cleanOne = (s) => String(s == null ? '' : s)
+      .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2').replace(/₃/g, '3').replace(/₅/g, '5')
+      .replace(/[✓✅]/g, '[OK]').replace(/[✗✕❌]/g, '[X]').replace(/⚠/g, '[!]')
+      .replace(/→/g, '->').replace(/←/g, '<-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≈/g, '~').replace(/Δ/g, 'Delta ')
+      .replace(/🥇/g, '#1 ').replace(/🥈/g, '#2 ').replace(/🥉/g, '#3 ')
+      .replace(/[\uD800-\uDFFF]/g, '')
+      .replace(/[\u2600-\u27BF\uFE0F]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return Array.isArray(val) ? val.map(cleanOne) : cleanOne(val);
+  }
+  const _origModText = doc.text.bind(doc);
+  doc.text = function(txt, x, y, opts) { return _origModText(_amPdfSanitize(txt), x, y, opts); };
     const PW = 210, PH = 297;
     const ML = 15, MR = 15, MT = 15;
     const W = PW - ML - MR;
@@ -44,7 +58,7 @@
     doc.roundedRect(ML, 8, 22, 22, 3, 3, 'F');
     doc.setTextColor(255,255,255);
     doc.setFontSize(16);
-    doc.text('🌱', ML+4, 23);
+    doc.text('AM', ML+4, 23);
 
     // Título
     doc.setTextColor(255,255,255);

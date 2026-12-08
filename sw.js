@@ -86,6 +86,14 @@ const ASSETS_LOCAL = [
   './js/historial-campanas.js',
   './js/siembra-planificacion.js',
   './css/siembra-planificacion.css',
+  './js/cierre-campana.js',
+  './js/score-cultivares.js',
+  './css/score-cultivares.css',
+  './js/densidad-retaa-db.js',
+  './js/densidad-retaa.js',
+  './js/surco-guardrails.js',
+  './js/balance-nutricional.js',
+  './js/fertilizacion-optima.js',
   './manifest.json',
 ];
 // CDN externos â€” se cachean en primer uso (Stale While Revalidate)

@@ -31,6 +31,8 @@
     .kv { background: rgba(255,255,255,.05); border-radius: 10px; padding: .55rem .7rem; }
     .kv span { display: block; font-size: .65rem; color: rgba(245,240,230,.58); text-transform: uppercase; font-weight: 700; }
     .kv strong { display: block; margin-top: .15rem; font-size: .9rem; }
+    .prod.done { opacity: .62; border-left-color: #25D366; text-decoration: line-through; }
+    .prod-chk { width: 18px; height: 18px; accent-color: #25D366; cursor: pointer; flex-shrink: 0; }
     .prod {
       display: flex; justify-content: space-between; align-items: center; gap: .5rem;
       padding: .55rem .7rem; background: rgba(255,255,255,.06); border-left: 3px solid #6DBF82;
@@ -88,10 +90,14 @@
         return;
       }
 
+      var chkKey = 'am_campo_chk_' + (ot.id || 'ot');
+      var chkState = {};
+      try { chkState = JSON.parse(localStorage.getItem(chkKey) || '{}') || {}; } catch (_) {}
       var prodsHtml = (ot.prods || []).map(function (p, i) {
-        return '<div class="prod"><div><strong>' + (i + 1) + '. ' + esc(p.n) + '</strong>' + (p.s ? ' <span class="pill">' + esc(p.s) + '</span>' : '') +
-          '<div class="sub">' + esc(p.d) + ' ' + esc(p.u || '') + '</div></div>' +
-          '<div style="text-align:right"><strong>' + esc(p.t || '—') + '</strong>' + (p.q ? '<div class="sub">' + esc(p.q) + '/tanque</div>' : '') + '</div></div>';
+        var done = !!chkState[i];
+        return '<label class="prod' + (done ? ' done' : '') + '" style="margin-top:.45rem;cursor:pointer"><div style="display:flex;align-items:center;gap:.55rem"><input type="checkbox" class="prod-chk" data-idx="' + i + '"' + (done ? ' checked' : '') + '><div><strong>' + (i + 1) + '. ' + esc(p.n) + '</strong>' + (p.s ? ' <span class="pill">' + esc(p.s) + '</span>' : '') +
+          '<div class="sub">' + esc(p.d) + ' ' + esc(p.u || '') + '</div></div></div>' +
+          '<div style="text-align:right"><strong>' + esc(p.t || '—') + '</strong>' + (p.q ? '<div class="sub">' + esc(p.q) + '/tanque</div>' : '') + '</div></label>';
       }).join('');
 
       var mapsHref = ot.coord ? ('https://maps.google.com/?q=' + encodeURIComponent(String(ot.coord).replace(/\s+/g, ''))) : '';
@@ -129,6 +135,7 @@
           '<label>Observaciones de campo (viento, suelo, malezas, etc.)<textarea id="cf-nota" rows="3" placeholder="Ej: Aplicado de 06:30 a 10:15 con viento suave del NE."></textarea></label>' +
           '<button type="button" id="cf-gps-btn" class="btn btn-sec">📍 Adjuntar mi ubicación GPS actual</button>' +
           '<button type="button" id="cf-send-btn" class="btn btn-wa" style="margin-top:.65rem">📲 Enviar confirmación al Ingeniero (WhatsApp)</button>' +
+          '<button type="button" id="cf-copy-btn" class="btn btn-sec" style="margin-top:.45rem">📋 Copiar confirmación (sin señal / offline)</button>' +
         '</div>';
 
       document.getElementById('cf-gps-btn').onclick = function () {
@@ -143,18 +150,39 @@
         }, { enableHighAccuracy: true, timeout: 8000 });
       };
 
-      document.getElementById('cf-send-btn').onclick = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.prod-chk'), function (cb) {
+        cb.onchange = function () {
+          var idx = cb.getAttribute('data-idx');
+          chkState[idx] = !!cb.checked;
+          try { localStorage.setItem(chkKey, JSON.stringify(chkState)); } catch (_) {}
+          var row = cb.closest('.prod');
+          if (row) row.classList.toggle('done', !!cb.checked);
+        };
+      });
+      function buildConfirmMsg() {
         var estado = document.getElementById('cf-estado').value;
         var lluvia = document.getElementById('cf-lluvia').value;
         var nota = document.getElementById('cf-nota').value.trim();
-        var msg = [
+        var totalP = (ot.prods || []).length;
+        var cargados = Object.keys(chkState).filter(function (k) { return chkState[k]; }).length;
+        return [
           '✅ *CONFIRMACIÓN DE CAMPO — ' + ot.id + '*',
           '📍 *Lote:* ' + ot.lote,
           '📌 *Estado:* ' + estado,
+          (totalP > 0 && cargados > 0) ? ('🧪 *Checklist carga:* ' + cargados + '/' + totalP + ' productos cargados') : '',
           lluvia ? ('🌧️ *Pluviómetro local:* ' + lluvia + ' mm') : '',
           nota ? ('📝 *Nota:* ' + nota) : '',
           gpsCoords ? ('🗺️ *GPS de campo:* https://maps.google.com/?q=' + gpsCoords) : ''
         ].filter(Boolean).join('\n');
+      }
+      document.getElementById('cf-copy-btn').onclick = function () {
+        var btn = this; var txt = buildConfirmMsg();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { btn.textContent = '✅ Confirmación copiada (pegala en WhatsApp)'; }).catch(function () {});
+        } else { btn.textContent = '✅ Lista para compartir'; }
+      };
+      document.getElementById('cf-send-btn').onclick = function () {
+        var msg = buildConfirmMsg();
         var tel = String(ot.ingTel || '').replace(/[^\d]/g, '');
         window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       };

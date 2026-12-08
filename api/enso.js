@@ -1,5 +1,11 @@
 const ONI_URL = 'https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt';
 const ENSO_PROB_URL = 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/probabilities/';
+async function fetchWithTimeout(url, ms, opts = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
+}
+
 const PERIODOS_ONI = ['DJF', 'JFM', 'FMA', 'MAM', 'AMJ', 'MJJ', 'JJA', 'JAS', 'ASO', 'SON', 'OND', 'NDJ'];
 
 function parsearONI(texto) {
@@ -26,7 +32,7 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.query && (req.query.type === 'probabilities' || req.query.probabilities === '1')) {
-      const upstreamProb = await fetch(ENSO_PROB_URL, {
+      const upstreamProb = await fetchWithTimeout(ENSO_PROB_URL, 8000, {
         headers: { 'User-Agent': 'AgroMotor/1.0 ENSO probabilities proxy' },
       });
 
@@ -43,7 +49,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const upstream = await fetch(ONI_URL, {
+    const upstream = await fetchWithTimeout(ONI_URL, 8000, {
       headers: { 'User-Agent': 'AgroMotor/1.0 ENSO proxy' },
     });
 
