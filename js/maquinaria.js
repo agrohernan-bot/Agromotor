@@ -102,7 +102,10 @@
     const m = DB.maqs[gv('m-maq')];
     if (!m) return;
     $('m-ancho').value = m.a;
-    window.TC = m.t.map(t => ({ ...t, prod: 'Soja', pct: 100, dosis: 80 }));
+    const _ltMq = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const _cultMq = (_ltMq && _ltMq.data && _ltMq.data.cultivo) || 'Soja';
+    const _prodDef = (DB.dosis && DB.dosis[_cultMq]) ? _cultMq : 'Soja';
+    window.TC = m.t.map(t => ({ ...t, prod: _prodDef, pct: 100, dosis: (DB.dosis && DB.dosis[_prodDef]) || 80 }));
     const ficha = $('m-ficha');
     if (ficha) {
       ficha.innerHTML = '<span class="ai">ℹ️</span><div class="ac">' + (m.f || 'Ficha técnica no disponible.') + '</div>';
@@ -155,7 +158,7 @@
       while (td > 0) { const tf = Math.min(hpc2, td); ha += tf * cT; td -= tf; if (td > hr) { td -= hr; r++; } else break; }
       hd = ha; rc = r;
     } else hd = cT * hs;
-    const hp = rc * (tr / 60), cr = hd / hs;
+    const hp = rc * (tr / 60), cr = hs > 0 ? hd / hs : 0;
     try { localStorage.setItem('am_maq_hd', String(hd.toFixed(1))); } catch(_) {}
     try {
       const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
@@ -163,6 +166,10 @@
         lote.data = lote.data || {};
         lote.data.maquinaria = lote.data.maquinaria || {};
         lote.data.maquinaria.haDia = parseFloat(hd.toFixed(1));
+        lote.data.maquinaria.ancho = a;
+        lote.data.maquinaria.vel = v;
+        lote.data.maquinaria.efic = ef;
+        lote.data.maquinaria.modelo = (DB.maqs && DB.maqs[gv('m-maq')] && DB.maqs[gv('m-maq')].n) || gv('m-maq') || 'Sembradora';
         if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
       }
     } catch(_) {}

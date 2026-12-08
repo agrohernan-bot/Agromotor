@@ -456,6 +456,9 @@ function _activarModulo(mod) {
     _syncCultivoNorm('cultivo'); // cosecha.js usa id="cultivo" con valores lowercase
     _syncFecha('cos-fecha');     // si existe; si no, no hace nada
   }
+  if (mod === 'rotacion' && typeof window.rotCargarLoteActivo === 'function') {
+    window.rotCargarLoteActivo();
+  }
   if (mod === 'siembra-variable') {
     _syncCultivo('sv-cultivo');
   }

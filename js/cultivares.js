@@ -250,6 +250,20 @@ const CV_DB = {
     { nombre:'Ambar CL',        empresa:'Don Mario',   gm:'Precoz',     tec:'CL',  zonas:['pampeana_sur','semiarida'],                  rend:104, est:'B', san:4, precoz:true, nota:'Alta precocidad · Escape a stress tardío · Recomendado fechas tardías', camp:2, dest:false },
     { nombre:'M6 Alto Oleico',  empresa:'Nidera/BASF', gm:'Tardío',     tec:'Conv',zonas:['pampeana_norte','nea'],                      rend:112, est:'B', san:3, precoz:false, nota:'Máximo oleico · Premium de precio · Requiere contrato con aceitera', camp:3, dest:false },
   ],
+
+  Cebada: [
+    { nombre:'Andreia',         empresa:'Maltería Pampa', gm:'Ciclo Intermedio', tec:'Cervecera', zonas:['pampeana_sur','pampeana_norte','semiarida'], rend:111, est:'A', san:4, precoz:false, nota:'Referencia cervecera nacional · Excelente calibre y estabilidad en Buenos Aires y La Pampa', camp:5, dest:true },
+    { nombre:'Montoya',         empresa:'Ackermann/INTA', gm:'Ciclo Intermedio', tec:'Cervecera', zonas:['pampeana_sur','pampeana_norte'],             rend:109, est:'A', san:5, precoz:false, nota:'Sanidad foliar destacada frente a mancha en red y escaldadura', camp:3, dest:true },
+    { nombre:'Jennifer',        empresa:'Cervecería Quilmes', gm:'Ciclo Largo',  tec:'Cervecera', zonas:['pampeana_sur','semiarida'],                  rend:108, est:'A', san:4, precoz:false, nota:'Gran potencial de rendimiento y excelente respuesta a fertilización nitrogenada', camp:4, dest:false },
+    { nombre:'Charles',         empresa:'INTA Bordenave', gm:'Ciclo Corto',      tec:'Forrajera/Cervecera', zonas:['semiarida','pampeana_sur','pampeana_norte'], rend:104, est:'A', san:4, precoz:true, nota:'Rústica y precoz · Ideal para liberar lote temprano para soja de 2ª', camp:3, dest:false },
+  ],
+
+  Sorgo: [
+    { nombre:'ADV 1302 IG',     empresa:'Advanta',        gm:'Ciclo Intermedio', tec:'igrowth',   zonas:['pampeana_norte','nea','noa','semiarida'],    rend:112, est:'A', san:5, precoz:false, nota:'Tecnología igrowth (control de gramíneas con imidazolinonas) · Alta tolerancia a pulgón amarillo', camp:4, dest:true },
+    { nombre:'A 9904 W',        empresa:'Nidera',         gm:'Ciclo Intermedio', tec:'Bajo Tanino', zonas:['pampeana_norte','pampeana_sur','semiarida'], rend:109, est:'A', san:4, precoz:false, nota:'Grano blanco sin taninos · Excelente estabilidad en ambientes restrictivos', camp:4, dest:true },
+    { nombre:'TOB 78 T',        empresa:'Tobin',          gm:'Ciclo Largo',      tec:'Alto Tanino', zonas:['nea','noa','pampeana_norte'],                rend:110, est:'A', san:5, precoz:false, nota:'Referencia contra daño de pájaros y alta tolerancia a estrés térmico', camp:5, dest:false },
+    { nombre:'DKS 55-20',       empresa:'Dekalb',         gm:'Ciclo Corto',      tec:'Bajo Tanino', zonas:['semiarida','pampeana_sur','pampeana_norte'], rend:106, est:'A', san:4, precoz:true, nota:'Ciclo corto para siembras tardías o de 2ª sobre fina · Gran sanidad de caña', camp:3, dest:false },
+  ],
 };
 
 // ── LÓGICA DE RECOMENDACIÓN ──────────────────────────
@@ -309,8 +323,23 @@ function cvInferirTipoSiembra(cultivo, fecha) {
     return { tipo:'fuera_ventana', enVentana:false, proximaVentana:'Septiembre – Diciembre' };
   }
 
+  if (cultivo === 'Cebada') {
+    if (m === 5 || (m === 6 && d < 10))            return { tipo:'temprana', enVentana:true };
+    if ((m === 6 && d >= 10) || m === 7)           return { tipo:'primera',  enVentana:true };
+    if (m === 8)                                    return { tipo:'tardia',   enVentana:true };
+    return { tipo:'fuera_ventana', enVentana:false, proximaVentana:'Mayo – Agosto' };
+  }
+
+  if (cultivo === 'Sorgo') {
+    if (m === 10)                                   return { tipo:'temprana', enVentana:true };
+    if (m === 11 || (m === 12 && d <= 15))         return { tipo:'primera',  enVentana:true };
+    if ((m === 12 && d > 15) || (m === 1 && d <= 15)) return { tipo:'tardia', enVentana:true };
+    return { tipo:'fuera_ventana', enVentana:false, proximaVentana:'Octubre – Mediados de Enero' };
+  }
+
   return { tipo:'primera', enVentana:true };
 }
+window.cvInferirTipoSiembra = cvInferirTipoSiembra;
 
 // Calcula calidad de ambiente (alto/medio/bajo) a partir de datos SoilGrids.
 // Indicadores: MO (SOC), CEC, textura, pH.
@@ -727,7 +756,8 @@ function cvActualizar() {
 function dcSeleccionarCultivar(cultivar, empresa, especie) {
   // Obtener coordenadas del lote si están disponibles
   let lat = null, lon = null;
-  const coordTxt = $('s-coord')?.value || $('suelo-coord')?.value;
+  const _ltDc = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const coordTxt = (_ltDc && _ltDc.data && _ltDc.data.coord) || $('s-coord')?.value || $('suelo-coord')?.value;
   if (coordTxt) {
     const parsed = parsCoord(coordTxt);
     lat = parsed[0]; lon = parsed[1];

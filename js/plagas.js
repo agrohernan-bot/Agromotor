@@ -379,17 +379,17 @@ var PESTS = {
   ]
 };
 
-PHENOLOGY.sorgo = { base:10, icon:'ðŸŒ¾', stages:[
+PHENOLOGY.sorgo = { base:10, icon:'🌾', stages:[
   {gdd:0,code:'VE',name:'Emergencia'},{gdd:180,code:'V3',name:'V3'},
   {gdd:360,code:'V6',name:'V6'},{gdd:560,code:'V10',name:'V10'},
-  {gdd:700,code:'EMB',name:'Embuchado'},{gdd:850,code:'FL',name:'Floracion'},
+  {gdd:700,code:'EMB',name:'Embuchado'},{gdd:850,code:'FL',name:'Floración'},
   {gdd:1050,code:'GRL',name:'Grano lechoso'},{gdd:1250,code:'GRP',name:'Grano pastoso'},
-  {gdd:1500,code:'MF',name:'Madurez fisiologica'}
+  {gdd:1500,code:'MF',name:'Madurez fisiológica'}
 ]};
 
 PESTS.sorgo = [
   {
-    id:'pulgon_amarillo_sorgo', name:'Pulgon Amarillo del Sorgo', sci:'Melanaphis sorghi / M. sacchari', icon:'ðŸŸ¡',
+    id:'pulgon_amarillo_sorgo', name:'Pulgón Amarillo del Sorgo', sci:'Melanaphis sorghi / M. sacchari', icon:'🟡',
     vuln:['V3','V6','V10','EMB','FL','GRL'],
     check: function(d) { return d.tmean >= 18 && d.tmean <= 32 && d.precip < 8; },
     checkF: function(d) {
@@ -397,9 +397,9 @@ PESTS.sorgo = [
       if (d.tmean >= 18 && d.tmean <= 32 && d.precip < 8) return 'med';
       return 'none';
     },
-    reasons: { fav:'Temperatura en rango de desarrollo y baja lluvia reciente: revisar colonias en enves', unfav:'Temperatura o lluvia reducen la probabilidad de explosion poblacional' },
+    reasons: { fav:'Temperatura en rango de desarrollo y baja lluvia reciente: revisar colonias en envés', unfav:'Temperatura o lluvia reducen la probabilidad de explosión poblacional' },
     rec: { high:'Monitorear 5 puntos de 10 plantas. Umbral: 50 pulgones/hoja en 20% de plantas.',
-           med:'Revisar hojas inferiores y anteultima expandida; buscar melaza y fumagina.', low:'Sin accion', none:'Sin accion' }
+           med:'Revisar hojas inferiores y anteultima expandida; buscar melaza y fumagina.', low:'Sin acción', none:'Sin acción' }
   },
   {
     id:'cogollero_sorgo', name:'Cogollero en Sorgo', sci:'Spodoptera frugiperda', icon:'ðŸ›',
@@ -410,12 +410,12 @@ PESTS.sorgo = [
       if (d.tmean >= 20 && d.hrMean >= 55) return 'med';
       return 'none';
     },
-    reasons: { fav:'Calor y humedad moderada favorecen vuelo, oviposicion y dano en cogollo', unfav:'Condiciones poco favorables para actividad larval' },
+    reasons: { fav:'Calor y humedad moderada favorecen vuelo, oviposición y daño en cogollo', unfav:'Condiciones poco favorables para actividad larval' },
     rec: { high:'Monitorear cogollos y raspado fresco; priorizar lotes en implantacion.',
-           med:'Revisar plantas chicas al amanecer y bordes del lote.', low:'Sin accion', none:'Sin accion' }
+           med:'Revisar plantas chicas al amanecer y bordes del lote.', low:'Sin acción', none:'Sin acción' }
   },
   {
-    id:'diatraea_sorgo', name:'Barrenador del Tallo', sci:'Diatraea saccharalis', icon:'ðŸª²',
+    id:'diatraea_sorgo', name:'Barrenador del Tallo', sci:'Diatraea saccharalis', icon:'🪲',
     vuln:['V10','EMB','FL','GRL'],
     check: function(d) { return d.tmean >= 22 && d.hrMean >= 65; },
     checkF: function(d) {
@@ -423,12 +423,12 @@ PESTS.sorgo = [
       if (d.tmean >= 22 && d.hrMean >= 65) return 'med';
       return 'none';
     },
-    reasons: { fav:'Calor humedo durante elongacion y panojamiento favorece barrenado', unfav:'Temperatura o humedad insuficiente' },
-    rec: { high:'Monitorear tallos y panojas; buscar orificios, aserrin y quebrado.',
-           med:'Revisar plantas con entrenudos debilitados.', low:'Sin accion', none:'Sin accion' }
+    reasons: { fav:'Calor húmedo durante elongación y panojamiento favorece barrenado', unfav:'Temperatura o humedad insuficiente' },
+    rec: { high:'Monitorear tallos y panojas; buscar orificios, aserrín y quebrado.',
+           med:'Revisar plantas con entrenudos debilitados.', low:'Sin acción', none:'Sin acción' }
   },
   {
-    id:'mosquita_sorgo', name:'Mosquita del Sorgo', sci:'Contarinia sorghicola', icon:'ðŸ¦Ÿ',
+    id:'mosquita_sorgo', name:'Mosquita del Sorgo', sci:'Contarinia sorghicola', icon:'🦟',
     vuln:['FL'],
     check: function(d) { return d.tmean >= 20 && d.tmean <= 30 && d.hrMean >= 55 && d.precip < 10; },
     checkF: function(d) {
@@ -436,9 +436,9 @@ PESTS.sorgo = [
       if (d.tmean >= 20 && d.tmean <= 30 && d.hrMean >= 55) return 'med';
       return 'none';
     },
-    reasons: { fav:'Floracion con temperatura templado-calida favorece presencia en panoja', unfav:'Fuera de floracion o con clima poco favorable' },
+    reasons: { fav:'Floración con temperatura templado-cálida favorece presencia en panoja', unfav:'Fuera de floración o con clima poco favorable' },
     rec: { high:'Revisar panojas en floracion temprano; foco en siembras escalonadas.',
-           med:'Observar panojas con lupa y golpes suaves sobre bandeja.', low:'Sin accion', none:'Sin accion' }
+           med:'Observar panojas con lupa y golpes suaves sobre bandeja.', low:'Sin acción', none:'Sin acción' }
   }
 ];
 
@@ -729,27 +729,27 @@ function renderMain(params) {
     html+='</div><div class="risk-badge rb-'+pest.riskClass+'">'+riskLabel(pest.riskClass)+'</div></div>';
     html+='<div class="pc-score-bar"><div class="pc-score-fill" style="width:'+pest.score+'%"></div></div>';
     html+='<div class="pc-reason">'+pest.reason;
-    if(!pest.inSeason) html+='<br><span class="pc-feno-warn">Fuera de epoca estacional esperada - sin alarma</span>';
+    if(!pest.inSeason) html+='<br><span class="pc-feno-warn">Fuera de época estacional esperada - sin alarma</span>';
     else if(!pest.inVuln) html+='<br><span class="pc-feno-warn">⏱ Cultivo fuera de la ventana vulnerable - sin alarma ('+pest.vulnStages.join(', ')+')</span>';
     html+='</div>';
     html+='<div class="pc-rec">'+pest.rec+'</div>';
     html+='<div class="orientativa-tag">Riesgo calculado por clima, etapa y estacionalidad</div>';
     if ((pest.riskClass === 'med' || pest.riskClass === 'high') && pest.inSeason && pest.inVuln) {
-      var prodSugerido = 'Lambda-cialotrina 5%';
+      var prodSugerido = 'Lambda-cialotrina 5%'; var formSugerida = 'CS';
       var dosisSugerida = 0.15;
       var plagaClean = pest.name.toLowerCase();
       if (plagaClean.includes('isoca') || plagaClean.includes('oruga') || plagaClean.includes('cogollero')) {
         prodSugerido = 'Lambda-cialotrina 5%';
         dosisSugerida = 0.2;
       } else if (plagaClean.includes('chinche')) {
-        prodSugerido = 'Imidacloprid 35%';
+        prodSugerido = 'Imidacloprid 35%'; formSugerida = 'SC';
         dosisSugerida = 0.25;
       } else if (plagaClean.includes('pulgón') || plagaClean.includes('pulgon')) {
-        prodSugerido = 'Imidacloprid 35%';
+        prodSugerido = 'Imidacloprid 35%'; formSugerida = 'SC';
         dosisSugerida = 0.2;
       }
       html += '<div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid rgba(0,0,0,.08);display:flex;justify-content:flex-end">' +
-              '<button type="button" onclick="if(typeof window.pulvPrepararOrdenRapida===\'function\') window.pulvPrepararOrdenRapida({tipo:\'insecticida\', productoNombre:\'' + prodSugerido + '\', dosis:' + dosisSugerida + '});" ' +
+              '<button type="button" onclick="if(typeof window.pulvPrepararOrdenRapida===\'function\') window.pulvPrepararOrdenRapida({tipo:\'insecticida\', productoNombre:\'' + prodSugerido + '\', dosis:' + dosisSugerida + ', formulacion:\'' + formSugerida + '\', sigla:\'' + formSugerida + '\'});" ' +
               'style="background:linear-gradient(135deg,#2A6D4E,#1A4D2E);color:white;border:none;border-radius:8px;padding:.45rem .9rem;font-size:.74rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem">' +
               '💦 Receta de Pulverización' +
               '</button>' +
@@ -1057,7 +1057,7 @@ window.amAnalizarPlagas = function() {
 var PLAGAS_ESTACIONAL = {
   soja: {
     // meses de actividad típica por plaga (Argentina)
-    cogollera:        [10,11,12,1],
+    spodoptera_soja:  [10,11,12,1],
     anticarsia:       [11,12,1,2],
     chinche_cuernos:  [12,1,2,3],
     trips_soja:       [11,12,1,2],
@@ -1089,8 +1089,10 @@ window.plagasRenderEstacional = function() {
   var mes = new Date().getMonth() + 1; // 1-12
 
   // Lote activo
+  var _ltEst = loteActivoAM();
   var cultivoEl = document.getElementById('s-cultivo');
-  var cultivo   = (cultivoEl ? cultivoEl.value : 'Soja').toLowerCase();
+  var rawCultEst = (_ltEst && _ltEst.data && _ltEst.data.cultivo) || (cultivoEl ? cultivoEl.value : 'Soja');
+  var cultivo = String(rawCultEst || 'soja').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   if (!PLAGAS_ESTACIONAL[cultivo]) cultivo = 'soja';
 
   // Zona aproximada desde coordenadas

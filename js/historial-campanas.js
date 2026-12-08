@@ -45,24 +45,42 @@ function migrarLegacySiHaceFalta(key) {
 }
 
 function capturar() {
-  var cultivo    = _ls('am_siembra_cultivo') || _gv('s-cultivo') || '';
-  var fechaSiem  = _ls('am_siembra_fecha')   || _gv('s-fecha')   || '';
-  var lote       = _ls('am_lote_nombre')     || 'Lote principal';
-  var enso       = _ls('am_enso_fase')       || 'neutro';
-  var etapa      = _ls('am_fen_etapa_hoy')   || '';
+  var lt = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  var ld = (lt && lt.data) || {};
+  var ck = ld.calcKeys || {};
+  var uc = ld.ultimaCosecha || null;
+  var cultivo    = ld.cultivo || (uc && uc.cultivo) || ck.am_siembra_cultivo || _ls('am_siembra_cultivo') || _gv('s-cultivo') || '';
+  var fechaSiem  = ld.fechaSiembraReal || ld.fecha || (uc && uc.fechaSiembra) || ck.am_siembra_fecha || _ls('am_siembra_fecha') || _gv('s-fecha') || '';
+  var lote       = (lt && lt.nombre) || _ls('am_lote_nombre') || 'Lote principal';
+  var enso       = ck.am_enso_fase || _ls('am_enso_fase') || 'neutro';
+  var etapa      = ck.am_fen_etapa_hoy || _ls('am_fen_etapa_hoy') || '';
   var pctCiclo   = _lsN('am_fen_pct_ciclo');
-  var diasEstres = _lsI('am_hidrico_dias_estres');
+  var diasEstres = (ld.hydricAutomation && isFinite(Number(ld.hydricAutomation.model_stress_days))) ? Number(ld.hydricAutomation.model_stress_days) : _lsI('am_hidrico_dias_estres');
+  var hydLivePct = (lt && lt._hidricoLive && isFinite(Number(lt._hidricoLive.pct))) ? Math.round(Number(lt._hidricoLive.pct)) : null;
+  var hydAutoPct = (ld.hydricAutomation && isFinite(Number(ld.hydricAutomation.current_pct != null ? ld.hydricAutomation.current_pct : ld.hydricAutomation.pct))) ? Math.round(Number(ld.hydricAutomation.current_pct != null ? ld.hydricAutomation.current_pct : ld.hydricAutomation.pct)) : null;
   var aguaMm     = _lsN('am_hidrico_agua_actual_mm');
   var capMax     = _lsN('am_hidrico_cap_max_mm');
-  var aguaPct    = capMax > 0 ? Math.round(aguaMm / capMax * 100) : 0;
-  var rendP50    = _lsN('am_rend_pred_p50');
+  var aguaPct    = hydLivePct != null ? hydLivePct : (hydAutoPct != null ? hydAutoPct : (capMax > 0 ? Math.round(aguaMm / capMax * 100) : 0));
+  var rendP50    = (ld.rendimientoProyectado && Number(ld.rendimientoProyectado.qq || ld.rendimientoProyectado.rendProyectadoQq)) || _lsN('am_rend_pred_p50');
+  var rendReal   = (uc && Number(uc.rindeQqHa || (uc.rindeTha * 10))) ? Math.round(Number(uc.rindeQqHa || (uc.rindeTha * 10)) * 10) / 10 : 0;
   var co2PorTon  = _lsN('am_hc_ultimo_por_ton');
-  var nKgHa      = _lsN('nc_n_kg');
+  var nKgHa      = (ld.nutricionPlan && ld.nutricionPlan.resultados && ld.nutricionPlan.resultados.N && Number(ld.nutricionPlan.resultados.N.dosisRec)) || _lsN('nc_n_kg');
   var alertas    = _lsJ('am_alertas_activas');
   var numAlertas = Array.isArray(alertas) ? alertas.length : 0;
-  // Precio/qq desde módulo economía
-  var precioQq   = _lsN('am_precio_quintal') ||
-    parseFloat((_ls('am_ec_precio_disp') || '')) || 0;
+  // Precio en USD/qq (evita bug 10x cuando fallback viene en USD/tonelada)
+  var precioQq   = 0;
+  if (typeof window.amGetPrecioGranoSync === 'function' && cultivo) {
+    var fobSync = window.amGetPrecioGranoSync(cultivo);
+    if (fobSync && fobSync.disponible > 0) precioQq = Math.round((fobSync.disponible / 10) * 100) / 100;
+  }
+  if (!precioQq) {
+    var rawQq = _lsN('am_precio_quintal');
+    if (rawQq > 0 && rawQq < 120) precioQq = rawQq;
+    else {
+      var rawTon = parseFloat(_ls('am_ec_precio_disp') || '') || 0;
+      if (rawTon > 0) precioQq = rawTon > 80 ? Math.round((rawTon / 10) * 100) / 100 : rawTon;
+    }
+  }
 
   return {
     id:         Date.now(),
@@ -75,7 +93,7 @@ function capturar() {
     diasEstres: diasEstres,
     aguaPct:    aguaPct,
     rendP50:    rendP50,
-    rendReal:   0,      // se completa post-cosecha
+    rendReal:   rendReal,
     co2PorTon:  co2PorTon,
     nKgHa:      nKgHa,
     numAlertas: numAlertas,
@@ -198,7 +216,7 @@ function render() {
     return cols.map(function(col, i) {
       var bg  = i === 0 ? 'background:rgba(42,122,74,.05);' : '';
       var val = numFn ? numFn(col.data) : null;
-      var prevVal = (i > 0 && numFn) ? numFn(cols[i-1].data) : null;
+      var prevVal = (i + 1 < cols.length && numFn) ? numFn(cols[i + 1].data) : null;
       var delta = (val && prevVal) ? deltaBadge(val, prevVal, lowerIsBetter) : '';
       return '<td style="'+bg+'padding:.55rem .9rem;font-size:.82rem;'
         + 'border-bottom:1px solid rgba(237,224,196,.07)">'

@@ -216,7 +216,11 @@
   }
 
   // ── Leer sembradora guardada ──────────────────────────
-  function leerSembradora() {
+  function leerSembradora(lote) {
+    var mq = lote && lote.data && lote.data.maquinaria;
+    if (mq && Number(mq.ancho) > 0) {
+      return { ancho: Number(mq.ancho), vel: Number(mq.vel) || DEFAULT_VEL, efic: Number(mq.efic) || DEFAULT_EFIC, nombre: mq.modelo || 'Maquinaria del lote', isDefault: false };
+    }
     try {
       var uid = (typeof AM_SESION !== 'undefined' && AM_SESION && AM_SESION.id) ? AM_SESION.id : 'local';
       var raw = localStorage.getItem('am_maquinaria_propias_v1_' + uid);
@@ -451,11 +455,11 @@
     var ventanas = zona && VENTANAS[cultivoKey] ? VENTANAS[cultivoKey][zona] : null;
 
     // Sembradora
-    var sem   = leerSembradora();
+    var sem   = leerSembradora(lote);
     var cfg   = plan.sembConfig || {};
     var ancho = cfg.ancho || sem.ancho;
-    var vel   = cfg.vel   || DEFAULT_VEL;
-    var efic  = cfg.efic  || DEFAULT_EFIC;
+    var vel   = cfg.vel   || sem.vel || DEFAULT_VEL;
+    var efic  = cfg.efic  || sem.efic || DEFAULT_EFIC;
     var nMaq  = cfg.n     || 1;
 
     // ENSO (hereda outlook real de enso.js si está disponible)

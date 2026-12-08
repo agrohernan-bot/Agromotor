@@ -1396,3 +1396,50 @@ test('Paquete 4 (v236): Hub/Monitoreo v2 sin duplicar ENSO, Parte Semanal 1 clic
   const apiSrc = fs.readFileSync(path.join(ROOT, 'js/siembra-apis.js'), 'utf8');
   assert.ok(apiSrc.includes('AM_SB.auth.getSession'));
 });
+
+
+test('Paquete 5 (v237): Plagas sin mojibake y Maiz estacional, Rotacion por lote, Maquinaria->Operativa, Cultivares Cebada/Sorgo e Historial sin bug 10x', () => {
+  // 1. Plagas: sin mojibake de sorgo, clave spodoptera_soja, normaliza tildes de Maíz y formulaciones insecticidas reales
+  const plSrc = fs.readFileSync(path.join(ROOT, 'js/plagas.js'), 'utf8');
+  assert.ok(!plSrc.includes('ðŸŒ¾') && !plSrc.includes('ðŸ ›'), 'no debe haber emojis mojibake en Sorgo');
+  assert.ok(plSrc.includes('spodoptera_soja:'), 'PLAGAS_ESTACIONAL.soja debe coincidir con PESTS.soja');
+  assert.ok(plSrc.includes("normalize('NFD')") && plSrc.includes("formSugerida"));
+  const pulvSrc = fs.readFileSync(path.join(ROOT, 'js/pulverizacion.js'), 'utf8');
+  assert.ok(pulvSrc.includes("Lambda-cialotrina 5%") && pulvSrc.includes("sigla: 'CS'"));
+
+  // 2. Rotación expone rotCargarLoteActivo y nav.js la invoca al cambiar a rotacion
+  const rotSrc = fs.readFileSync(path.join(ROOT, 'js/rotacion.js'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
+  assert.ok(rotSrc.includes('window.rotCargarLoteActivo') && rotSrc.includes("'Cebada→Girasol'"));
+  assert.ok(navSrc.includes("mod === 'rotacion'") && navSrc.includes('rotCargarLoteActivo'));
+
+  // 3. Maquinaria persiste ancho/vel/efic/modelo y siembra-planificacion la lee
+  const mqSrc = fs.readFileSync(path.join(ROOT, 'js/maquinaria.js'), 'utf8');
+  const spSrc = fs.readFileSync(path.join(ROOT, 'js/siembra-planificacion.js'), 'utf8');
+  assert.ok(mqSrc.includes('lote.data.maquinaria.ancho = a') && mqSrc.includes('hs > 0 ? hd / hs : 0'));
+  assert.ok(spSrc.includes('var mq = lote && lote.data && lote.data.maquinaria'));
+
+  // 4. Cultivares incluye Cebada y Sorgo con ventanas propias
+  const cvCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    $: () => null,
+    gv: () => 'Cebada',
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
+    window: null,
+  };
+  cvCtx.window = cvCtx;
+  vm.createContext(cvCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares.js'), 'utf8'), cvCtx);
+  assert.ok(vm.runInContext('Array.isArray(CV_DB.Cebada) && CV_DB.Cebada.length >= 4', cvCtx));
+  assert.ok(vm.runInContext('Array.isArray(CV_DB.Sorgo) && CV_DB.Sorgo.length >= 4', cvCtx));
+  const ventCebEne = vm.runInContext("cvInferirTipoSiembra('Cebada', new Date(2026, 0, 15))", cvCtx);
+  assert.equal(ventCebEne.enVentana, false, 'Cebada en enero debe quedar fuera de ventana');
+  const ventSorNov = vm.runInContext("cvInferirTipoSiembra('Sorgo', new Date(2026, 10, 15))", cvCtx);
+  assert.equal(ventSorNov.enVentana, true, 'Sorgo en noviembre debe estar en ventana');
+
+  // 5. Historial de campañas: no multiplica 10x el precio y compara delta cols[i] vs cols[i+1]
+  const hcSrc = fs.readFileSync(path.join(ROOT, 'js/historial-campanas.js'), 'utf8');
+  assert.ok(hcSrc.includes('rawTon > 80 ? Math.round((rawTon / 10) * 100) / 100') && hcSrc.includes('cols[i + 1].data'));
+  assert.ok(hcSrc.includes('ld.ultimaCosecha'));
+});

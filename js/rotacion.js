@@ -20,13 +20,13 @@
                   enfermedadesKey:'soja', mala_hierba:'latifoliadas' },
     'Maíz':     { color:'#e07020', emoji:'🟠', grupo:'cereal_verano',
                   nFij:0,  nExt:180, nRes:30,  diasCiclo:145,
-                  enfermedadesKey:'maiz', mala_hierba:'gramineas' },
+                  enfermedadesKey:'maiz', mala_hierba:'gramíneas' },
     'Trigo':    { color:'#9e7b3a', emoji:'🟤', grupo:'cereal_invierno',
                   nFij:0,  nExt:120, nRes:25,  diasCiclo:130,
-                  enfermedadesKey:'cereal', mala_hierba:'gramineas' },
+                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
     'Cebada':   { color:'#b08942', emoji:'🌾', grupo:'cereal_invierno',
                   nFij:0,  nExt:110, nRes:22,  diasCiclo:120,
-                  enfermedadesKey:'cereal', mala_hierba:'gramineas' },
+                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
     'Colza':    { color:'#d4b82c', emoji:'🌼', grupo:'oleaginosa_invierno',
                   nFij:0,  nExt:130, nRes:15,  diasCiclo:155,
                   enfermedadesKey:'colza', mala_hierba:'latifoliadas' },
@@ -35,7 +35,7 @@
                   enfermedadesKey:'girasol', mala_hierba:'latifoliadas' },
     'Sorgo':    { color:'#c62828', emoji:'🔴', grupo:'cereal_verano',
                   nFij:0,  nExt:90,  nRes:35,  diasCiclo:130,
-                  enfermedadesKey:'cereal', mala_hierba:'gramineas' },
+                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
     'Barbecho': { color:'#78909c', emoji:'🌿', grupo:'barbecho',
                   nFij:0,  nExt:0,   nRes:0,   diasCiclo:180,
                   enfermedadesKey:'barbecho', mala_hierba:'ambas' },
@@ -57,9 +57,9 @@
     'Maíz→Sorgo':        { score:2, riesgo:'alto',   nota:'Dos cereales de verano consecutivos. Riesgo alto de malezas gramíneas.' },
     'Maíz→Barbecho':     { score:3, riesgo:'medio',  nota:'Útil para control de malezas y recarga hídrica.' },
     'Trigo→Soja':        { score:5, riesgo:'bajo',   nota:'Excelente. Doble cultivo clásico. Alta eficiencia del sistema.' },
-    'Trigo→Maíz':        { score:4, riesgo:'bajo',   nota:'Muy buena. Cereal invierno + cereal verano, diversificación de epocas.' },
+    'Trigo→Maíz':        { score:4, riesgo:'bajo',   nota:'Muy buena. Cereal invierno + cereal verano, diversificación de épocas.' },
     'Trigo→Trigo':       { score:1, riesgo:'alto',   nota:'Muy alto riesgo de Fusarium, roya y manchas foliares. Evitar.' },
-    'Trigo→Girasol':     { score:4, riesgo:'bajo',   nota:'Buena. Diversifica entre graminea y dicotiledonea.' },
+    'Trigo→Girasol':     { score:4, riesgo:'bajo',   nota:'Buena. Diversifica entre gramínea y dicotiledónea.' },
     'Trigo→Sorgo':       { score:3, riesgo:'medio',  nota:'Aceptable. Ambos son gramíneas, revisar malezas.' },
     'Trigo→Barbecho':    { score:4, riesgo:'bajo',   nota:'Válido. Permite recuperar estructura y controlar malezas.' },
     'Girasol→Soja':      { score:3, riesgo:'medio',  nota:'Aceptable. Riesgo de Sclerotinia cruzada (ambas dicotiledóneas).' },
@@ -87,6 +87,11 @@
     'Trigo→Cebada':      { score:2, riesgo:'alto',   nota:'Dos cereales de invierno seguidos: conviene alternar con leguminosa u oleaginosa.' },
     'Soja→Cebada':       { score:4, riesgo:'bajo',   nota:'Muy buena: aprovecha N residual y deja ventana temprana para la gruesa siguiente.' },
     'Maíz→Cebada':       { score:3, riesgo:'medio',  nota:'Aceptable: vigilar volumen de rastrojo de maíz en siembra.' },
+    'Cebada→Girasol':  { score: 4, nota: 'Buena rotación gramínea de invierno → oleaginosa de verano.' },
+    'Cebada→Sorgo':    { score: 4, nota: 'Buena cobertura de rastrojo; vigilar disponibilidad de N inicial.' },
+    'Cebada→Colza':    { score: 4, nota: 'Rotación entre cultivos de invierno de familias distintas.' },
+    'Colza→Girasol':   { score: 2, nota: 'Ambas oleaginosas susceptibles a Sclerotinia; espaciar al menos 3 años.' },
+    'Colza→Sorgo':     { score: 5, nota: 'Excelente corte sanitario y aprovechamiento de N residual.' },
     'Colza→Soja':        { score:4, riesgo:'bajo',   nota:'Buena secuencia invierno-verano; vigilar Sclerotinia en ambientes húmedos.' },
     'Colza→Maíz':        { score:5, riesgo:'bajo',   nota:'Excelente: raíz pivotante de colza mejora estructura para el maíz.' },
     'Colza→Trigo':       { score:5, riesgo:'bajo',   nota:'Excelente antecesor de cereales de invierno: corta enfermedades radiculares.' },
@@ -472,6 +477,11 @@
     a.download = 'rotacion-cultivos.png';
     a.href = tmp.toDataURL('image/png');
     a.click();
+  };
+
+  window.rotCargarLoteActivo = function () {
+    inicializar();
+    rotActualizar();
   };
 
   // ── INIT ─────────────────────────────────────────────
