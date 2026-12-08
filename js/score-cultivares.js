@@ -39,13 +39,13 @@
   // precioRef: USD/t mercado local referencia
   // ensoNino/Nina: % ajuste rendimiento por fase ENSO
   var ECON = {
-    Trigo:   { rendBase:3.5, rendOpt:5.5,  costoBase:450, retencion:12, aguaMin:250, aguaOpt:400, penRot:5,  precioRef:215, ensoNino:+5,  ensoNina:-8  },
-    Cebada:  { rendBase:3.0, rendOpt:5.0,  costoBase:420, retencion:12, aguaMin:220, aguaOpt:380, penRot:5,  precioRef:210, ensoNino:-5,  ensoNina:+3  },
-    Colza:   { rendBase:1.5, rendOpt:2.8,  costoBase:550, retencion:7,  aguaMin:300, aguaOpt:450, penRot:5,  precioRef:470, ensoNino:+8,  ensoNina:0   },
-    Soja:    { rendBase:3.2, rendOpt:4.5,  costoBase:580, retencion:33, aguaMin:300, aguaOpt:500, penRot:15, precioRef:300, ensoNino:+10, ensoNina:-15 },
-    Maíz:    { rendBase:8.0, rendOpt:12.0, costoBase:850, retencion:12, aguaMin:400, aguaOpt:600, penRot:8,  precioRef:215, ensoNino:+15, ensoNina:-20 },
-    Girasol: { rendBase:2.2, rendOpt:3.5,  costoBase:480, retencion:7,  aguaMin:300, aguaOpt:500, penRot:10, precioRef:330, ensoNino:+8,  ensoNina:-12 },
-    Sorgo:   { rendBase:6.0, rendOpt:9.0,  costoBase:420, retencion:12, aguaMin:200, aguaOpt:400, penRot:5,  precioRef:175, ensoNino:+8,  ensoNina:-10 },
+    Trigo:   { rendBase:3.4, rendOpt:5.4,  costoBase:490, retencion:12, aguaMin:250, aguaOpt:400, penRot:5,  precioDisp:205, gastoComTon:32, ensoNino:+5,  ensoNina:-8  },
+    Cebada:  { rendBase:3.2, rendOpt:5.2,  costoBase:470, retencion:12, aguaMin:220, aguaOpt:380, penRot:5,  precioDisp:200, gastoComTon:32, ensoNino:-5,  ensoNina:+3  },
+    Colza:   { rendBase:1.6, rendOpt:2.7,  costoBase:560, retencion:7,  aguaMin:300, aguaOpt:450, penRot:5,  precioDisp:465, gastoComTon:38, ensoNino:+8,  ensoNina:0   },
+    Soja:    { rendBase:3.2, rendOpt:4.5,  costoBase:560, retencion:33, aguaMin:300, aguaOpt:500, penRot:15, precioDisp:295, gastoComTon:34, ensoNino:+10, ensoNina:-15 },
+    Maíz:    { rendBase:8.0, rendOpt:11.5, costoBase:960, retencion:12, aguaMin:400, aguaOpt:600, penRot:8,  precioDisp:195, gastoComTon:35, ensoNino:+15, ensoNina:-20 },
+    Girasol: { rendBase:2.2, rendOpt:3.4,  costoBase:510, retencion:7,  aguaMin:300, aguaOpt:500, penRot:10, precioDisp:345, gastoComTon:36, ensoNino:+8,  ensoNina:-12 },
+    Sorgo:   { rendBase:5.8, rendOpt:8.5,  costoBase:540, retencion:12, aguaMin:200, aguaOpt:400, penRot:5,  precioDisp:170, gastoComTon:34, ensoNino:+8,  ensoNina:-10 },
   };
 
   // ── Ventanas de siembra ────────────────────────────────
@@ -269,15 +269,17 @@
   // ── 6. Economía / Rentabilidad (30 pts max) ───────────
   function calcScoreEconomia(rentabilidad) {
     if (rentabilidad <= 0) return { pts:0, label:'Rentabilidad negativa o nula ✗' };
-    var pts = Math.min(30, Math.round((rentabilidad / 50) * 30));
-    return { pts:pts, label:'Rentabilidad proyectada: ' + rentabilidad.toFixed(1) + '%' + (rentabilidad >= 50 ? ' (Excelente ✓)' : '') };
+    var pts = Math.min(30, Math.round((rentabilidad / 90) * 30));
+    return { pts:pts, label:'ROI proyectado (campo propio): ' + rentabilidad.toFixed(0) + '%' + (rentabilidad >= 60 ? ' (Muy bueno ✓)' : rentabilidad >= 35 ? ' (Bueno)' : ' (Ajustado)') };
   }
 
   // ── Cálculo de métricas económicas ───────────────────
-  function calcEconomia(cultivo, aguaMm, fase) {
+  function calcEconomia(cultivo, aguaMm, fase, pctAgua) {
     var e = ECON[cultivo];
     if (!e) return null;
-    var factorAgua = aguaMm > 0 ? Math.min(1.1, aguaMm / e.aguaOpt) : 0.65;
+    var factorAgua = aguaMm > 0
+      ? Math.min(1.08, Math.max(0.25, aguaMm / e.aguaOpt))
+      : (pctAgua >= 0 ? Math.min(1.05, Math.max(0.30, 0.35 + (pctAgua / 100) * 0.70)) : 0.65);
     var ensoAdj = 0;
     if (fase) {
       if (/niño|nino/i.test(fase)) ensoAdj = e.ensoNino;
@@ -285,20 +287,28 @@
     }
     var factorEnso = 1 + ensoAdj / 100;
     var rendEstim = (e.rendBase + (e.rendOpt - e.rendBase) * factorAgua) * factorEnso;
-    rendEstim = Math.max(e.rendBase * 0.4, Math.round(rendEstim * 10) / 10);
+    rendEstim = Math.max(e.rendBase * 0.45, Math.round(rendEstim * 10) / 10);
+
     var _liveFob = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cultivo) : null;
-    var _pRef = (_liveFob && _liveFob.fuente === 'MAGyP FOB' && _liveFob.fob > 50) ? _liveFob.fob : e.precioRef;
-    var precioNeto = (_liveFob && _liveFob.fuente === 'MAGyP FOB' && _liveFob.disponible > 50) ? _liveFob.disponible : (_pRef * (1 - e.retencion / 100));
-    var ingreso    = rendEstim * precioNeto;
-    var margen     = Math.round(ingreso - e.costoBase);
-    var relacion   = precioNeto > 0 ? (e.costoBase / precioNeto).toFixed(1) : '—';
+    var precioDisp = (_liveFob && _liveFob.disponible > 50) ? _liveFob.disponible : e.precioDisp;
+    var fuentePrecio = (_liveFob && _liveFob.fuente) ? _liveFob.fuente : 'Referencia';
+    var gastoCom = e.gastoComTon || 34;
+    var precioNetoChacra = Math.max(40, precioDisp - gastoCom);
+    var ingresoNeto = rendEstim * precioNetoChacra;
+    var margen = Math.round(ingresoNeto - e.costoBase);
+    var peTha = precioNetoChacra > 0 ? (e.costoBase / precioNetoChacra) : 0;
+    var relacion = precioNetoChacra > 0 ? ((e.costoBase / precioNetoChacra) * 10).toFixed(1) : '—';
     return {
-      rendEstim:  rendEstim,
-      margen:     margen,
-      relacion:   relacion,
-      precio:     _pRef,
-      retencion:  e.retencion,
-      costoBase:  e.costoBase,
+      rendEstim:    rendEstim,
+      margen:       margen,
+      relacion:     relacion,
+      peTha:        peTha,
+      precio:       precioDisp,
+      precioNeto:   precioNetoChacra,
+      gastoCom:     gastoCom,
+      fuentePrecio: fuentePrecio,
+      retencion:    e.retencion,
+      costoBase:    e.costoBase,
     };
   }
 
@@ -309,8 +319,8 @@
     var sEnso   = calcScoreENSO(cultivo,    params.fase);
     var sZona   = calcScoreZona(cultivo,    params.zona);
     var sRot    = calcScoreRotacion(cultivo, params.antecesor);
-    
-    var eco     = calcEconomia(cultivo, params.aguaMm, params.fase);
+
+    var eco     = calcEconomia(cultivo, params.aguaMm, params.fase, params.pctAgua);
     var rent    = (eco && eco.costoBase > 0) ? (eco.margen / eco.costoBase * 100) : 0;
     var sEco    = calcScoreEconomia(rent);
 
@@ -346,18 +356,48 @@
     var planGrupo  = leerPlanGrupo(d, grupo);
     var fechaStr   = planGrupo.fechaSiembraConf || planGrupo.fechaSiembraPlan || d.fecha || '';
     var cultivoAct = planGrupo.cultivo || '';
-    var aguaMm     = parseFloat(ck['am_hidrico_agua_actual_mm'])   || 0;
-    var aguaCC     = parseFloat(ck['am_hidrico_cap_max_mm'])       || 0;
-    // ENSO: prioridad calcKeys (módulo ENSO), luego dato guardado desde hub
-    var fase       = ck['am_enso_fase'] || d['hub-enso-fase']      || '';
-    var antecesor  = d.antecesor || '';
 
-    var lat     = coord ? coord.split(',')[0] : null;
-    var zona    = detectarZona(lat);
-    var CV      = (typeof window.CV_ZONAS !== 'undefined') ? window.CV_ZONAS : null;
-    var pctAgua = aguaCC > 0 ? Math.min(100, Math.round(aguaMm / aguaCC * 100)) : -1;
+    // Heredar agua útil automáticamente (prioridad: telemetría viva > hydricAutomation > calcKeys manual)
+    var hydLive = (lote && lote._hidricoLive && isFinite(Number(lote._hidricoLive.pct))) ? lote._hidricoLive : null;
+    var hydAuto = d.hydricAutomation || null;
+    var hydAutoPct = hydAuto
+      ? (hydAuto.current_pct != null && isFinite(Number(hydAuto.current_pct))
+          ? Math.round(Number(hydAuto.current_pct))
+          : (hydAuto.pct != null && isFinite(Number(hydAuto.pct)) ? Math.round(Number(hydAuto.pct)) : null))
+      : null;
+    var aguaMm = parseFloat(ck['am_hidrico_agua_actual_mm']) || 0;
+    var aguaCC = parseFloat(ck['am_hidrico_cap_max_mm'])     || 0;
+    var pctAgua = -1;
+    var aguaFuente = '';
+    if (hydLive) {
+      pctAgua = Math.max(0, Math.min(100, Math.round(Number(hydLive.pct))));
+      if (!aguaMm && hydLive.aguaUtilMm > 0) aguaMm = hydLive.aguaUtilMm;
+      aguaFuente = 'Telemetría viva';
+    } else if (hydAutoPct != null) {
+      pctAgua = Math.max(0, Math.min(100, hydAutoPct));
+      if (!aguaMm && hydAuto.current_useful_mm > 0) aguaMm = Number(hydAuto.current_useful_mm);
+      aguaFuente = 'Balance diario';
+    } else if (aguaCC > 0 && aguaMm > 0) {
+      pctAgua = Math.min(100, Math.round(aguaMm / aguaCC * 100));
+      aguaFuente = 'Balance hídrico';
+    }
 
-    // Seleccionar cultivos según grupo (finos / gruesos)
+    // Heredar ENSO automáticamente (outlook NOAA/CPC > calcKeys > hub)
+    var ensoOut = typeof window.amEnsoGetOutlookCampania === 'function'
+      ? window.amEnsoGetOutlookCampania(cultivoAct || (grupo === 'invierno' ? 'Trigo' : 'Soja'), fechaStr)
+      : null;
+    var fase = (ensoOut && ensoOut.label) || ck['am_enso_fase'] || d['hub-enso-fase'] || '';
+
+    // Heredar antecesor desde lote.data.antecesor o rotación guardada si no fue cargado
+    var antecesor = d.antecesor || '';
+    if (!antecesor && Array.isArray(d.rotacion) && d.rotacion.length && d.rotacion[0]) {
+      var r0 = String(d.rotacion[0]);
+      if (r0 !== 'Barbecho' && r0 !== cultivoAct) antecesor = r0;
+    }
+
+    var lat  = coord ? coord.split(',')[0] : null;
+    var zona = detectarZona(lat);
+
     var listaCultivos = grupo === 'invierno' ? CULTIVOS_INVIERNO
                       : grupo === 'verano'   ? CULTIVOS_VERANO
                       : CULTIVOS_INVIERNO.concat(CULTIVOS_VERANO);
@@ -379,7 +419,6 @@
 
     var params = { zona:zona, fechaStr:fechaStr, pctAgua:pctAgua, aguaMm:aguaMm, fase:fase, antecesor:antecesorElegido };
 
-    // Normalizar fase ENSO a etiqueta legible para chips
     var faseLabel = !fase ? ''
                   : /niño|nino/i.test(fase) ? 'El Niño'
                   : /niña|nina/i.test(fase) ? 'La Niña'
@@ -388,21 +427,31 @@
     var scored = listaCultivos.map(function (c) {
       return Object.assign({}, c, { score: calcularScore(c.key, params, tieneFina) });
     });
-    scored.sort(function (a, b) { return b.score.total - a.score.total; });
+    scored.sort(function (a, b) {
+      if (b.score.total !== a.score.total) return b.score.total - a.score.total;
+      return ((b.score.eco && b.score.eco.margen) || 0) - ((a.score.eco && a.score.eco.margen) || 0);
+    });
+
+    var _fobFuente = scored[0] && scored[0].score && scored[0].score.eco ? scored[0].score.eco.fuentePrecio : 'Referencia';
 
     // ── HTML ───────────────────────────────────────────
-    var html = '<div class="sc-widget">';
+    var html = '<div class="sc-widget sc-widget-v2">';
 
-    // Header
-    html += '<div class="sc-header">';
+    // Header con chips de telemetría usada automáticamente
+    html += '<div class="sc-header sc-header-v2">';
     html +=   '<div class="sc-titulo">🏆 Score de cultivos <span class="sc-subtitulo">' + grupoLabel + '</span></div>';
+    html +=   '<div class="sc-meta">';
+    if (pctAgua >= 0) html += '<span class="sc-chip sc-chip-ok" title="' + esc(aguaFuente) + '">💧 ' + pctAgua + '% perfil</span>';
+    if (faseLabel)    html += '<span class="sc-chip">🌊 ' + esc(faseLabel) + '</span>';
+    html += '<span class="sc-chip">💵 ' + esc(_fobFuente === 'MAGyP FOB' ? 'FOB MAGyP' : 'Precios ref.') + ' · campo propio</span>';
+    html +=   '</div>';
     html += '</div>';
 
     // Selector antecesor / Indicador antecesor fijo
     if (tieneFina) {
-      html += '<div class="sc-antecesor" style="background:rgba(79,195,247,.06);border:1px solid rgba(79,195,247,.15);border-radius:8px;padding:.6rem .8rem">';
+      html += '<div class="sc-antecesor" style="background:rgba(79,195,247,.06);border:1px solid rgba(79,195,247,.18);border-radius:8px;padding:.6rem .9rem;margin:.55rem 1rem">';
       html +=   '<span class="sc-ant-label" style="margin-bottom:0;color:#4fc3f7;display:block">🌱 Antecesor fijado por fina activa: <strong>' + esc(cultivoFina) + '</strong></span>';
-      html +=   '<div style="font-size:.72rem;color:rgba(237,224,196,.6);margin-top:.2rem">Planificando cultivos de 2ª época (post-cosecha) para la campaña gruesa.</div>';
+      html +=   '<div style="font-size:.72rem;color:rgba(237,224,196,.65);margin-top:.2rem">Planificando cultivos de 2ª época (post-cosecha) para la campaña gruesa.</div>';
       html += '</div>';
     } else {
       html += '<div class="sc-antecesor">';
@@ -418,75 +467,70 @@
       html += '</div>';
     }
 
-    // Banner de datos pendientes (solo cuando falta agua o ENSO)
-    var sinAgua = pctAgua < 0;
-    var sinENSO = !fase;
-    if (sinAgua || sinENSO) {
+    // Banner sutil SOLO si realmente falta agua (lote sin coordenadas ni telemetría)
+    var sinAgua = pctAgua < 0 && !coord;
+    if (sinAgua) {
       html += '<div class="sc-pendiente">';
-      html +=   '<div class="sc-pendiente-titulo">⚠ Datos incompletos · score calculado con valores por defecto</div>';
-      if (sinAgua) {
-        html += '<button class="sc-pendiente-btn" onclick="window.dlAbrirModulo(\'hidrico\',\'' + esc(lote.id) + '\')">';
-        html +=   '💧 Completar Balance Hídrico';
-        html +=   '<span class="sc-pendiente-pts">criterio agua +10 pts posibles</span>';
-        html += '</button>';
-      }
-      if (sinENSO) {
-        html += '<button class="sc-pendiente-btn" onclick="window.dlAbrirModulo(\'hidrico\',\'' + esc(lote.id) + '\')">';
-        html +=   '🌡️ Cargar ENSO';
-        html +=   '<span class="sc-pendiente-pts">se carga solo al abrir Hídrico</span>';
-        html += '</button>';
-      }
+      html +=   '<button class="sc-pendiente-btn" onclick="window.dlAbrirModulo(\'hidrico\',\'' + esc(lote.id) + '\')">';
+      html +=     '💧 Completar Balance Hídrico para afinar criterio agua';
+      html +=     '<span class="sc-pendiente-pts">+15 pts</span>';
+      html +=   '</button>';
       html += '</div>';
     }
 
-    // Tabla — columnas: Cultivo | Score | Rend. | Margen | Acción
-    // Los sub-scores (fecha/agua/ENSO/zona/rot) van en el panel ℹ
+    // Tabla — columnas limpias con aire entre Margen y Acción
     html += '<div class="sc-tabla">';
-    html += '<div class="sc-tabla-head">';
-    html +=   '<span>Cultivo</span>';
+    html += '<div class="sc-tabla-head sc-grid-v2">';
+    html +=   '<span>Cultivo y factores</span>';
     html +=   '<span class="sc-col-score">Score</span>';
-    html +=   '<span class="sc-col-rend">Rend.</span>';
-    html +=   '<span class="sc-col-margen">Margen</span>';
-    html +=   '<span></span>';
+    html +=   '<span class="sc-col-rend">Rinde est.</span>';
+    html +=   '<span class="sc-col-margen">Margen neto</span>';
+    html +=   '<span class="sc-col-accion">Plan</span>';
     html += '</div>';
 
     scored.forEach(function (c, idx) {
       var s = c.score;
       var esActivo = c.key === cultivoAct;
-      var color = s.total >= 85 ? '#6DBF82'
-                : s.total >= 65 ? '#C8A255'
+      var color = s.total >= 80 ? '#6DBF82'
+                : s.total >= 65 ? '#E5C169'
                 : s.total >= 45 ? '#E8A040'
-                : '#D4522A';
-      var margenColor = s.eco && s.eco.margen > 200 ? '#6DBF82'
-                      : s.eco && s.eco.margen > 0   ? '#C8A255'
-                      : '#D4522A';
+                : '#E06342';
+      var margenColor = s.eco && s.eco.margen >= 350 ? '#6DBF82'
+                      : s.eco && s.eco.margen > 0    ? '#E5C169'
+                      : '#E06342';
       var infoId = 'sci-' + c.key + '_' + esc(lote.id);
 
-      // Obtener la ventana ideal
       var ventanaIdeal = obtenerVentanaIdeal(c.key, zona, tieneFina);
       var etiquetaVentana = ventanaIdeal ? '📅 Ideal: ' + ventanaIdeal : '';
+      var ensoTag = s.enso.pts >= 9 ? '🌊 ENSO +' : s.enso.pts <= 3 ? '🌊 ENSO −' : '🌊 ENSO =';
+      var rotTag  = s.rot.pts >= 9 ? '🔄 Rot. ✓' : s.rot.pts <= 4 ? '🔄 Monocultivo' : '';
+      var aguaTag = pctAgua >= 0 ? ('💧 ' + s.hidro.pts + '/15') : '';
 
       html += '<div class="sc-row-wrap">';
+      html += '<div class="sc-row sc-grid-v2' + (esActivo ? ' sc-row-activa' : '') + (idx === 0 ? ' sc-row-top' : '') + '" onclick="window.dlToggleScoreInfo(\'' + infoId + '\')" title="Clic para ver desglose agronómico y económico">';
 
-      html += '<div class="sc-row' + (esActivo ? ' sc-row-activa' : '') + (idx === 0 ? ' sc-row-top' : '') + '">';
-
-      // Cultivo
-      html += '<div class="sc-cultivo">';
-      html +=   '<div style="display:flex;align-items:center;gap:.3rem">';
+      // Cultivo + micro-pills de factores
+      html += '<div class="sc-cultivo-v2">';
+      html +=   '<div class="sc-cultivo-line">';
       html +=     '<span class="sc-emoji">' + c.emoji + '</span>';
       html +=     '<span class="sc-nombre">' + c.label + '</span>';
-      html +=     '<button class="sc-info-btn" onclick="window.dlToggleScoreInfo(\'' + infoId + '\')">ℹ</button>';
-      if (esActivo) html += '<span class="sc-activo-badge">activo</span>';
-      if (idx === 0 && !esActivo) html += '<span class="sc-top-badge">mejor opción</span>';
+      if (esActivo) html += '<span class="sc-activo-badge">Elegido</span>';
+      if (idx === 0 && !esActivo) html += '<span class="sc-top-badge">★ Mejor opción</span>';
+      html +=     '<span class="sc-detail-cue">▾ detalle</span>';
       html +=   '</div>';
+      html +=   '<div class="sc-sub-pills">';
       if (etiquetaVentana) {
-        html +=   '<div style="font-size:.7rem;color:rgba(237,224,196,.6);margin-top:.15rem;padding-left:1.5rem">' + esc(etiquetaVentana) + (tieneFina ? ' <span style="color:#4fc3f7">(2ª época)</span>' : ' <span style="color:#81c784">(1ª época)</span>') + '</div>';
+        html += '<span class="sc-sub-pill">' + esc(etiquetaVentana) + (tieneFina ? ' <strong style="color:#4fc3f7">(2ª época)</strong>' : ' <strong style="color:#8DD8A0">(1ª época)</strong>') + '</span>';
       }
+      if (aguaTag) html += '<span class="sc-sub-pill">' + aguaTag + '</span>';
+      if (faseLabel) html += '<span class="sc-sub-pill">' + ensoTag + '</span>';
+      if (rotTag)  html += '<span class="sc-sub-pill">' + rotTag + '</span>';
+      html +=   '</div>';
       html += '</div>';
 
-      // Score (solo número, color indica nivel)
+      // Score
       html += '<div class="sc-col-score">';
-      html +=   '<span class="sc-total" style="color:' + color + '">' + s.total + '</span>';
+      html +=   '<span class="sc-total" style="color:' + color + '">' + s.total + '<small>/100</small></span>';
       html +=   '<div class="sc-score-bar"><div class="sc-score-fill" style="width:' + s.total + '%;background:' + color + '"></div></div>';
       html += '</div>';
 
@@ -500,44 +544,39 @@
       }
       html += '</div>';
 
-      // Margen bruto
+      // Margen bruto neto de comercialización y flete
       html += '<div class="sc-col-margen">';
       if (s.eco) {
-        html += '<span class="sc-eco-val" style="color:' + margenColor + '">' + (s.eco.margen > 0 ? '+' : '') + s.eco.margen + '</span>';
-        html += '<span class="sc-eco-unit">USD/ha</span>';
+        html += '<span class="sc-eco-val" style="color:' + margenColor + '">' + (s.eco.margen > 0 ? '+' : '') + 'USD ' + s.eco.margen + '</span>';
+        html += '<span class="sc-eco-unit">/ha · PE ' + s.eco.peTha.toFixed(1) + ' t</span>';
       } else {
         html += '<span class="sc-eco-nd">—</span>';
       }
       html += '</div>';
 
       // Acción
-      html += '<div class="sc-col-accion">';
+      html += '<div class="sc-col-accion" onclick="event.stopPropagation()">';
       if (esActivo) {
-        html += '<span class="sc-sel-actual">✓</span>';
+        html += '<span class="sc-sel-pill">✓ En plan</span>';
       } else {
-        html += '<button class="sc-btn-sel" onclick="window.dlSeleccionarCultivo(\'' + c.key + '\',\'' + esc(lote.id) + '\',\'' + esc(grupo || '') + '\')">Usar</button>';
+        html += '<button type="button" class="sc-btn-sel" onclick="window.dlSeleccionarCultivo(\'' + c.key + '\',\'' + esc(lote.id) + '\',\'' + esc(grupo || '') + '\')">Usar</button>';
       }
       html += '</div>';
 
       html += '</div>'; // .sc-row
 
-      // Panel ℹ — breakdown de criterios + detalle económico
+      // Panel expandible — desglose completo
       html += '<div class="sc-info-panel" id="' + infoId + '" style="display:none">';
       html +=   '<div class="sc-info-grid">';
-      html +=     '<div class="sc-info-kv"><span class="sc-info-k">📅 Ventana óptima · 20 / 20 pts</span><span class="sc-info-v">Asumida óptima para el ranking</span></div>';
-      if (fechaStr) {
-        html +=   '<div class="sc-info-kv" style="opacity:.85;font-size:.78rem"><span class="sc-info-k" style="padding-left:1rem">└─ Fecha elegida (' + fechaStr.split('-').reverse().join('/') + ')</span><span class="sc-info-v">' + s.fecha.pts + ' / 20 pts · ' + esc(s.fecha.label) + '</span></div>';
-      } else {
-        html +=   '<div class="sc-info-kv" style="opacity:.85;font-size:.78rem"><span class="sc-info-k" style="padding-left:1rem">└─ Fecha elegida</span><span class="sc-info-v">Sin definir</span></div>';
-      }
-      html +=     '<div class="sc-info-kv"><span class="sc-info-k">💧 Agua · ' + s.hidro.pts + ' / 15 pts</span><span class="sc-info-v">' + esc(s.hidro.label) + '</span></div>';
-      html +=     '<div class="sc-info-kv"><span class="sc-info-k">🌡️ ENSO · ' + s.enso.pts + ' / 10 pts</span><span class="sc-info-v">' + esc(s.enso.label) + '</span></div>';
+      html +=     '<div class="sc-info-kv"><span class="sc-info-k">📅 Ventana · 20 / 20 pts</span><span class="sc-info-v">' + (fechaStr ? ('Tu fecha (' + fechaStr.split('-').reverse().join('/') + '): ' + s.fecha.pts + '/20 · ' + esc(s.fecha.label)) : 'Asumida en época óptima para comparar cultivos') + '</span></div>';
+      html +=     '<div class="sc-info-kv"><span class="sc-info-k">💧 Agua · ' + s.hidro.pts + ' / 15 pts</span><span class="sc-info-v">' + esc(s.hidro.label) + (pctAgua >= 0 ? ' (' + pctAgua + '% perfil)' : '') + '</span></div>';
+      html +=     '<div class="sc-info-kv"><span class="sc-info-k">🌊 ENSO · ' + s.enso.pts + ' / 10 pts</span><span class="sc-info-v">' + esc(s.enso.label) + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">📍 Zona · ' + s.zona.pts + ' / 15 pts</span><span class="sc-info-v">' + esc(s.zona.label) + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">🔄 Rotación · ' + s.rot.pts + ' / 10 pts</span><span class="sc-info-v">' + esc(s.rot.label) + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">💰 Rentabilidad · ' + s.ecoScore.pts + ' / 30 pts</span><span class="sc-info-v">' + esc(s.ecoScore.label) + '</span></div>';
       if (s.eco) {
-        html += '<div class="sc-info-kv"><span class="sc-info-k">💰 Margen Bruto</span><span class="sc-info-v">USD ' + s.eco.margen + '/ha (Rend: ' + s.eco.rendEstim.toFixed(1) + ' t/ha · Precio: USD ' + s.eco.precio + '/t · Costo base: USD ' + s.eco.costoBase + '/ha)</span></div>';
-        html += '<div class="sc-info-kv"><span class="sc-info-k">📊 Rel. ins/prod.</span><span class="sc-info-v">' + s.eco.relacion + ' qq/' + c.label.substring(0,3) + ' para cubrir insumos</span></div>';
+        html += '<div class="sc-info-kv"><span class="sc-info-k">🧾 Ecuación económica</span><span class="sc-info-v">Disp. USD ' + s.eco.precio + '/t − Com./flete USD ' + s.eco.gastoCom + '/t = <strong>USD ' + s.eco.precioNeto + '/t en chacra</strong> · Costo directo USD ' + s.eco.costoBase + '/ha</span></div>';
+        html += '<div class="sc-info-kv"><span class="sc-info-k">⚖️ Punto de equilibrio</span><span class="sc-info-v"><strong>' + s.eco.peTha.toFixed(2) + ' t/ha</strong> (' + s.eco.relacion + ' qq/ha para cubrir costos directos)</span></div>';
       }
       html +=   '</div>';
       html += '</div>';
@@ -547,7 +586,7 @@
 
     html += '</div>'; // .sc-tabla
 
-    // ── Rendimiento objetivo (solo cuando hay cultivo activo en el grupo)
+    // ── Rendimiento objetivo en 1 sola línea compacta ─────
     if (cultivoAct) {
       var scoredActivo = scored.find(function(c) { return c.key === cultivoAct; });
       var econActivo   = ECON[cultivoAct];
@@ -560,34 +599,36 @@
       var lId = esc(lote.id);
       var gEsc = esc(grupo || '');
 
-      html += '<div class="sc-rend-obj">';
-      html += '<div class="sc-rend-titulo">🎯 Rendimiento objetivo · <strong>' + esc(cultivoNom) + '</strong></div>';
-      html += '<div class="sc-rend-chips">';
-      if (rendMax != null) {
-        html += '<button class="sc-rend-chip sc-rend-chip-max" onclick="window.dlSetRendimientoObjetivo(' + rendMax.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">📈 Máx ' + rendMax.toFixed(1) + ' t/ha</button>';
-      }
+      html += '<div class="sc-rend-obj sc-rend-inline">';
+      html +=   '<div class="sc-rend-bar">';
+      html +=     '<div class="sc-rend-titulo-inline">🎯 Objetivo <strong>' + esc(cultivoNom) + '</strong>' + (rendActual ? ' <span class="sc-rend-badge-ok">' + rendActual + ' t/ha</span>' : '') + '</div>';
+      html +=     '<div class="sc-rend-controls">';
       if (rendRec != null) {
-        html += '<button class="sc-rend-chip sc-rend-chip-rec" onclick="window.dlSetRendimientoObjetivo(' + rendRec.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">✅ Rec ' + rendRec.toFixed(1) + ' t/ha</button>';
+        html += '<button type="button" class="sc-rend-chip sc-rend-chip-rec" onclick="window.dlSetRendimientoObjetivo(' + rendRec.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">✅ Rec ' + rendRec.toFixed(1) + ' t/ha</button>';
       }
-      html += '</div>';
-      html += '<div class="sc-rend-custom">';
-      html += '<input type="number" id="sc-rend-input-' + lId + '" class="sc-rend-input" min="0.5" max="20" step="0.1" placeholder="Otro..." value="' + (rendActual ? String(rendActual) : '') + '">';
-      html += '<button class="sc-rend-confirm" onclick="window.dlSetRendimientoObjetivo(+document.getElementById(\'sc-rend-input-' + lId + '\').value,\'' + lId + '\',\'' + gEsc + '\')">Confirmar</button>';
-      html += '</div>';
-      if (rendActual) {
-        html += '<div class="sc-rend-actual">🎯 Objetivo actual: <strong>' + rendActual + ' t/ha</strong> · Aplicado en Nutrición y Balance Hídrico</div>';
-      } else {
-        html += '<div class="sc-rend-hint">Elegí un rendimiento objetivo · Se usará automáticamente en Nutrición y Balance Hídrico</div>';
+      if (rendMax != null) {
+        html += '<button type="button" class="sc-rend-chip sc-rend-chip-max" onclick="window.dlSetRendimientoObjetivo(' + rendMax.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">📈 Máx ' + rendMax.toFixed(1) + ' t/ha</button>';
       }
+      html +=       '<div class="sc-rend-custom">';
+      html +=         '<input type="number" id="sc-rend-input-' + lId + '" class="sc-rend-input" min="0.5" max="20" step="0.1" placeholder="Ej: ' + (rendRec ? rendRec.toFixed(1) : '4.0') + '" value="' + (rendActual ? String(rendActual) : '') + '">';
+      html +=         '<button type="button" class="sc-rend-confirm" onclick="window.dlSetRendimientoObjetivo(+document.getElementById(\'sc-rend-input-' + lId + '\').value,\'' + lId + '\',\'' + gEsc + '\')">Aplicar</button>';
+      html +=       '</div>';
+      html +=     '</div>';
+      html +=   '</div>';
+      html +=   '<div class="sc-rend-hint">' + (rendActual ? 'Aplicado automáticamente en Nutrición, Balance Hídrico y Economía.' : 'Elegí un objetivo para sincronizar Nutrición, Balance Hídrico y Economía.') + '</div>';
       html += '</div>';
     }
 
-    html += '<div class="sc-nota">Score agronómico y económico: Rentabilidad (30) · Ventana óptima (20) · Agua (15) · ENSO (10) · Zona (15) · Rotación (10) = 100 pts. El ranking asume siembra en fecha óptima para recomendar el cultivo ideal.</div>';
+    html += '<div class="sc-nota">Score 0–100: Rentabilidad neta de flete/comercialización en campo propio (30) · Ventana óptima (20) · Agua útil (15) · Zona (15) · ENSO (10) · Rotación (10). Hacé clic en cualquier fila para ver el desglose.</div>';
 
-    // CTA
+    // CTA inteligente de cultivares (muestra cultivar elegido si existe)
+    var cvElegido = (d.planificacionSiembra && d.planificacionSiembra[grupo] && d.planificacionSiembra[grupo].cultivarElegido) || null;
+    var cvTexto = cvElegido && cvElegido.nombre
+      ? ('✅ Cultivar asignado: <strong>' + esc(cvElegido.nombre) + '</strong>' + (cvElegido.empresa ? ' (' + esc(cvElegido.empresa) + ')' : '') + (cvElegido.gm ? ' · ' + esc(cvElegido.gm) : '') + ' — Cambiar en RECSO/INTA')
+      : ('🌾 Elegir cultivar' + (cultivoAct ? ' de ' + esc(cultivoAct) : '') + ' en ranking RECSO/INTA');
     html += '<div class="sc-cta">';
-    html +=   '<button class="sc-btn-cultivares" onclick="window.dlAbrirModulo(\'cultivares\',\'' + esc(lote.id) + '\')">';
-    html +=     '<span>🌾 Ver ranking de cultivares (RECSO/INTA)</span><span>→</span>';
+    html +=   '<button type="button" class="sc-btn-cultivares' + (cvElegido ? ' has-cultivar' : '') + '" onclick="window.dlAbrirModulo(\'cultivares\',\'' + esc(lote.id) + '\')">';
+    html +=     '<span>' + cvTexto + '</span><span>→</span>';
     html +=   '</button>';
     html += '</div>';
 

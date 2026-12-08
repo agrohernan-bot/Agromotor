@@ -870,3 +870,43 @@ test('radar de flota prioriza telemetria hidrica viva y hydricAutomation.current
   assert.equal(evBajo.nivel, 'visita');
   assert.ok(evBajo.motivo.includes('anegamiento'));
 });
+
+test('score de cultivos v2 hereda agua viva y ENSO sin pedir carga manual y calcula margenes netos realistas', () => {
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    amGetPrecioGranoSync: (c) => {
+      const m = { Soja: 295, 'Maíz': 195, Girasol: 345, Sorgo: 170 };
+      return { disponible: m[c] || 250, fob: 350, fuente: 'MAGyP FOB' };
+    },
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 90, temporada: 'Oct-Nov-Dic', season: 'OND' }),
+    document: { getElementById: () => null },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), ctx);
+
+  const lote = {
+    id: 'coco',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 55, aguaUtilMm: 70 },
+    data: {
+      coord: '-31.39,-58.02',
+      planificacionSiembra: {
+        verano: {
+          cultivo: 'Soja',
+          rendimientoObjetivo: 4.0,
+          cultivarElegido: { nombre: 'DM 46i20 IPRO', empresa: 'Don Mario', gm: 'IV largo' }
+        }
+      }
+    }
+  };
+  const html = ctx.dlRenderScoreCultivares(lote, 'verano');
+  assert.ok(html.includes('55% perfil'), 'debe heredar agua viva del lote automáticamente');
+  assert.ok(html.includes('El Niño'), 'debe heredar ENSO automáticamente');
+  assert.ok(!html.includes('Completar Balance Hídrico'), 'no debe pedir completar Balance Hídrico si ya hay telemetría viva');
+  assert.ok(html.includes('DM 46i20 IPRO'), 'CTA debe reflejar el cultivar ya elegido en el lote');
+  assert.ok(html.includes('en chacra'), 'detalle económico debe descontar comercialización y flete');
+  // Verificar que Soja ya no se desploma a +224 ni Maíz se infla a +1156
+  assert.ok(!html.includes('+USD 1156'), 'Maíz no debe quedar inflado sin flete/comercialización');
+});
