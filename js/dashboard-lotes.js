@@ -1876,7 +1876,71 @@
     }).catch(function() { return null; });
   }
 
-  function _applyHydricBias(cur, hydric) {
+  var _omSoilClassCache = {};
+  var _omSoilClassPending = {};
+  var OM_SOIL_CLS_TTL_MS = 30 * 24 * 3600 * 1000;
+
+  function _getCachedOmSoilClass(cKey) {
+    if (_omSoilClassCache[cKey]) return _omSoilClassCache[cKey];
+    try {
+      var raw = localStorage.getItem('am_om_soilcls_v1_' + cKey);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.cls && (Date.now() - (parsed.ts || 0)) < OM_SOIL_CLS_TTL_MS) {
+          _omSoilClassCache[cKey] = parsed.cls;
+          return parsed.cls;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _fetchOpenMeteoSoilClass(coords) {
+    if (!coords || typeof window.amInferOpenMeteoSoilClass !== 'function' || !window.amOpenMeteo) {
+      return Promise.resolve(null);
+    }
+    var cKey = coords.lat.toFixed(2) + ',' + coords.lng.toFixed(2);
+    var cached = _getCachedOmSoilClass(cKey);
+    if (cached) return Promise.resolve(cached);
+    if (_omSoilClassPending[cKey]) return _omSoilClassPending[cKey];
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat.toFixed(4) +
+              '&longitude=' + coords.lng.toFixed(4) +
+              '&hourly=soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
+              '&past_days=60&forecast_days=1&timezone=auto';
+    _omSoilClassPending[cKey] = window.amOpenMeteo.fetchJson(url, { endpoint: 'forecast' })
+      .then(function(data) {
+        var cls = data && data.hourly ? window.amInferOpenMeteoSoilClass(data.hourly) : null;
+        if (cls) {
+          _omSoilClassCache[cKey] = cls;
+          try { localStorage.setItem('am_om_soilcls_v1_' + cKey, JSON.stringify({ ts: Date.now(), cls: cls })); } catch (_) {}
+        }
+        return cls;
+      })
+      .catch(function() { return null; })
+      .finally(function() { delete _omSoilClassPending[cKey]; });
+    return _omSoilClassPending[cKey];
+  }
+
+  function _reconcileTextureForLote(cur, lote, omSoilClass) {
+    if (!cur || !lote || typeof window.amReconcileOpenMeteoSoilMoisture !== 'function') return cur;
+    var cls = omSoilClass;
+    if (!cls) {
+      var coords = _coordsFromLote(lote);
+      if (coords) cls = _getCachedOmSoilClass(coords.lat.toFixed(2) + ',' + coords.lng.toFixed(2));
+    }
+    if (!cls) return cur;
+    var d = lote.data || {};
+    var suelo = d['sg-textura'] || (d.calcKeys || {})['am_siembra_suelo'] || '';
+    var rec = window.amReconcileOpenMeteoSoilMoisture(cur, cls, suelo, _soilDataForLote(lote));
+    if (rec && rec.reconciled && rec.current) {
+      var out = Object.assign({}, rec.current);
+      out._omReconciledClass = cls.label;
+      return out;
+    }
+    return cur;
+  }
+
+  function _applyHydricBias(cur, hydric, lote, omSoilClass) {
     if (!cur) return cur;
     var bias = hydric && hydric.calibration && hydric.calibration.bias_layers || {};
     var out = Object.assign({}, cur);
@@ -1893,7 +1957,7 @@
         if (adjusted >= 0 && adjusted <= 0.8) out[pair[0]] = adjusted;
       }
     });
-    return out;
+    return _reconcileTextureForLote(out, lote, omSoilClass);
   }
 
   function _hydricEventsForLote(lote, hydric) {
@@ -1991,7 +2055,7 @@
     var etapaHoy = window.amCropWaterStage(cultivo, diasBase, ciclo);
     var et0Hoy = (daily.et0_fao_evapotranspiration || [])[0];
     if (!isFinite(Number(et0Hoy))) et0Hoy = diasMeteo[0].et0;
-    var currentCalibrado = _applyHydricBias(om.current || {}, hydric);
+    var currentCalibrado = _applyHydricBias(om.current || {}, hydric, lote);
     var perfilInicial = _soilProfileForLote(lote, currentCalibrado, et0Hoy, etapaHoy.raizCm, etapaHoy.kc);
     if (!perfilInicial) return null;
     var carryoverRiego = _irrigationCarryover(lote, diasMeteo[0].fecha, Number(et0Hoy)*etapaHoy.kc, hydric);
@@ -2006,7 +2070,7 @@
     var dias = diasMeteo.map(function(meteo, idx) {
       var fecha = meteo.fecha;
       var etapa = window.amCropWaterStage(cultivo, diasBase+idx+1, ciclo);
-      var curDia = idx === 0 ? currentCalibrado : _applyHydricBias(_hourlySoilForDate(om.hourly, fecha), hydric);
+      var curDia = idx === 0 ? currentCalibrado : _applyHydricBias(_hourlySoilForDate(om.hourly, fecha), hydric, lote);
       var irrigation = _irrigationForDate(lote, fecha, hydric);
       var perfilNuevo = curDia
         ? _soilProfileForLote(lote, curDia, meteo.et0, etapa.raizCm, etapa.kc)
@@ -2048,10 +2112,10 @@
     return outlook;
   }
 
-  function _renderHumedadInCard(lote, data, hydric) {
+  function _renderHumedadInCard(lote, data, hydric, omSoilClass) {
     var el = document.getElementById('dl-hidrico-' + lote.id);
     if (!el) return;
-    var cur = _applyHydricBias(data.current || {}, hydric);
+    var cur = _applyHydricBias(data.current || {}, hydric, lote, omSoilClass);
     var perfil = _soilProfileForLote(lote, cur, data.et0);
     if (!perfil || perfil.pct == null) {
       el.innerHTML = '';
@@ -2067,7 +2131,7 @@
     var title = 'Open-Meteo ' + perfil.profundidadCm + ' cm · θ ' +
       (perfil.thetaVolumetrica * 100).toFixed(1) + '% vol · PMP ' +
       (perfil.pmp * 100).toFixed(0) + '% · estrés ' +
-      (perfil.critica * 100).toFixed(0) + '% · CC ' + (perfil.cc * 100).toFixed(0) + '%';
+      (perfil.critica * 100).toFixed(0) + '% · CC ' + (perfil.cc * 100).toFixed(0) + '%' + (cur && cur._omReconciledClass ? ' · normalizado desde ' + cur._omReconciledClass : '');
     el.innerHTML = '<div class="dl-hidrico" title="' + esc(title) + '">' +
       '<div class="dl-hidrico-top"><span>💧 Agua útil actual</span><strong style="color:' + color + '">' + valorPct + '</strong></div>' +
       '<div class="dl-hidrico-bar"><div class="dl-hidrico-fill" style="width:' + pct + '%;background:' + color + '"></div></div>' +
@@ -2114,8 +2178,8 @@
       if (_climaCache[cKey]) {
         _renderClimaInCard(el, _climaCache[cKey]);
         _renderHumedadInCard(lote, _climaCache[cKey]);
-        _fetchHydricAutomation(lote.id).then(function(hydric) {
-          if (hydric) _renderHumedadInCard(lote, _climaCache[cKey], hydric);
+        Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {
+          if (pair[0] || pair[1]) _renderHumedadInCard(lote, _climaCache[cKey], pair[0], pair[1]);
         });
         return;
       }
@@ -2137,8 +2201,8 @@
           var el2 = document.getElementById('dl-clima-' + lote.id);
           if (el2) _renderClimaInCard(el2, result);
           _renderHumedadInCard(lote, result);
-          _fetchHydricAutomation(lote.id).then(function(hydric) {
-            if (hydric) _renderHumedadInCard(lote, result, hydric);
+          Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {
+            if (pair[0] || pair[1]) _renderHumedadInCard(lote, result, pair[0], pair[1]);
           });
         })
         .catch(function() {});
@@ -2157,9 +2221,9 @@
           var cKey = coords.lat.toFixed(2) + ',' + coords.lng.toFixed(2);
           if (_climaCache[cKey]) {
             _renderHumedadInCard(lote, _climaCache[cKey]);
-            _fetchHydricAutomation(lote.id).then(function(hydric) {
-              if (hydric) _renderHumedadInCard(lote, _climaCache[cKey], hydric);
-            });
+            Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {
+          if (pair[0] || pair[1]) _renderHumedadInCard(lote, _climaCache[cKey], pair[0], pair[1]);
+        });
           }
         }).catch(function() {});
       }
@@ -2191,7 +2255,7 @@
     }
 
     try {
-      var [omData, nasaProps, ensoResult, hydricAuto] = await Promise.all([
+      var [omData, nasaProps, ensoResult, hydricAuto, omSoilCls] = await Promise.all([
         window.amOpenMeteo.fetchJson('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
           '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,soil_temperature_0cm,' +
           'soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
@@ -2206,10 +2270,11 @@
         (window.ENSO && typeof window.ENSO.getFaseENSO === 'function'
           ? window.ENSO.getFaseENSO().catch(function() { return null; })
           : Promise.resolve(null)),
-        _fetchHydricAutomation(loteId)
+        _fetchHydricAutomation(loteId),
+        _fetchOpenMeteoSoilClass(coords)
       ]);
 
-      var result = { om: omData, nasa: nasaProps, enso: ensoResult, hydric:hydricAuto };
+      var result = { om: omData, nasa: nasaProps, enso: ensoResult, hydric:hydricAuto, omSoilClass:omSoilCls };
       _hubDataCache[cacheKey] = result;
       if (!document.getElementById('dl-hub-datos-' + loteId)) return; // user navigated away
       _renderHubDatos(el, result, loteId);
@@ -2232,7 +2297,7 @@
     var tSuelo = cur.soil_temperature_0cm != null ? cur.soil_temperature_0cm.toFixed(1) + '°C' : '—';
     var loteHum = getLote(loteId);
     var et0Numero = day.et0_fao_evapotranspiration && day.et0_fao_evapotranspiration[0];
-    var curHidrico = _applyHydricBias(cur, data.hydric);
+    var curHidrico = _applyHydricBias(cur, data.hydric, loteHum, data.omSoilClass);
     var perfilHum = _soilProfileForLote(loteHum, curHidrico, et0Numero);
     var outlookHum = _buildWaterOutlook(loteHum, om, data.hydric);
     _actualizarWidgetHidricoActual(loteId, perfilHum, outlookHum);

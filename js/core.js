@@ -181,6 +181,104 @@ function amSoilAtDepth(sg, top, bottom) {
   return Object.keys(out).length ? out : sg;
 }
 
+// ── RECONCILIACIÓN TEXTURAL OPEN-METEO (ECMWF HTESSEL) ──
+// Open-Meteo devuelve humedad volumétrica simulada en la clase textural interna
+// de la grilla (~9 km, ECMWF HTESSEL). Cuando esa textura difiere de la del lote
+// (ej. píxel arenoso ECMWF sobre un Molisol/Vertisol real), comparar θ crudo
+// contra PMP/CC del lote genera falsos críticos (ej. 4%) o falsos excesos.
+// Mapeamos el índice relativo del modelo (SWI) a la curva real del lote.
+const AM_OPENMETEO_SOIL_CLASSES = [
+  { id: 'coarse',      label: 'Arenoso (grilla C1)',       pwp: 0.059, cap: 0.242, sat: 0.403 },
+  { id: 'medium',      label: 'Franco (grilla C2)',        pwp: 0.151, cap: 0.346, sat: 0.439 },
+  { id: 'medium_fine', label: 'Franco-limoso (grilla C3)', pwp: 0.133, cap: 0.382, sat: 0.430 },
+  { id: 'fine',        label: 'Arcilloso (grilla C4)',     pwp: 0.279, cap: 0.448, sat: 0.520 },
+  { id: 'very_fine',   label: 'Muy arcilloso (grilla C5)', pwp: 0.335, cap: 0.541, sat: 0.614 },
+];
+
+function amInferOpenMeteoSoilClass(hourly) {
+  if (!hourly || typeof hourly !== 'object') return null;
+  function sampleSorted(arr) {
+    if (!Array.isArray(arr) || !arr.length) return [];
+    const step = arr.length > 300 ? 6 : 1;
+    const out = [];
+    for (let i = 0; i < arr.length; i += step) {
+      const v = amSoilWaterNormalizeTheta(arr[i]);
+      if (v != null) out.push(v);
+    }
+    return out.sort((a, b) => a - b);
+  }
+  const a39 = sampleSorted(hourly.soil_moisture_3_to_9cm);
+  const a927 = sampleSorted(hourly.soil_moisture_9_to_27cm);
+  const a2781 = sampleSorted(hourly.soil_moisture_27_to_81cm);
+  if (a927.length < 8 || a2781.length < 8) return null;
+
+  const pctAt = (a, p) => a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * p)))];
+  const max39 = a39.length ? a39[a39.length - 1] : pctAt(a927, 0.95);
+  const p95_927 = pctAt(a927, 0.95);
+  const p95_2781 = pctAt(a2781, 0.95);
+  const min927 = a927[0];
+  const min2781 = a2781[0];
+  const obsCap = Math.max(p95_927, p95_2781);
+  const obsMin = Math.min(min927, min2781);
+
+  let best = AM_OPENMETEO_SOIL_CLASSES[1];
+  let bestScore = Infinity;
+  for (let i = 0; i < AM_OPENMETEO_SOIL_CLASSES.length; i++) {
+    const c = AM_OPENMETEO_SOIL_CLASSES[i];
+    let err = 0;
+    if (p95_2781 > c.cap * 1.07) err += Math.pow((p95_2781 - c.cap) * 4, 2);
+    if (max39 > c.sat * 1.03) err += Math.pow((max39 - c.sat) * 4, 2);
+    if (min2781 < c.pwp - 0.025) err += Math.pow((c.pwp - min2781) * 4.5, 2);
+    if (min927 < c.pwp - 0.035) err += Math.pow((c.pwp - min927) * 3.5, 2);
+    if (obsMin > c.cap) err += 2;
+    err += Math.pow(obsCap - c.cap, 2) * 1.4;
+    err += Math.pow(max39 - c.sat, 2) * 0.45;
+    if (err < bestScore) { bestScore = err; best = c; }
+  }
+  return {
+    id: best.id,
+    label: best.label,
+    pwp: best.pwp,
+    cap: best.cap,
+    sat: best.sat,
+    samples: a927.length,
+  };
+}
+
+function amReconcileOpenMeteoSoilMoisture(cur, soilClass, suelo, sg) {
+  if (!cur || !soilClass || !Number.isFinite(soilClass.cap) || !Number.isFinite(soilClass.pwp)) {
+    return { current: cur, reconciled: false, modelClass: null };
+  }
+  const spanModel = soilClass.cap - soilClass.pwp;
+  if (spanModel < 0.04) return { current: cur, reconciled: false, modelClass: soilClass };
+
+  const baseU = amSoilWaterThresholds(suelo, sg);
+  const diffCap = Math.abs(soilClass.cap - baseU.cc);
+  const diffPwp = Math.abs(soilClass.pwp - baseU.pmp);
+  if (diffCap < 0.045 && diffPwp < 0.035) {
+    return { current: cur, reconciled: false, modelClass: soilClass };
+  }
+
+  const out = Object.assign({}, cur);
+  const pairs = [
+    ['soil_moisture_3_to_9cm', 3, 9],
+    ['soil_moisture_9_to_27cm', 9, 27],
+    ['soil_moisture_27_to_81cm', 27, 81],
+  ];
+  let changed = false;
+  pairs.forEach(function(p) {
+    const raw = amSoilWaterNormalizeTheta(cur[p[0]]);
+    if (raw == null) return;
+    const sgCapa = (baseU.fuente === 'laboratorio') ? sg : amSoilAtDepth(sg, p[1], p[2]);
+    const uCapa = (baseU.fuente === 'laboratorio') ? baseU : amSoilWaterThresholds(suelo, sgCapa);
+    const swi = Math.max(0, Math.min(1.25, (raw - soilClass.pwp) / spanModel));
+    const mapped = uCapa.pmp + swi * (uCapa.cc - uCapa.pmp);
+    out[p[0]] = Math.max(0.02, Math.min(0.68, Math.round(mapped * 10000) / 10000));
+    changed = true;
+  });
+  return { current: out, reconciled: changed, modelClass: soilClass };
+}
+
 function amSoilWaterProfile(layers, suelo, sg, options) {
   const umbral = amSoilWaterThresholds(suelo, sg);
   const dep = amSoilWaterDepletion(
@@ -508,6 +606,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.amSoilWaterDepletion = amSoilWaterDepletion;
   window.amSoilWaterNormalizeTheta = amSoilWaterNormalizeTheta;
   window.amSoilAtDepth = amSoilAtDepth;
+  window.amInferOpenMeteoSoilClass = amInferOpenMeteoSoilClass;
+  window.amReconcileOpenMeteoSoilMoisture = amReconcileOpenMeteoSoilMoisture;
   window.amSoilWaterProfile = amSoilWaterProfile;
   window.amCropWaterStage = amCropWaterStage;
   window.amRainInfiltrationFactor = amRainInfiltrationFactor;
@@ -517,6 +617,8 @@ document.addEventListener('DOMContentLoaded', () => {
     depletion: amSoilWaterDepletion,
     normalizeTheta: amSoilWaterNormalizeTheta,
     soilAtDepth: amSoilAtDepth,
+    inferOpenMeteoSoilClass: amInferOpenMeteoSoilClass,
+    reconcileOpenMeteoSoilMoisture: amReconcileOpenMeteoSoilMoisture,
     profile: amSoilWaterProfile,
     cropStage: amCropWaterStage,
     infiltration: amRainInfiltrationFactor,

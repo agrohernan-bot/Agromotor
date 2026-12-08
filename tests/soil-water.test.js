@@ -133,6 +133,47 @@ test('pondera propiedades SoilGrids por profundidad', () => {
   assert.equal(Number(capa.da.toFixed(3)), 1.267);
 });
 
+test('reconcilia desacople textural Open-Meteo (píxel arenoso sobre Molisol como El Coco)', () => {
+  const ctx = loadCore();
+  // Serie 60 días típica de Concordia (ECMWF C1 coarse)
+  const makeSeries = (min, max) => Array.from({ length: 30 }, (_, i) => min + (max - min) * (i / 29));
+  const cls = ctx.amInferOpenMeteoSoilClass({
+    soil_moisture_3_to_9cm: makeSeries(0.02, 0.30),
+    soil_moisture_9_to_27cm: makeSeries(0.11, 0.265),
+    soil_moisture_27_to_81cm: makeSeries(0.158, 0.220),
+  });
+  assert.ok(cls);
+  assert.equal(cls.id, 'coarse');
+
+  const rawCur = {
+    soil_moisture_3_to_9cm: 0.102,
+    soil_moisture_9_to_27cm: 0.117,
+    soil_moisture_27_to_81cm: 0.160,
+  };
+  const sgMolisol = { sand: 30, clay: 28, soc: 18 };
+  const rec = ctx.amReconcileOpenMeteoSoilMoisture(rawCur, cls, 'Molisol', sgMolisol);
+  assert.equal(rec.reconciled, true);
+
+  const perfil = ctx.amSoilWaterProfile([
+    { theta: rec.current.soil_moisture_3_to_9cm, depthCm: 6 },
+    { theta: rec.current.soil_moisture_9_to_27cm, depthCm: 18 },
+    { theta: rec.current.soil_moisture_27_to_81cm, depthCm: 54 },
+  ], 'Molisol', sgMolisol);
+
+  // En vez de caer falsamente a ~4%, refleja ~47% coherente con el índice relativo del perfil
+  assert.ok(perfil.pct >= 40 && perfil.pct <= 55, `esperado 40-55%, dio ${perfil.pct}`);
+  assert.ok(perfil.aguaUtilMm >= 45);
+});
+
+test('no altera theta cuando la grilla Open-Meteo coincide con la textura del lote', () => {
+  const ctx = loadCore();
+  const mediumCls = { id: 'medium', label: 'Franco (grilla C2)', pwp: 0.151, cap: 0.346, sat: 0.439 };
+  const rawCur = { soil_moisture_3_to_9cm: 0.24, soil_moisture_9_to_27cm: 0.26, soil_moisture_27_to_81cm: 0.28 };
+  const rec = ctx.amReconcileOpenMeteoSoilMoisture(rawCur, mediumCls, 'Molisol', { sand: 35, clay: 25, soc: 16 });
+  assert.equal(rec.reconciled, false);
+  assert.equal(rec.current.soil_moisture_27_to_81cm, 0.28);
+});
+
 test('autonomia usa inicio de estres y ETc del cultivo', () => {
   const ctx = loadCore();
   const perfil = {

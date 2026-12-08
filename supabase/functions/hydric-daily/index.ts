@@ -290,6 +290,65 @@ function groupHydricEvents(events: HydricEvent[]) {
   return out
 }
 
+const HTESSEL_CLASSES = [
+  { id: 'coarse',      pwp: 0.059, cap: 0.242, sat: 0.403 },
+  { id: 'medium',      pwp: 0.151, cap: 0.346, sat: 0.439 },
+  { id: 'medium_fine', pwp: 0.133, cap: 0.382, sat: 0.430 },
+  { id: 'fine',        pwp: 0.279, cap: 0.448, sat: 0.520 },
+  { id: 'very_fine',   pwp: 0.335, cap: 0.541, sat: 0.614 },
+]
+
+function inferHteselClass(hourly: Json) {
+  const sample = (arr: unknown) => {
+    if (!Array.isArray(arr) || !arr.length) return [] as number[]
+    const step = arr.length > 300 ? 6 : 1
+    const out: number[] = []
+    for (let i = 0; i < arr.length; i += step) {
+      const v = num(arr[i])
+      if (v != null && v >= 0 && v <= 0.8) out.push(v)
+    }
+    return out.sort((a, b) => a - b)
+  }
+  const a39 = sample(hourly.soil_moisture_3_to_9cm)
+  const a927 = sample(hourly.soil_moisture_9_to_27cm)
+  const a2781 = sample(hourly.soil_moisture_27_to_81cm)
+  if (a927.length < 8 || a2781.length < 8) return null
+  const pctAt = (a: number[], p: number) => a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * p)))]
+  const max39 = a39.length ? a39[a39.length - 1] : pctAt(a927, 0.95)
+  const p95_927 = pctAt(a927, 0.95)
+  const p95_2781 = pctAt(a2781, 0.95)
+  const min927 = a927[0]
+  const min2781 = a2781[0]
+  const obsCap = Math.max(p95_927, p95_2781)
+  const obsMin = Math.min(min927, min2781)
+  let best = HTESSEL_CLASSES[1], bestScore = Infinity
+  for (const c of HTESSEL_CLASSES) {
+    let err = 0
+    if (p95_2781 > c.cap * 1.07) err += Math.pow((p95_2781 - c.cap) * 4, 2)
+    if (max39 > c.sat * 1.03) err += Math.pow((max39 - c.sat) * 4, 2)
+    if (min2781 < c.pwp - 0.025) err += Math.pow((c.pwp - min2781) * 4.5, 2)
+    if (min927 < c.pwp - 0.035) err += Math.pow((c.pwp - min927) * 3.5, 2)
+    if (obsMin > c.cap) err += 2
+    err += Math.pow(obsCap - c.cap, 2) * 1.4
+    err += Math.pow(max39 - c.sat, 2) * 0.45
+    if (err < bestScore) { bestScore = err; best = c }
+  }
+  return best
+}
+
+function reconcileTextureLayers(layers: Layers, cls: { pwp:number; cap:number } | null, thresholds: { cc:number; pmp:number }): Layers {
+  if (!cls) return layers
+  const span = cls.cap - cls.pwp
+  if (span < 0.04) return layers
+  if (Math.abs(cls.cap - thresholds.cc) < 0.045 && Math.abs(cls.pwp - thresholds.pmp) < 0.035) return layers
+  const mapVal = (v: number | null) => {
+    if (v == null) return null
+    const swi = Math.max(0, Math.min(1.25, (v - cls.pwp) / span))
+    return Math.max(0.02, Math.min(0.68, thresholds.pmp + swi * (thresholds.cc - thresholds.pmp)))
+  }
+  return { sm39: mapVal(layers.sm39), sm927: mapVal(layers.sm927), sm2781: mapVal(layers.sm2781) }
+}
+
 async function fetchOpenMeteo(lat: number, lon: number) {
   const url = new URL('https://api.open-meteo.com/v1/forecast')
   url.searchParams.set('latitude', lat.toFixed(5))
@@ -300,6 +359,7 @@ async function fetchOpenMeteo(lat: number, lon: number) {
     'soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm')
   url.searchParams.set('daily',
     'et0_fao_evapotranspiration,precipitation_probability_max,precipitation_sum,temperature_2m_max,temperature_2m_min')
+  url.searchParams.set('past_days', '60')
   url.searchParams.set('forecast_days', '16')
   url.searchParams.set('timezone', 'auto')
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -401,10 +461,11 @@ Deno.serve(async (req) => {
         }
 
         const bias = (calibration?.bias_layers || {}) as Json
-        const currentCalibrated = applyBias(current, bias)
+        const thresholds = soilThresholds(data)
+        const modelCls = inferHteselClass((api.hourly || {}) as Json)
+        const currentCalibrated = reconcileTextureLayers(applyBias(current, bias), modelCls, thresholds)
         const loteEvents = eventsByLote.get(key) || new Map<string, number>()
         const days = compactForecast(api, data, bias, loteEvents)
-        const thresholds = soilThresholds(data)
         const currentProfile = addIrrigationToProfile(
           profilePct(currentCalibrated, thresholds),
           Math.max(0, loteEvents.get(today) || 0),
