@@ -827,3 +827,169 @@ select {
     padding-left: 0;
   }
 }
+
+/* ── Etapa A: Barra de Fecha Probable + Badges de Modalidad (1ª / 2ª / Tardío / Cerrada) ── */
+.sc-fecha-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: .7rem 1.2rem;
+  background: rgba(255, 255, 255, .028);
+  border-bottom: 1px solid rgba(237, 224, 196, .08);
+}
+.sc-modo-tabs {
+  display: inline-flex;
+  background: rgba(0, 0, 0, .28);
+  border: 1px solid rgba(237, 224, 196, .12);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+.sc-modo-btn {
+  background: transparent;
+  border: none;
+  color: rgba(237, 224, 196, .6);
+  font-family: inherit;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: .34rem .72rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.sc-modo-btn.active {
+  background: rgba(109, 191, 130, .2);
+  color: #A8E6BB;
+  box-shadow: inset 0 0 0 1px rgba(109, 191, 130, .4);
+}
+.sc-fecha-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+.sc-fecha-lbl {
+  font-size: .72rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .72);
+}
+.dl-page .sc-fprob-inp {
+  width: 142px !important;
+  max-width: 150px !important;
+  padding: .28rem .5rem !important;
+  font-size: .76rem !important;
+}
+.sc-fquick {
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(237, 224, 196, .14);
+  color: rgba(237, 224, 196, .74);
+  border-radius: 7px;
+  padding: .26rem .56rem;
+  font-size: .7rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.sc-fquick:hover,
+.sc-fquick.active {
+  background: rgba(200, 162, 85, .18);
+  border-color: rgba(200, 162, 85, .45);
+  color: #F4D694;
+}
+.sc-fecha-hint {
+  font-size: .72rem;
+  color: rgba(237, 224, 196, .58);
+}
+
+.sc-mod-badge {
+  font-size: .62rem;
+  font-weight: 800;
+  padding: .1rem .48rem;
+  border-radius: 999px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.sc-mod-primera    { background: rgba(109, 191, 130, .16); color: #8DD8A0; border: 1px solid rgba(109, 191, 130, .35); }
+.sc-mod-temprana   { background: rgba(91, 155, 240, .16); color: #8AC0FF; border: 1px solid rgba(91, 155, 240, .35); }
+.sc-mod-segunda    { background: rgba(79, 195, 247, .16); color: #7DD3FC; border: 1px solid rgba(79, 195, 247, .38); }
+.sc-mod-tardia     { background: rgba(216, 177, 91, .18); color: #F4D694; border: 1px solid rgba(216, 177, 91, .42); }
+.sc-mod-muy-tardia { background: rgba(232, 160, 64, .18); color: #F5B869; border: 1px solid rgba(232, 160, 64, .42); }
+.sc-mod-cerrada    { background: rgba(224, 99, 66, .18); color: #F5896B; border: 1px solid rgba(224, 99, 66, .45); }
+
+.sc-row-wrap.sc-row-cerrada {
+  opacity: .62;
+}
+.sc-pill-dias {
+  color: #A8E6BB !important;
+  border-color: rgba(109, 191, 130, .28) !important;
+}
+.sc-pill-warn {
+  color: #F5B869 !important;
+  background: rgba(232, 160, 64, .12) !important;
+  border-color: rgba(232, 160, 64, .34) !important;
+}
+
+/* ── Etapa B: Banner de Fin de Ciclo + Modal de Cierre de Campaña & Mapa de Rinde ── */
+.dl-cierre-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  flex-wrap: wrap;
+  padding: .85rem 1.05rem;
+  margin-bottom: 1rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(216, 177, 91, .18) 0%, rgba(42, 109, 78, .18) 100%);
+  border: 1.5px solid rgba(216, 177, 91, .45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+.dl-cierre-banner-card {
+  margin: .45rem 0 .2rem;
+  padding: .48rem .6rem;
+  border-radius: 9px;
+  background: rgba(216, 177, 91, .14);
+  border: 1px solid rgba(216, 177, 91, .38);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  font-size: .68rem;
+  color: #F4D694;
+}
+.dl-cierre-btn {
+  background: linear-gradient(135deg, #2A6D4E, #1E4D2B);
+  color: #fff;
+  border: 1px solid rgba(109, 191, 130, .5);
+  border-radius: 8px;
+  padding: .4rem .82rem;
+  font-size: .76rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+.dl-cierre-btn-sec {
+  background: rgba(255, 255, 255, .07);
+  color: rgba(237, 224, 196, .82);
+  border: 1px solid rgba(237, 224, 196, .2);
+  border-radius: 8px;
+  padding: .4rem .72rem;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.am-cierre-drop {
+  border: 1.5px dashed rgba(109, 191, 130, .45);
+  border-radius: 12px;
+  padding: .85rem;
+  text-align: center;
+  background: rgba(109, 191, 130, .06);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.am-cierre-drop:hover {
+  background: rgba(109, 191, 130, .12);
+  border-color: rgba(109, 191, 130, .75);
+}

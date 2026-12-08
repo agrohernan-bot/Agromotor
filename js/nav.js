@@ -738,7 +738,7 @@ document.addEventListener('DOMContentLoaded', function() {
           if (el.style && el.style.display === 'flex') el.style.display = 'none';
         }
       });
-      ['dl-recuperacion-modal', 'am-ot-modal', 'am-ot-print-modal'].forEach(function(id) {
+      ['dl-recuperacion-modal', 'am-ot-modal', 'am-ot-print-modal', 'am-cierre-modal'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });

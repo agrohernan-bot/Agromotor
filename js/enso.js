@@ -305,7 +305,11 @@ function renderENSOMonthlyOutlook(options) {
     var esCritico = critSeason && String(r.season || '').toUpperCase() === critSeason;
     var shortLbl = String(r.label || r.season || '').replace(/-/g, '·');
     var prevYear = idx > 0 ? rows[idx - 1].year : null;
-    var crossYear = (r.season === 'NDJ' || r.season === 'DJF') ? (String(r.year).slice(-2) + '/' + String(r.year + 1).slice(-2)) : ("'" + String(r.year || '').slice(-2));
+    var crossYear = r.season === 'NDJ'
+      ? (String(r.year).slice(-2) + '/' + String(r.year + 1).slice(-2))
+      : r.season === 'DJF'
+        ? (String(r.year - 1).slice(-2) + '/' + String(r.year).slice(-2))
+        : ("'" + String(r.year || '').slice(-2));
     var showYr = idx === 0 || r.year !== prevYear;
     var tooltip = (r.label || r.season) + ' ' + r.year + ' — ' + ensoLabelFase(fase) + ' ' + r.confianza + '% (Niña ' + nina + '% · Neutro ' + neutro + '% · Niño ' + nino + '%)';
 

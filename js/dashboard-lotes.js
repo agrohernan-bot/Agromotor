@@ -678,6 +678,9 @@
     if (typeof window.amRadarEvaluarLote === 'function' && typeof window.amRadarBadgeHtml === 'function') {
       html += '<div id="dl-radar-badge-' + esc(lote.id) + '">' + window.amRadarBadgeHtml(window.amRadarEvaluarLote(lote)) + '</div>';
     }
+    if (typeof window.amRenderBannerFinCiclo === 'function') {
+      html += window.amRenderBannerFinCiclo(lote, 'card');
+    }
 
     // Cuerpo de la card: datos de suelo/clima siempre que estén disponibles;
     // cultivo/fecha/fenología solo aparecen una vez planificado.
@@ -787,6 +790,9 @@
 
     // Acciones rápidas del lote
     html +=   '<div class="dl-hub-acciones">';
+    if (d.cultivo || (d.siembraRealizada && (d.siembraRealizada.verano || d.siembraRealizada.invierno))) {
+      html += '<button class="dl-hub-accion" onclick="window.amAbrirModalCierreCampana&&window.amAbrirModalCierreCampana(\'' + esc(loteId) + '\')" title="Registrar cosecha y cerrar campaña">🏁 Cerrar campaña</button>';
+    }
     html +=     '<button class="dl-hub-accion" onclick="window.dlAbrirModulo(\'asistente\',\'' + esc(loteId) + '\')" title="Consultar al Asistente IA sobre este lote">🤖 Asistente IA</button>';
     html +=     '<button class="dl-hub-accion" onclick="window.dlEditarLote(\'' + esc(loteId) + '\')" title="Editar lote">✎ Editar</button>';
     html +=     '<button class="dl-hub-accion dl-hub-accion-danger" onclick="window.dlEliminarLote(\'' + esc(loteId) + '\')" title="Eliminar lote">🗑 Eliminar</button>';
@@ -794,6 +800,7 @@
     html += '</div>';
 
     // 3 botones grandes
+    if (typeof window.amRenderBannerFinCiclo === 'function') html += window.amRenderBannerFinCiclo(lote, 'banner');
     html += '<div class="dl-hub-grid">';
     Object.keys(SECCIONES).forEach(function (key) {
       var s = SECCIONES[key];
@@ -802,6 +809,7 @@
     });
     html += '</div>';
     if (typeof window.amOTRenderPanelLote === 'function') html += window.amOTRenderPanelLote(lote);
+    if (typeof window.amRenderResumenUltimaCosecha === 'function') html += window.amRenderResumenUltimaCosecha(lote);
 
     html += '</div>'; // .dl-page
     return html;
@@ -1008,6 +1016,7 @@
 
     // Widgets contextuales según sección
     if (secKey === 'monitoreo') {
+      if (typeof window.amRenderBannerFinCiclo === 'function') html += window.amRenderBannerFinCiclo(lote, 'banner');
       html += renderPreSiembraWidget(lote, loteId);
       html += renderFenologiaMonitoreo(lote);
       if (typeof window.amRendimientoRenderCompacto === 'function') html += window.amRendimientoRenderCompacto();

@@ -273,8 +273,224 @@
     return { pts:pts, label:'ROI proyectado (campo propio): ' + rentabilidad.toFixed(0) + '%' + (rentabilidad >= 60 ? ' (Muy bueno ✓)' : rentabilidad >= 35 ? ' (Bueno)' : ' (Ajustado)') };
   }
 
+  // ── Modalidad agronómica real por fecha probable (1ª / 2ª / Tardío / Cerrada) ──
+  function _getVentanasCultivo(cultivo, zona) {
+    var CV = (typeof window.CV_ZONAS !== 'undefined') ? window.CV_ZONAS : null;
+    if (CV && CV[zona] && CV[zona].cultivos && CV[zona].cultivos[cultivo]) {
+      return CV[zona].cultivos[cultivo].ventana;
+    }
+    return (VENTANAS_EXTRA[zona] && VENTANAS_EXTRA[zona][cultivo]) || null;
+  }
+
+  function _diasRestantesEnVentana(mes0, dia, v) {
+    if (!v || !v.ini || !v.fin) return null;
+    var doyAct = mes0 * 31 + dia;
+    var doyFin = v.fin.mes * 31 + v.fin.dia;
+    if (v.ini.mes > v.fin.mes) {
+      if (mes0 <= v.fin.mes) return Math.max(0, doyFin - doyAct);
+      return Math.max(0, (12 * 31 + doyFin) - doyAct);
+    }
+    return Math.max(0, doyFin - doyAct);
+  }
+
+  function evaluarModalidadFecha(cultivo, zona, fechaISO, tieneFina, modoCampana) {
+    var ventanas = _getVentanasCultivo(cultivo, zona);
+    var ventanaIdeal = obtenerVentanaIdeal(cultivo, zona, tieneFina);
+    var base = {
+      modalidad: tieneFina ? '2ª época' : '1ª época',
+      badge: tieneFina ? '2ª época' : '1ª época',
+      clase: tieneFina ? 'segunda' : 'primera',
+      ptsFecha: tieneFina ? 18 : 20,
+      factorRend: tieneFina ? 0.82 : 1.0,
+      factorCosto: tieneFina ? 0.90 : 1.0,
+      perdidaDiaKg: 0,
+      diasRestantes: null,
+      alertaChicharrita: false,
+      cerrada: false,
+      ventanaTexto: ventanaIdeal || '',
+      notaAgro: tieneFina ? 'Doble cultivo post-fina: ajustar GM y densidad.' : 'Siembra en ventana óptima de primera época.'
+    };
+    if (modoCampana === 'campana' || !fechaISO || !ventanas) {
+      return base;
+    }
+
+    var p = String(fechaISO).split('-');
+    var mes = parseInt(p[1], 10); // 1-12
+    var mes0 = mes - 1;           // 0-11 (igual que getMonth() y parsearVentana())
+    var dia = parseInt(p[2], 10);
+    if (isNaN(mes) || isNaN(dia)) return base;
+
+    var vTemp = parsearVentana(ventanas.temprana);
+    var vPrim = parsearVentana(ventanas.primera);
+    var vSeg  = parsearVentana(ventanas.segunda);
+    var vTard = parsearVentana(ventanas.tardia);
+
+    var enTemp = vTemp && enVentana(mes0, dia, vTemp);
+    var enPrim = vPrim && enVentana(mes0, dia, vPrim);
+    var enSeg  = vSeg  && enVentana(mes0, dia, vSeg);
+    var enTard = vTard && enVentana(mes0, dia, vTard);
+
+    var esMaiz    = cultivo === 'Maíz';
+    var esSoja    = cultivo === 'Soja';
+    var esSorgo   = cultivo === 'Sorgo';
+    var esGirasol = cultivo === 'Girasol';
+    var zonaChich = zona === 'nea' || zona === 'noa' || zona === 'pampeana_norte';
+
+    // Maíz tardío / de 2ª (dic–ene en Argentina: estrategia defensiva real)
+    if (esMaiz && (enTard || enSeg || (mes === 12 || (mes === 1 && dia <= 15)))) {
+      var esDicEne = (mes === 12 || (mes === 1 && dia <= 15));
+      var modM = tieneFina ? 'Maíz de 2ª' : (esDicEne ? 'Maíz tardío' : 'Maíz 2ª / tardío');
+      var diasR = _diasRestantesEnVentana(mes0, dia, vTard || vSeg || { ini:{mes:11,dia:1}, fin:{mes:0,dia:15} });
+      return {
+        modalidad: modM,
+        badge: modM,
+        clase: 'tardia',
+        ptsFecha: esDicEne ? (tieneFina ? 17 : 18) : 16,
+        factorRend: tieneFina ? 0.84 : (esDicEne ? 0.90 : 0.93),
+        factorCosto: tieneFina ? 0.92 : 0.95,
+        perdidaDiaKg: esDicEne ? 45 : 20,
+        diasRestantes: diasR,
+        alertaChicharrita: zonaChich,
+        cerrada: false,
+        ventanaTexto: ventanas.tardia || ventanas.segunda || '1-dic al 15-ene',
+        notaAgro: 'Floración en feb/mar (escapa al golpe de calor de ene, mayor estabilidad hídrica)' + (zonaChich ? ' · ⚠️ Monitorear chicharrita (Dalbulus maidis) y elegir híbrido tolerante.' : '.')
+      };
+    }
+
+    // Soja de 2ª / tardía
+    if (esSoja && (enSeg || enTard || (mes === 12 || mes === 1))) {
+      var muyTardia = (mes === 1 && dia > 15) || enTard;
+      var modS = tieneFina ? 'Soja de 2ª' : (muyTardia ? 'Soja muy tardía' : 'Soja tardía');
+      var diasRS = _diasRestantesEnVentana(mes0, dia, muyTardia ? vTard : (vSeg || vTard));
+      return {
+        modalidad: modS,
+        badge: modS,
+        clase: muyTardia ? 'muy-tardia' : 'segunda',
+        ptsFecha: muyTardia ? 8 : (tieneFina ? 18 : 16),
+        factorRend: muyTardia ? 0.66 : (tieneFina ? 0.78 : 0.85),
+        factorCosto: tieneFina ? 0.86 : 0.94,
+        perdidaDiaKg: muyTardia ? 35 : 28,
+        diasRestantes: diasRS,
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: (muyTardia ? ventanas.tardia : ventanas.segunda) || ventanaIdeal,
+        notaAgro: muyTardia
+          ? 'Techo de rinde muy acotado por fotoperíodo corto: subir densidad y usar GM intermedio-largo.'
+          : (tieneFina ? 'Doble cultivo sobre rastrojo de fina: menor costo de barbecho · −28 kg/ha por día de atraso.' : 'Menor potencial que 1ª pero buena estabilidad; cuidar fecha de cierre antes del 15-ene.')
+      };
+    }
+
+    // Sorgo tardío / 2ª
+    if (esSorgo && (enSeg || enTard)) {
+      var modSo = tieneFina ? 'Sorgo de 2ª' : 'Sorgo tardío';
+      return {
+        modalidad: modSo,
+        badge: modSo,
+        clase: 'tardia',
+        ptsFecha: enSeg ? 17 : 11,
+        factorRend: enSeg ? 0.88 : 0.74,
+        factorCosto: 0.94,
+        perdidaDiaKg: 30,
+        diasRestantes: _diasRestantesEnVentana(mes0, dia, enSeg ? vSeg : vTard),
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: (enSeg ? ventanas.segunda : ventanas.tardia) || ventanaIdeal,
+        notaAgro: 'Mantiene ventana abierta y alta tolerancia al estrés térmico; vigilar pulgón amarillo en floración.'
+      };
+    }
+
+    // Girasol 2ª / tardío
+    if (esGirasol && (enSeg || enTard)) {
+      return {
+        modalidad: enTard ? 'Girasol tardío' : 'Girasol 2ª',
+        badge: enTard ? 'Girasol tardío' : 'Girasol 2ª',
+        clase: enTard ? 'muy-tardia' : 'segunda',
+        ptsFecha: enTard ? 9 : 13,
+        factorRend: enTard ? 0.72 : 0.84,
+        factorCosto: 0.96,
+        perdidaDiaKg: 18,
+        diasRestantes: _diasRestantesEnVentana(mes0, dia, enTard ? vTard : vSeg),
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: (enTard ? ventanas.tardia : ventanas.segunda) || ventanaIdeal,
+        notaAgro: 'Mayor presión de enfermedades de capítulo (Phomopsis/Sclerotinia) y menor porcentaje de aceite.'
+      };
+    }
+
+    // Ventana 1ª época (cualquier cultivo, sin conflicto con fina)
+    if (enPrim && !tieneFina) {
+      return {
+        modalidad: '1ª época',
+        badge: '1ª época',
+        clase: 'primera',
+        ptsFecha: 20,
+        factorRend: 1.0,
+        factorCosto: 1.0,
+        perdidaDiaKg: 0,
+        diasRestantes: _diasRestantesEnVentana(mes0, dia, vPrim),
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: ventanas.primera || ventanaIdeal,
+        notaAgro: 'Ventana óptima de 1ª época: máximo potencial de rendimiento.'
+      };
+    }
+
+    // Siembra temprana
+    if (enTemp && !tieneFina) {
+      return {
+        modalidad: 'Temprana',
+        badge: 'Temprana',
+        clase: 'temprana',
+        ptsFecha: 14,
+        factorRend: 0.94,
+        factorCosto: 1.0,
+        perdidaDiaKg: 0,
+        diasRestantes: _diasRestantesEnVentana(mes0, dia, vTemp),
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: ventanas.temprana || ventanaIdeal,
+        notaAgro: 'Siembra temprana: vigilar temperatura de suelo y riesgo de heladas tardías.'
+      };
+    }
+
+    // Cultivos de invierno en 2ª / tardía
+    if (enSeg || enTard) {
+      var esT = !!enTard && !enSeg;
+      return {
+        modalidad: esT ? 'Tardía (ciclo corto)' : '2ª época',
+        badge: esT ? 'Tardía' : '2ª época',
+        clase: esT ? 'muy-tardia' : 'segunda',
+        ptsFecha: esT ? 9 : 15,
+        factorRend: esT ? 0.76 : 0.88,
+        factorCosto: 0.96,
+        perdidaDiaKg: 25,
+        diasRestantes: _diasRestantesEnVentana(mes0, dia, esT ? vTard : vSeg),
+        alertaChicharrita: false,
+        cerrada: false,
+        ventanaTexto: (esT ? ventanas.tardia : ventanas.segunda) || ventanaIdeal,
+        notaAgro: esT ? 'Ciclo corto obligado: menor techo y mayor riesgo de golpe de calor en llenado.' : 'Segunda época viable con ciclo intermedio-corto.'
+      };
+    }
+
+    // Ventana cerrada para la fecha elegida
+    return {
+      modalidad: 'Ventana cerrada',
+      badge: '⛔ Cerrada',
+      clase: 'cerrada',
+      ptsFecha: 0,
+      factorRend: 0.55,
+      factorCosto: 1.0,
+      perdidaDiaKg: 0,
+      diasRestantes: 0,
+      alertaChicharrita: false,
+      cerrada: true,
+      ventanaTexto: ventanaIdeal || '',
+      notaAgro: 'Fecha fuera de ventana agronómica para ' + cultivo + ' en esta zona (próxima ventana: ' + (ventanaIdeal || 'próxima campaña') + ').'
+    };
+  }
+
   // ── Cálculo de métricas económicas ───────────────────
-  function calcEconomia(cultivo, aguaMm, fase, pctAgua) {
+  function calcEconomia(cultivo, aguaMm, fase, pctAgua, modInfo) {
     var e = ECON[cultivo];
     if (!e) return null;
     var factorAgua = aguaMm > 0
@@ -286,8 +502,12 @@
       else if (/niña|nina/i.test(fase)) ensoAdj = e.ensoNina;
     }
     var factorEnso = 1 + ensoAdj / 100;
-    var rendEstim = (e.rendBase + (e.rendOpt - e.rendBase) * factorAgua) * factorEnso;
-    rendEstim = Math.max(e.rendBase * 0.45, Math.round(rendEstim * 10) / 10);
+    var fModRend  = (modInfo && modInfo.factorRend)  || 1.0;
+    var fModCosto = (modInfo && modInfo.factorCosto) || 1.0;
+
+    var rendBase1ra = (e.rendBase + (e.rendOpt - e.rendBase) * factorAgua) * factorEnso;
+    var rendEstim = Math.max(e.rendBase * 0.38, Math.round(rendBase1ra * fModRend * 10) / 10);
+    var costoAjust = Math.round(e.costoBase * fModCosto);
 
     var _liveFob = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cultivo) : null;
     var precioDisp = (_liveFob && _liveFob.disponible > 50) ? _liveFob.disponible : e.precioDisp;
@@ -295,9 +515,9 @@
     var gastoCom = e.gastoComTon || 34;
     var precioNetoChacra = Math.max(40, precioDisp - gastoCom);
     var ingresoNeto = rendEstim * precioNetoChacra;
-    var margen = Math.round(ingresoNeto - e.costoBase);
-    var peTha = precioNetoChacra > 0 ? (e.costoBase / precioNetoChacra) : 0;
-    var relacion = precioNetoChacra > 0 ? ((e.costoBase / precioNetoChacra) * 10).toFixed(1) : '—';
+    var margen = Math.round(ingresoNeto - costoAjust);
+    var peTha = precioNetoChacra > 0 ? (costoAjust / precioNetoChacra) : 0;
+    var relacion = precioNetoChacra > 0 ? ((costoAjust / precioNetoChacra) * 10).toFixed(1) : '—';
     return {
       rendEstim:    rendEstim,
       margen:       margen,
@@ -308,29 +528,34 @@
       gastoCom:     gastoCom,
       fuentePrecio: fuentePrecio,
       retencion:    e.retencion,
-      costoBase:    e.costoBase,
+      costoBase:    costoAjust,
     };
   }
 
   // ── Score total ────────────────────────────────────────
-  function calcularScore(cultivo, params, tieneFina) {
+  function calcularScore(cultivo, params, tieneFina, modoCampana) {
+    var modInfo = evaluarModalidadFecha(cultivo, params.zona, params.fechaStr, tieneFina, modoCampana);
     var sFechaReal = calcScoreFecha(cultivo, params.zona, params.fechaStr, tieneFina);
     var sHidro  = calcScoreHidrico(cultivo, params.pctAgua);
     var sEnso   = calcScoreENSO(cultivo,    params.fase);
     var sZona   = calcScoreZona(cultivo,    params.zona);
     var sRot    = calcScoreRotacion(cultivo, params.antecesor);
 
-    var eco     = calcEconomia(cultivo, params.aguaMm, params.fase, params.pctAgua);
+    var eco     = calcEconomia(cultivo, params.aguaMm, params.fase, params.pctAgua, modInfo);
     var rent    = (eco && eco.costoBase > 0) ? (eco.margen / eco.costoBase * 100) : 0;
     var sEco    = calcScoreEconomia(rent);
 
-    // Para el ranking principal asumimos ventana de siembra óptima (20 pts)
-    var totalRanking = 20 + sHidro.pts + sEnso.pts + sZona.pts + sRot.pts + sEco.pts;
+    var ptsVentana = (modoCampana === 'campana') ? 20 : modInfo.ptsFecha;
+    var totalRanking = ptsVentana + sHidro.pts + sEnso.pts + sZona.pts + sRot.pts + sEco.pts;
+    if (modoCampana !== 'campana' && modInfo.cerrada) {
+      totalRanking = Math.min(35, totalRanking);
+    }
 
     return {
       total:     totalRanking,
-      totalReal: sFechaReal.pts + sHidro.pts + sEnso.pts + sZona.pts + sRot.pts + sEco.pts,
+      totalReal: ptsVentana + sHidro.pts + sEnso.pts + sZona.pts + sRot.pts + sEco.pts,
       fecha:     sFechaReal,
+      modInfo:   modInfo,
       hidro:     sHidro,
       enso:      sEnso,
       zona:      sZona,
@@ -354,7 +579,17 @@
 
     var coord      = d.coord   || '';
     var planGrupo  = leerPlanGrupo(d, grupo);
-    var fechaStr   = planGrupo.fechaSiembraConf || planGrupo.fechaSiembraPlan || d.fecha || '';
+    var modoCampana = (d.planificacionSiembra && d.planificacionSiembra[grupo] && d.planificacionSiembra[grupo].modoFecha) || 'actual';
+    var hoyIso = new Date().toISOString().slice(0, 10);
+    var rawFechaPlan = planGrupo.fechaSiembraConf || planGrupo.fechaSiembraPlan || '';
+    // No heredar fechas legacy de otra estación (ej. julio en Gruesa) ni fechas vencidas en modo "actual"
+    var fechaValidaGrupo = rawFechaPlan;
+    if (fechaValidaGrupo && grupo) {
+      var mF = parseInt(String(fechaValidaGrupo).split('-')[1], 10);
+      if (grupo === 'verano' && mF >= 4 && mF <= 7) fechaValidaGrupo = '';
+      if (grupo === 'invierno' && (mF >= 10 || mF <= 1)) fechaValidaGrupo = '';
+    }
+    var fechaStr = fechaValidaGrupo || hoyIso;
     var cultivoAct = planGrupo.cultivo || '';
 
     // Heredar agua útil automáticamente (prioridad: telemetría viva > hydricAutomation > calcKeys manual)
@@ -425,9 +660,12 @@
                   : 'Neutro';
 
     var scored = listaCultivos.map(function (c) {
-      return Object.assign({}, c, { score: calcularScore(c.key, params, tieneFina) });
+      return Object.assign({}, c, { score: calcularScore(c.key, params, tieneFina, modoCampana) });
     });
     scored.sort(function (a, b) {
+      var aCer = a.score.modInfo && a.score.modInfo.cerrada ? 1 : 0;
+      var bCer = b.score.modInfo && b.score.modInfo.cerrada ? 1 : 0;
+      if (aCer !== bCer) return aCer - bCer;
       if (b.score.total !== a.score.total) return b.score.total - a.score.total;
       return ((b.score.eco && b.score.eco.margen) || 0) - ((a.score.eco && a.score.eco.margen) || 0);
     });
@@ -445,6 +683,32 @@
     if (faseLabel)    html += '<span class="sc-chip">🌊 ' + esc(faseLabel) + '</span>';
     html += '<span class="sc-chip">💵 ' + esc(_fobFuente === 'MAGyP FOB' ? 'FOB MAGyP' : 'Precios ref.') + ' · campo propio</span>';
     html +=   '</div>';
+    html += '</div>';
+
+    // Barra interactiva de Fecha Probable de Siembra + Modo (Hoy vs Campaña completa)
+    var addDaysIso = function(n) {
+      var dt = new Date(); dt.setDate(dt.getDate() + n);
+      return dt.toISOString().slice(0, 10);
+    };
+    var lIdBar = esc(lote.id);
+    var gBar = esc(grupo || '');
+    var iso3 = addDaysIso(3), iso15 = addDaysIso(15), iso30 = addDaysIso(30);
+    html += '<div class="sc-fecha-bar">';
+    html +=   '<div class="sc-modo-tabs">';
+    html +=     '<button type="button" class="sc-modo-btn' + (modoCampana !== 'campana' ? ' active' : '') + '" onclick="window.dlSetModoFecha(\'actual\',\'' + lIdBar + '\',\'' + gBar + '\')">📅 Sembrar desde hoy</button>';
+    html +=     '<button type="button" class="sc-modo-btn' + (modoCampana === 'campana' ? ' active' : '') + '" onclick="window.dlSetModoFecha(\'campana\',\'' + lIdBar + '\',\'' + gBar + '\')">🗓️ Simular 1ª época</button>';
+    html +=   '</div>';
+    if (modoCampana !== 'campana') {
+      html += '<div class="sc-fecha-picker-wrap">';
+      html +=   '<label class="sc-fecha-lbl" for="sc-fprob-' + lIdBar + '">Fecha probable:</label>';
+      html +=   '<input type="date" id="sc-fprob-' + lIdBar + '" class="sp-fecha-input sc-fprob-inp" value="' + esc(fechaStr) + '" onchange="window.dlSetFechaProbable(this.value,\'' + lIdBar + '\',\'' + gBar + '\')">';
+      html +=   '<button type="button" class="sc-fquick' + (fechaStr === hoyIso || fechaStr === iso3 ? ' active' : '') + '" onclick="window.dlSetFechaProbable(\'' + iso3 + '\',\'' + lIdBar + '\',\'' + gBar + '\')">Esta semana</button>';
+      html +=   '<button type="button" class="sc-fquick' + (fechaStr === iso15 ? ' active' : '') + '" onclick="window.dlSetFechaProbable(\'' + iso15 + '\',\'' + lIdBar + '\',\'' + gBar + '\')">+15 días</button>';
+      html +=   '<button type="button" class="sc-fquick' + (fechaStr === iso30 ? ' active' : '') + '" onclick="window.dlSetFechaProbable(\'' + iso30 + '\',\'' + lIdBar + '\',\'' + gBar + '\')">+30 días</button>';
+      html += '</div>';
+    } else {
+      html += '<div class="sc-fecha-hint">Comparando potencial completo asumiendo siembra en ventana óptima de 1ª época.</div>';
+    }
     html += '</div>';
 
     // Selector antecesor / Indicador antecesor fijo
@@ -500,27 +764,40 @@
                       : '#E06342';
       var infoId = 'sci-' + c.key + '_' + esc(lote.id);
 
+      var mi = s.modInfo || {};
       var ventanaIdeal = obtenerVentanaIdeal(c.key, zona, tieneFina);
-      var etiquetaVentana = ventanaIdeal ? '📅 Ideal: ' + ventanaIdeal : '';
+      var ventMostrar = (modoCampana !== 'campana' && mi.ventanaTexto) ? mi.ventanaTexto : ventanaIdeal;
+      var etiquetaVentana = ventMostrar ? '📅 Ideal: ' + ventMostrar : '';
       var ensoTag = s.enso.pts >= 9 ? '🌊 ENSO +' : s.enso.pts <= 3 ? '🌊 ENSO −' : '🌊 ENSO =';
       var rotTag  = s.rot.pts >= 9 ? '🔄 Rot. ✓' : s.rot.pts <= 4 ? '🔄 Monocultivo' : '';
       var aguaTag = pctAgua >= 0 ? ('💧 ' + s.hidro.pts + '/15') : '';
+      var esCerrada = modoCampana !== 'campana' && !!mi.cerrada;
 
-      html += '<div class="sc-row-wrap">';
-      html += '<div class="sc-row sc-grid-v2' + (esActivo ? ' sc-row-activa' : '') + (idx === 0 ? ' sc-row-top' : '') + '" onclick="window.dlToggleScoreInfo(\'' + infoId + '\')" title="Clic para ver desglose agronómico y económico">';
+      html += '<div class="sc-row-wrap' + (esCerrada ? ' sc-row-cerrada' : '') + '">';
+      html += '<div class="sc-row sc-grid-v2' + (esActivo ? ' sc-row-activa' : '') + (idx === 0 && !esCerrada ? ' sc-row-top' : '') + '" onclick="window.dlToggleScoreInfo(\'' + infoId + '\')" title="Clic para ver desglose agronómico y económico">';
 
-      // Cultivo + micro-pills de factores
+      // Cultivo + modalidad real (1ª / 2ª / Tardío / Cerrada) + micro-pills
       html += '<div class="sc-cultivo-v2">';
       html +=   '<div class="sc-cultivo-line">';
       html +=     '<span class="sc-emoji">' + c.emoji + '</span>';
       html +=     '<span class="sc-nombre">' + c.label + '</span>';
+      if (mi.badge) html += '<span class="sc-mod-badge sc-mod-' + esc(mi.clase || 'primera') + '">' + esc(mi.badge) + '</span>';
       if (esActivo) html += '<span class="sc-activo-badge">Elegido</span>';
-      if (idx === 0 && !esActivo) html += '<span class="sc-top-badge">★ Mejor opción</span>';
+      if (idx === 0 && !esActivo && !esCerrada) html += '<span class="sc-top-badge">★ Mejor opción</span>';
       html +=     '<span class="sc-detail-cue">▾ detalle</span>';
       html +=   '</div>';
       html +=   '<div class="sc-sub-pills">';
       if (etiquetaVentana) {
         html += '<span class="sc-sub-pill">' + esc(etiquetaVentana) + (tieneFina ? ' <strong style="color:#4fc3f7">(2ª época)</strong>' : ' <strong style="color:#8DD8A0">(1ª época)</strong>') + '</span>';
+      }
+      if (!esCerrada && mi.diasRestantes != null && mi.diasRestantes > 0 && modoCampana !== 'campana') {
+        html += '<span class="sc-sub-pill sc-pill-dias">⏳ ' + mi.diasRestantes + ' d de ventana</span>';
+      }
+      if (mi.perdidaDiaKg > 0 && modoCampana !== 'campana') {
+        html += '<span class="sc-sub-pill">📉 −' + mi.perdidaDiaKg + ' kg/ha·día atraso</span>';
+      }
+      if (mi.alertaChicharrita && modoCampana !== 'campana') {
+        html += '<span class="sc-sub-pill sc-pill-warn">🦟 Vigilar chicharrita</span>';
       }
       if (aguaTag) html += '<span class="sc-sub-pill">' + aguaTag + '</span>';
       if (faseLabel) html += '<span class="sc-sub-pill">' + ensoTag + '</span>';
@@ -568,7 +845,7 @@
       // Panel expandible — desglose completo
       html += '<div class="sc-info-panel" id="' + infoId + '" style="display:none">';
       html +=   '<div class="sc-info-grid">';
-      html +=     '<div class="sc-info-kv"><span class="sc-info-k">📅 Ventana · 20 / 20 pts</span><span class="sc-info-v">' + (fechaStr ? ('Tu fecha (' + fechaStr.split('-').reverse().join('/') + '): ' + s.fecha.pts + '/20 · ' + esc(s.fecha.label)) : 'Asumida en época óptima para comparar cultivos') + '</span></div>';
+      html +=     '<div class="sc-info-kv"><span class="sc-info-k">📅 Modalidad (' + esc(mi.modalidad || '1ª época') + ') · ' + (modoCampana === 'campana' ? 20 : (mi.ptsFecha || 0)) + ' / 20 pts</span><span class="sc-info-v">' + esc(mi.notaAgro || '') + (fechaStr && modoCampana !== 'campana' ? ' · Fecha probable: ' + fechaStr.split('-').reverse().join('/') : '') + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">💧 Agua · ' + s.hidro.pts + ' / 15 pts</span><span class="sc-info-v">' + esc(s.hidro.label) + (pctAgua >= 0 ? ' (' + pctAgua + '% perfil)' : '') + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">🌊 ENSO · ' + s.enso.pts + ' / 10 pts</span><span class="sc-info-v">' + esc(s.enso.label) + '</span></div>';
       html +=     '<div class="sc-info-kv"><span class="sc-info-k">📍 Zona · ' + s.zona.pts + ' / 15 pts</span><span class="sc-info-v">' + esc(s.zona.label) + '</span></div>';
@@ -756,6 +1033,39 @@
     _reabrirSeccion();
   };
 
+  window.dlSetFechaProbable = function (fechaIso, loteId, grupo) {
+    if (!fechaIso) return;
+    var g = grupo || grupoActualFallback();
+    var lote = (window.AM_LOTES || []).find(function (l) { return l.id === loteId; });
+    if (!lote) return;
+    lote.data = lote.data || {};
+    if (g) {
+      lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+      lote.data.planificacionSiembra[g] = lote.data.planificacionSiembra[g] || {};
+      lote.data.planificacionSiembra[g].fechaSiembraPlan = fechaIso;
+      lote.data.planificacionSiembra[g].fechaSiembraConf = '';
+      lote.data.planificacionSiembra[g].modoFecha = 'actual';
+    } else {
+      lote.data.fechaSiembraPlan = fechaIso;
+    }
+    if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
+    _reabrirSeccion();
+  };
+
+  window.dlSetModoFecha = function (modo, loteId, grupo) {
+    var g = grupo || grupoActualFallback();
+    var lote = (window.AM_LOTES || []).find(function (l) { return l.id === loteId; });
+    if (!lote) return;
+    lote.data = lote.data || {};
+    if (g) {
+      lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+      lote.data.planificacionSiembra[g] = lote.data.planificacionSiembra[g] || {};
+      lote.data.planificacionSiembra[g].modoFecha = modo === 'campana' ? 'campana' : 'actual';
+    }
+    if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
+    _reabrirSeccion();
+  };
+
   window.dlSeleccionarCultivo = function (cultivo, loteId, grupo) {
     var lote = (window.AM_LOTES || []).find(function (l) { return l.id === loteId; });
     if (!lote) return;
@@ -765,6 +1075,11 @@
       lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
       lote.data.planificacionSiembra[g] = lote.data.planificacionSiembra[g] || {};
       lote.data.planificacionSiembra[g].cultivo = cultivo;
+      // Sincronizar la fecha probable elegida en el score con Operativa de Siembra
+      var inpF = document.getElementById('sc-fprob-' + loteId);
+      if (inpF && inpF.value && !lote.data.planificacionSiembra[g].fechaSiembraPlan) {
+        lote.data.planificacionSiembra[g].fechaSiembraPlan = inpF.value;
+      }
     } else {
       lote.data.cultivoPlanificacion = cultivo;
     }
@@ -773,5 +1088,7 @@
     if (typeof amToast === 'function') amToast(cultivo + ' seleccionado para planificar', 'ok');
     _reabrirSeccion();
   };
+
+  window.amEvaluarModalidadFecha = evaluarModalidadFecha;
 
 })();

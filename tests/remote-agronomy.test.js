@@ -910,3 +910,113 @@ test('score de cultivos v2 hereda agua viva y ENSO sin pedir carga manual y calc
   // Verificar que Soja ya no se desploma a +224 ni Maíz se infla a +1156
   assert.ok(!html.includes('+USD 1156'), 'Maíz no debe quedar inflado sin flete/comercialización');
 });
+
+test('Etapa A: modalidades dinamicas por fecha probable (Soja 2a, Maiz tardio + chicharrita, Girasol cerrada)', () => {
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    CV_ZONAS: {
+      nea: {
+        label: 'NEA', latMin: -32, latMax: -26,
+        cultivos: {
+          Soja:    { ventana: { primera:'1-oct al 30-nov', segunda:'1-dic al 15-ene', temprana:'15-sep al 30-sep', tardia:'16-ene al 28-feb' } },
+          'Maíz':  { ventana: { primera:'15-sep al 31-oct', segunda:'1-nov al 30-nov', temprana:'1-sep al 14-sep', tardia:'1-dic al 15-dic' } },
+          Girasol: { ventana: { primera:'1-sep al 31-oct', segunda:'1-nov al 30-nov', temprana:'15-ago al 31-ago', tardia:'1-dic al 15-dic' } },
+        }
+      }
+    },
+    document: { getElementById: () => null },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), ctx);
+
+  // 8 de diciembre en NEA: Maíz tardío con alerta chicharrita, Soja de 2ª sobre fina, Girasol cerrada el 22-dic
+  const modMaiz = ctx.amEvaluarModalidadFecha('Maíz', 'nea', '2026-12-08', false, 'actual');
+  assert.equal(modMaiz.modalidad, 'Maíz tardío');
+  assert.equal(modMaiz.alertaChicharrita, true);
+  assert.equal(modMaiz.cerrada, false);
+  assert.ok(modMaiz.factorRend < 1 && modMaiz.factorRend >= 0.85);
+
+  const modSoja2 = ctx.amEvaluarModalidadFecha('Soja', 'nea', '2026-12-08', true, 'actual');
+  assert.equal(modSoja2.modalidad, 'Soja de 2ª');
+  assert.ok(modSoja2.perdidaDiaKg >= 20);
+  assert.ok(modSoja2.factorCosto < 0.95);
+
+  const modGirCer = ctx.amEvaluarModalidadFecha('Girasol', 'nea', '2026-12-22', false, 'actual');
+  assert.equal(modGirCer.cerrada, true);
+  assert.equal(modGirCer.ptsFecha, 0);
+});
+
+test('Etapa B: detector de fin de ciclo, importador de mapa de rendimiento CSV/GeoJSON y cierre de campana con efecto domino', () => {
+  const ls = makeStorage();
+  let saved = 0;
+  let bitacora = [];
+  const siembraVieja = new Date(Date.now() - 175 * 86400000).toISOString().slice(0, 10);
+  const lote = {
+    id: 'l-trigo',
+    nombre: 'Papá Estación Yeruá',
+    data: {
+      cultivo: 'Trigo',
+      fecha: siembraVieja,
+      superficie: 150,
+      siembraRealizada: { invierno: { cultivo: 'Trigo', fecha: siembraVieja } },
+      faseGrupos: { invierno: 'monitoreo' },
+      planificacionSiembra: { invierno: { cultivo: 'Trigo', fechaSiembraPlan: siembraVieja } }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: ls,
+    AM_LOTES: [lote],
+    AM_SESION: { id: 'u-1' },
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { saved++; },
+    amBitacoraAgregar: (e) => { bitacora.push(e); },
+    amToast: () => {},
+    dlRefrescar: () => {},
+    document: { getElementById: () => null },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cierre-campana.js'), 'utf8'), ctx);
+
+  // 1. Detectar fin de ciclo (>= 90%)
+  const fin = ctx.amEvaluarFinDeCiclo(lote);
+  assert.ok(fin && fin.pendiente === true && fin.cultivo === 'Trigo' && fin.pctCiclo === 100);
+
+  // 2. Importar mapa de rendimiento CSV en kg/ha (auto-detecta unidad y arma 3 ambientes)
+  const csv = [
+    'Lat,Lon,DryYield,Moisture',
+    '-31.50,-58.20,3200,13.0',
+    '-31.50,-58.21,3600,13.2',
+    '-31.51,-58.20,4100,13.5',
+    '-31.51,-58.21,4500,13.8',
+    '-31.52,-58.20,5100,14.0',
+    '-31.52,-58.21,5400,14.1'
+  ].join('\n');
+  const mapa = ctx.amParseMapaRendimiento(csv, 'trigo_yerua.csv');
+  assert.equal(mapa.ok, true);
+  assert.equal(mapa.unidadDetectada, 'kg/ha');
+  assert.equal(mapa.puntosValidos, 6);
+  assert.ok(mapa.promedioTha > 4.2 && mapa.promedioTha < 4.4);
+  assert.ok(mapa.zonas.alta.rindeTha > mapa.zonas.baja.rindeTha);
+
+  // 3. Cerrar campaña: archiva, calcula extracción NPK, guarda ambientación, fija antecesor y limpia ciclo viejo
+  const res = ctx.amCerrarCampanaLote('l-trigo', {
+    rindeTha: mapa.promedioTha,
+    humedad: mapa.humedadProm,
+    precioUsdTon: 210,
+    mapaRinde: mapa
+  });
+  assert.equal(res.ok, true);
+  assert.equal(lote.data.antecesor, 'Trigo');
+  assert.equal(lote.data.cultivo, '');
+  assert.equal(lote.data.faseGrupos.invierno, 'planificacion');
+  assert.ok(lote.data.ambientesRinde && lote.data.ambientesRinde.zonas.alta.rindeTha > 4.5);
+  assert.ok(lote.data.ultimaCosecha.extraccionNpk.P_kgHa > 15);
+  assert.equal(saved, 1);
+  assert.equal(bitacora.length, 1);
+  assert.equal(ctx.amEvaluarFinDeCiclo(lote), null, 'tras cerrar no debe quedar pendiente');
+});
