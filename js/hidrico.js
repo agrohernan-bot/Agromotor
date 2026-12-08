@@ -421,7 +421,7 @@
     const aguaEl  = $('bh-agua-perfil');
     const capEl   = $('bh-cap-max');
     if (hydAuto && aguaEl && !aguaEl.dataset.userEdited && (aguaEl.value === '' || Number(aguaEl.value) === 120)) {
-      const mmAuto = Number(hydAuto.agua_util_mm ?? hydAuto.agua_mm ?? hydAuto.awc_mm);
+      const mmAuto = Number(hydAuto.current_useful_mm ?? hydAuto.agua_util_mm ?? hydAuto.agua_mm ?? hydAuto.awc_mm);
       if (Number.isFinite(mmAuto) && mmAuto >= 0) aguaEl.value = Math.round(mmAuto);
     }
     if (hydAuto && capEl && !capEl.dataset.userEdited && (capEl.value === '' || Number(capEl.value) === 180)) {

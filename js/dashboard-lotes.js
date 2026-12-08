@@ -496,7 +496,7 @@
     html += renderIntegridadLotes();
     var _radarEval = (typeof window.amRadarEvaluarFlota === 'function') ? window.amRadarEvaluarFlota(lotesVisibles) : null;
     if (typeof window.amRadarRenderPanel === 'function' && lotesVisibles.length > 0) {
-      html += window.amRadarRenderPanel(lotesVisibles);
+      html += '<div id="dl-radar-panel-wrap">' + window.amRadarRenderPanel(lotesVisibles) + '</div>';
     }
     if (duplicadosOcultos) {
       html += '<div class="dlw-panel" style="border-color:rgba(200,162,85,.28);margin-bottom:.75rem">'
@@ -671,7 +671,7 @@
     // Estado
     html += '<div class="dl-card-estado" style="color:' + eConf.texto + '">' + eConf.label + '</div>';
     if (typeof window.amRadarEvaluarLote === 'function' && typeof window.amRadarBadgeHtml === 'function') {
-      html += window.amRadarBadgeHtml(window.amRadarEvaluarLote(lote));
+      html += '<div id="dl-radar-badge-' + esc(lote.id) + '">' + window.amRadarBadgeHtml(window.amRadarEvaluarLote(lote)) + '</div>';
     }
 
     // Cuerpo de la card: datos de suelo/clima siempre que estén disponibles;
@@ -2073,6 +2073,35 @@
       '<div class="dl-hidrico-bar"><div class="dl-hidrico-fill" style="width:' + pct + '%;background:' + color + '"></div></div>' +
       '<div style="font-size:.62rem;color:rgba(237,224,196,.48);margin-top:.22rem">' + detalleAgua + '</div>' +
       '</div>';
+    lote._hidricoLive = {
+      pct: pct,
+      theta: perfil.thetaVolumetrica,
+      cc: perfil.cc,
+      pmp: perfil.pmp,
+      aguaUtilMm: Math.round(perfil.aguaUtilMm),
+      capMaxMm: Math.round(perfil.capacidadUtilMm || 0),
+      saturado: (perfil.cc > 0 && perfil.thetaVolumetrica >= perfil.cc * 1.08) || pct >= 98,
+      ts: Date.now()
+    };
+    _syncRadarConTelemetriaViva(lote);
+  }
+
+  var _radarSyncTimer = null;
+  function _syncRadarConTelemetriaViva(lote) {
+    try {
+      if (lote && typeof window.amRadarEvaluarLote === 'function' && typeof window.amRadarBadgeHtml === 'function') {
+        var bEl = document.getElementById('dl-radar-badge-' + lote.id);
+        if (bEl) bEl.innerHTML = window.amRadarBadgeHtml(window.amRadarEvaluarLote(lote));
+      }
+      clearTimeout(_radarSyncTimer);
+      _radarSyncTimer = setTimeout(function() {
+        var wrap = document.getElementById('dl-radar-panel-wrap');
+        if (wrap && typeof window.amRadarRenderPanel === 'function') {
+          var visibles = _agruparLotesDuplicados(window.AM_LOTES || []);
+          wrap.innerHTML = window.amRadarRenderPanel(visibles);
+        }
+      }, 120);
+    } catch (_) {}
   }
 
   function _fetchClimaCards(lotes) {

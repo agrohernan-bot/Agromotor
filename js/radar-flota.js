@@ -135,25 +135,40 @@
       if (accion.tipo === 'ok') accion = { label: 'Ver seguimiento', mod: alertasAtencion[0].modulo || 'alerta-sanitaria', tipo: 'remoto' };
     }
 
-    // 3. Agua / Telemetría hídrica (hydric-daily o balance local)
+    // 3. Agua / Telemetría hídrica — fuente única unificada (sin contradicciones):
+    // Prioridad: 1) Telemetría viva Open-Meteo + SoilGrids (_hidricoLive)
+    //            2) Automatización diaria cloud (hydricAutomation.current_pct / pct)
+    //            3) Balance manual local (calcKeys) solo si es reciente (<= 14 días) y > 0
+    var hydLive = (lote && lote._hidricoLive && isFinite(Number(lote._hidricoLive.pct))) ? lote._hidricoLive : null;
     var hydAuto = d.hydricAutomation || null;
+    var hydAutoPct = hydAuto
+      ? (hydAuto.current_pct != null && isFinite(Number(hydAuto.current_pct))
+          ? Math.round(Number(hydAuto.current_pct))
+          : (hydAuto.pct != null && isFinite(Number(hydAuto.pct)) ? Math.round(Number(hydAuto.pct)) : null))
+      : null;
     var aguaMm = parseFloat(ck.am_hidrico_agua_actual_mm);
     var aguaCC = parseFloat(ck.am_hidrico_cap_max_mm);
-    var aguaPct = hydAuto && isFinite(Number(hydAuto.pct))
-      ? Number(hydAuto.pct)
-      : (isFinite(aguaMm) && isFinite(aguaCC) && aguaCC > 0 ? Math.round((aguaMm / aguaCC) * 100) : null);
-    var diasEstres = hydAuto && isFinite(Number(hydAuto.model_stress_days))
-      ? Number(hydAuto.model_stress_days)
-      : (isFinite(parseFloat(ck.am_hidrico_dias_estres)) ? parseFloat(ck.am_hidrico_dias_estres) : null);
+    var hidCalcDias = _diasDesde(ck.am_hidrico_calculado_at);
+    var manualVigente = isFinite(aguaMm) && aguaMm > 0 && isFinite(aguaCC) && aguaCC > 0 && (hidCalcDias === null || hidCalcDias <= 14);
+    var manualPct = manualVigente ? Math.max(0, Math.min(100, Math.round((aguaMm / aguaCC) * 100))) : null;
 
-    if (aguaPct != null && aguaPct <= 25) {
+    var aguaPct = hydLive
+      ? Math.max(0, Math.min(100, Math.round(Number(hydLive.pct))))
+      : (hydAutoPct != null ? Math.max(0, Math.min(100, hydAutoPct)) : manualPct);
+    var saturadoReal = !!(hydLive && hydLive.saturado)
+      || (hydLive == null && hydAutoPct != null && hydAutoPct >= 98);
+    var diasEstres = hydAuto && hydAuto.model_stress_days != null && isFinite(Number(hydAuto.model_stress_days))
+      ? Number(hydAuto.model_stress_days)
+      : (hydLive == null && manualVigente && isFinite(parseFloat(ck.am_hidrico_dias_estres)) ? parseFloat(ck.am_hidrico_dias_estres) : null);
+
+    if (saturadoReal) {
+      score += 24;
+      razonesVisita.push('Posible anegamiento / saturación (' + (aguaPct != null ? aguaPct + '%' : 'sobre CC') + ')');
+      if (accion.tipo !== 'visita') accion = { label: 'Verificar excesos', mod: 'hidrico', tipo: 'visita' };
+    } else if (aguaPct != null && aguaPct <= 25) {
       score += 28;
       razonesRemoto.push('Agua útil crítica (' + aguaPct + '% de perfil)');
       if (accion.tipo === 'ok') accion = { label: 'Ver balance hídrico', mod: 'hidrico', tipo: 'remoto' };
-    } else if (aguaPct != null && aguaPct >= 98) {
-      score += 24;
-      razonesVisita.push('Posible anegamiento / saturación (' + aguaPct + '%)');
-      if (accion.tipo !== 'visita') accion = { label: 'Verificar excesos', mod: 'hidrico', tipo: 'visita' };
     } else if (diasEstres != null && diasEstres > 0 && diasEstres <= 5 && hydAuto) {
       score += 20;
       razonesRemoto.push('Autonomía hídrica corta (' + diasEstres + ' d sin lluvia)');

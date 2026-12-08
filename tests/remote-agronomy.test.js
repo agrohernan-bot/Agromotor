@@ -820,3 +820,53 @@ test('Sprint 2 power-ups: precios FOB, cultivar al lote, rinde con NDVI, IA por 
   const campoHtml = fs.readFileSync(path.join(ROOT, 'campo.html'), 'utf8');
   assert.ok(campoHtml.includes("addEventListener('hashchange', render)"));
 });
+
+test('radar de flota prioriza telemetria hidrica viva y hydricAutomation.current_pct evitando contradicciones (125% vs 65%)', () => {
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), ctx);
+
+  // Caso La Pocha: calcKeys viejo con 225/180 (125%), pero telemetría viva real 65%
+  const laPocha = {
+    id: 'pocha',
+    nombre: 'La Pocha',
+    _hidricoLive: { pct: 65, theta: 0.324, cc: 0.39, pmp: 0.18, saturado: false, ts: Date.now() },
+    data: {
+      cultivo: 'Trigo',
+      calcKeys: { am_hidrico_agua_actual_mm: '225', am_hidrico_cap_max_mm: '180' }
+    }
+  };
+  const evPocha = ctx.amRadarEvaluarLote(laPocha);
+  assert.equal(evPocha.nivel, 'ok');
+  assert.ok(!evPocha.motivo.includes('anegamiento'));
+
+  // Caso La Monona: calcKeys en 0, pero hydricAutomation trae current_pct = 59
+  const laMonona = {
+    id: 'monona',
+    nombre: 'La Monona',
+    data: {
+      cultivo: 'Trigo',
+      hydricAutomation: { current_pct: 59, current_useful_mm: 71 },
+      calcKeys: { am_hidrico_agua_actual_mm: '0', am_hidrico_cap_max_mm: '180' }
+    }
+  };
+  const evMonona = ctx.amRadarEvaluarLote(laMonona);
+  assert.equal(evMonona.nivel, 'ok');
+  assert.ok(!evMonona.motivo.includes('0%'));
+
+  // Caso saturación real por encima de CC
+  const bajoSaturado = {
+    id: 'bajo',
+    nombre: 'El Bajo',
+    _hidricoLive: { pct: 100, theta: 0.45, cc: 0.38, pmp: 0.18, saturado: true, ts: Date.now() },
+    data: { cultivo: 'Soja' }
+  };
+  const evBajo = ctx.amRadarEvaluarLote(bajoSaturado);
+  assert.equal(evBajo.nivel, 'visita');
+  assert.ok(evBajo.motivo.includes('anegamiento'));
+});
