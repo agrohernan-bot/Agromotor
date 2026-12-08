@@ -1236,6 +1236,14 @@ function confirmarGuardarLote(btn) {
   const historial = cargarHistorial();
   historial.unshift(lote);
   guardarHistorialLS(historial);
+  try {
+    const ltCos = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (ltCos) {
+      ltCos.data = ltCos.data || {};
+      ltCos.data.cosechaAnalisis = { fecha: lote.fecha, cultivo: lote.cultivoNombre, rindeQqHa: lote.rendimiento, toneladas: lote.toneladas, precioUSD: lote.precioUSD, netoPuerto: lote.netoHoyPuerto, netoAcopio: lote.netoHoyAcopio, netoSB: lote.netoSB, decision: lote.decisionLabel };
+      if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    }
+  } catch (_) {}
   renderHistorial();
   showTab('historial');
 }
@@ -1333,27 +1341,47 @@ function heredarContextoLote() {
     const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
     if (!lote) return;
     const d = lote.data || {};
+    const uc = d.ultimaCosecha || null;
     const ctx = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
-    const cultRaw = String((ctx && ctx.cultivo) || d.cultivo || '').toLowerCase();
+    const cultRaw = String((ctx && ctx.cultivo) || d.cultivo || (uc && uc.cultivo) || '').toLowerCase();
     let cultKey = null;
     if (cultRaw.includes('maiz') || cultRaw.includes('maíz')) cultKey = 'maiz';
     else if (cultRaw.includes('trigo')) cultKey = 'trigo';
     else if (cultRaw.includes('girasol')) cultKey = 'girasol';
     else if (cultRaw.includes('sorgo')) cultKey = 'sorgo';
     else if (cultRaw.includes('soja')) cultKey = 'soja';
-    if (cultKey && $('cultivo') && $('cultivo').value !== cultKey) {
+    const cambioCult = !!(cultKey && (($('cultivo') && $('cultivo').value !== cultKey) || window._cosLastLoteId !== lote.id));
+    window._cosLastLoteId = lote.id;
+    if (cultKey && $('cultivo')) {
       $('cultivo').value = cultKey;
       S.cultivo = cultKey;
-      if (CULTIVOS[cultKey] && $('retenciones')) $('retenciones').value = CULTIVOS[cultKey].retDef;
+      if (CULTIVOS[cultKey]) {
+        if ($('retenciones')) $('retenciones').value = CULTIVOS[cultKey].retDef;
+        if ($('sv-ret')) $('sv-ret').textContent = CULTIVOS[cultKey].retDef + '%';
+        if ($('lbl-mercado')) $('lbl-mercado').textContent = CULTIVOS[cultKey].mercado || '';
+      }
+      if (cambioCult) {
+        const pUc = (uc && Number(uc.precioUsdTon) > 50) ? Number(uc.precioUsdTon) : 0;
+        const fobSync = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cultKey) : null;
+        const pFob = pUc || (fobSync && (fobSync.fob || fobSync.disponible)) || 0;
+        if (pFob > 0 && $('precio-usd')) { $('precio-usd').value = Math.round(pFob); S.precioUSD = Math.round(pFob); }
+        if (window._cosInitDone && typeof fetchPrecioGrano === 'function') { Promise.resolve(fetchPrecioGrano()).catch(function () {}); }
+      }
     }
     const sup = parseFloat(d.superficie || d.supEc || 0);
     if (sup > 0 && $('superficie')) { $('superficie').value = Math.round(sup * 10) / 10; S.superficie = sup; }
-    const rendProj = (d.rendimientoProyectado && parseFloat(d.rendimientoProyectado.p50 || d.rendimientoProyectado.qq))
+    const rendUcQq = uc ? (parseFloat(uc.rindeQqHa) || (parseFloat(uc.rindeTha) * 10)) : 0;
+    const rendProj = rendUcQq
+      || (d.rendimientoProyectado && parseFloat(d.rendimientoProyectado.p50 || d.rendimientoProyectado.qq || d.rendimientoProyectado.rendProyectado))
       || parseFloat((ctx && ctx.rendimientoObjetivo) || d.rendimientoObjetivo || 0);
     if (rendProj > 0 && $('rendimiento')) {
       const qq = rendProj < 20 ? rendProj * 10 : rendProj;
       $('rendimiento').value = Math.round(qq * 10) / 10;
       S.rendimiento = qq;
+    }
+    if (uc && isFinite(Number(uc.humedad)) && Number(uc.humedad) > 5 && $('humedad')) {
+      $('humedad').value = Number(uc.humedad);
+      S.humedad = Number(uc.humedad);
     }
     if (lote.nombre && $('lote-nombre-input')) $('lote-nombre-input').value = lote.nombre;
   } catch (_) {}

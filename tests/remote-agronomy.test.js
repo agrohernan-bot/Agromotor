@@ -1273,3 +1273,52 @@ test('Paquete 2 (v234): Pulverizacion preserva mezcla/ventana real en OT, OT sin
   const htmlPanel = rfCtx.amRadarRenderPanel(lotesFlota);
   assert.ok(htmlPanel.includes('Aptos pulverizar hoy') && htmlPanel.includes('OTs pendientes'));
 });
+
+
+test('Paquete 3 (v235): Economia hereda nutricionPlan, ultimaCosecha y FOB por cultivo sin arrastrar precios; Cosecha refresca FOB y lee ultimaCosecha', () => {
+  // 1. Economía: ecBuildInputsDesdeLote hereda fertilizacion real de nutricionPlan y FOB del cultivo activo (sin arrastrar Soja al pasar a Maíz)
+  const ecCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    EC_COSTOS_BASE: {
+      Soja: { semilla: 90, fertil: 65, agroquim: 85, siembra: 40, cosecha: 65, otros: 25 },
+      'Maíz': { semilla: 180, fertil: 140, agroquim: 90, siembra: 45, cosecha: 85, otros: 30 }
+    },
+    EC_COSECHA_INFO: { Soja: { mes: 'May', spreadHist: -10 }, 'Maíz': { mes: 'Abr', spreadHist: -8 } },
+    EC_REND_BASE: { Soja: 3.5, 'Maíz': 9.0 },
+    amGetPrecioGranoSync: (c) => c === 'Maíz' ? { disponible: 195, fob: 215 } : { disponible: 310, fob: 410 },
+    $: () => null,
+    gv: () => '',
+    gi: () => 0,
+    document: { getElementById: () => null },
+    window: null,
+  };
+  ecCtx.window = ecCtx;
+  vm.createContext(ecCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/economia.js'), 'utf8'), ecCtx);
+
+  const loteMaiz = {
+    id: 'l-mz',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 120,
+      nutricionPlan: { cultivo: 'Maíz', costoTotal: 198.4 },
+      ultimaCosecha: { cultivo: 'Maíz', rindeTha: 10.2, precioUsdTon: 205 }
+    }
+  };
+  const inpMz = ecCtx.ecBuildInputsDesdeLote(loteMaiz);
+  assert.equal(inpMz.cult, 'Maíz');
+  assert.equal(inpMz.fertil, 198, 'debe heredar costoTotal real del plan nutricional');
+  assert.equal(inpMz.fertilFuente, 'Plan Nutrición');
+  assert.equal(inpMz.rend, 10.2, 'debe heredar rinde real de ultimaCosecha');
+  assert.equal(inpMz.precioDisp, 205, 'debe usar precio real de ultimaCosecha o FOB de Maíz');
+
+  const loteSoja = { id: 'l-sj', data: { cultivo: 'Soja', superficie: 80, rendimientoObjetivo: 4.1 } };
+  const inpSj = ecCtx.ecBuildInputsDesdeLote(loteSoja);
+  assert.equal(inpSj.cult, 'Soja');
+  assert.equal(inpSj.precioDisp, 310, 'al cambiar a Soja debe tomar FOB de Soja (310), nunca el del lote anterior');
+
+  // 2. Cosecha: heredarContextoLote lee ultimaCosecha y actualiza precio FOB + retenciones al cambiar de lote
+  const cosSrc = fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8');
+  assert.ok(cosSrc.includes('d.ultimaCosecha') && cosSrc.includes('amGetPrecioGranoSync') && cosSrc.includes('cosechaAnalisis'));
+});

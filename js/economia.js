@@ -131,47 +131,103 @@ function ecRenderDolar() {
 }
 
 
-function ecActualizarCultivo() {
-  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+function _ecNormCult(c) {
+  return String(c || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+
+function ecBuildInputsDesdeLote(lote) {
   const ld = (lote && lote.data) || {};
-  const cult = gv('s-cultivo') || ld.cultivo || 'Soja';
-  if ($('ec-lbl-cult')) $('ec-lbl-cult').textContent = cult;
+  const ctx = lote && typeof window.amGetContextoCampania === 'function'
+    ? window.amGetContextoCampania(lote, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+    : null;
+  const uc = ld.ultimaCosecha || null;
+  const cult = (ctx && ctx.cultivoLabel) || ld.cultivo || (uc && uc.cultivo) || (typeof gv === 'function' ? gv('s-cultivo') : '') || 'Soja';
   const costos = EC_COSTOS_BASE[cult] || EC_COSTOS_BASE.Soja;
   const info   = EC_COSECHA_INFO[cult] || EC_COSECHA_INFO.Soja;
-  let rend     = EC_REND_BASE[cult] || 3.2;
-  const rLote  = parseFloat(ld.rendimientoObjetivo || (ld.rendimientoProyectado && ld.rendimientoProyectado.p50));
-  if (isFinite(rLote) && rLote > 0) rend = rLote > 18 ? Math.round((rLote / 10) * 100) / 100 : rLote;
-  const supLote = parseFloat(ld.superficie);
-  if (isFinite(supLote) && supLote > 0 && $('ec-sup')) $('ec-sup').value = Math.round(supLote * 10) / 10;
+  const mismoCultUc = !!(uc && _ecNormCult(uc.cultivo) === _ecNormCult(cult));
 
-  // Cargar costos por defecto
-  if ($('ec-semilla'))   $('ec-semilla').value   = costos.semilla;
-  if ($('ec-fertil'))    $('ec-fertil').value     = costos.fertil;
-  if ($('ec-agroquim'))  $('ec-agroquim').value   = costos.agroquim;
-  if ($('ec-siembra'))   $('ec-siembra').value    = costos.siembra;
-  if ($('ec-cosecha'))   $('ec-cosecha').value    = costos.cosecha;
-  if ($('ec-otros'))     $('ec-otros').value      = costos.otros;
-  if ($('ec-rend'))      $('ec-rend').value       = rend;
-  if ($('ec-rend-fut'))  $('ec-rend-fut').value   = rend;
+  // Rendimiento: ultimaCosecha (mismo cultivo) > proyectado p50 > objetivo > base
+  let rend = EC_REND_BASE[cult] || 3.2;
+  const rCandidates = [
+    mismoCultUc ? parseFloat(uc.rindeTha) : NaN,
+    parseFloat(ld.rendimientoProyectado && (ld.rendimientoProyectado.p50 || ld.rendimientoProyectado.rendProyectado)),
+    parseFloat((ctx && ctx.rendimientoObjetivo) || ld.rendimientoObjetivo)
+  ];
+  for (let i = 0; i < rCandidates.length; i++) {
+    if (isFinite(rCandidates[i]) && rCandidates[i] > 0) {
+      rend = rCandidates[i] > 18 ? Math.round((rCandidates[i] / 10) * 100) / 100 : Math.round(rCandidates[i] * 100) / 100;
+      break;
+    }
+  }
 
-  // Actualizar etiqueta futuro
-  if ($('ec-futuro-label')) $('ec-futuro-label').textContent = ` — ${info.mes} ${new Date().getFullYear()}`;
+  // Fertilización real heredada de Nutrición (nutricionPlan.costoTotal)
+  const nutPlan = ld.nutricionPlan || null;
+  const nutMismoCult = !!(nutPlan && (!nutPlan.cultivo || _ecNormCult(nutPlan.cultivo) === _ecNormCult(cult)));
+  const fertilReal = (nutMismoCult && isFinite(Number(nutPlan.costoTotal)) && Number(nutPlan.costoTotal) > 0)
+    ? Math.round(Number(nutPlan.costoTotal))
+    : costos.fertil;
 
-  // Precio disponible desde proxy FOB MAGyP compartido (o valor ingresado por usuario)
+  // Precio FOB disponible del cultivo activo (nunca arrastra el cultivo anterior)
   const fobSync = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cult) : null;
-  const _pdRaw = parseFloat($('ec-precio-disp')?.value);
-  const precioDisp = (fobSync && fobSync.disponible > 0 && (!isFinite(_pdRaw) || _pdRaw === 290 || _pdRaw <= 0))
-    ? fobSync.disponible
-    : ((!isNaN(_pdRaw) && _pdRaw > 0) ? _pdRaw : (fobSync ? fobSync.disponible : 290));
-  if ($('ec-precio-disp') && precioDisp > 0) $('ec-precio-disp').value = precioDisp;
-  if ($('ec-precio-fut')) $('ec-precio-fut').value = Math.max(100, precioDisp + info.spreadHist);
+  const precioDisp = (mismoCultUc && isFinite(Number(uc.precioUsdTon)) && Number(uc.precioUsdTon) > 50)
+    ? Math.round(Number(uc.precioUsdTon))
+    : ((fobSync && fobSync.disponible > 0) ? Math.round(fobSync.disponible) : 290);
+
+  return {
+    cult, costos, info, rend,
+    sup: parseFloat(ld.superficie) || 0,
+    semilla: costos.semilla,
+    fertil: fertilReal,
+    fertilFuente: (nutMismoCult && nutPlan && Number(nutPlan.costoTotal) > 0) ? 'Plan Nutrición' : 'Referencia',
+    agroquim: costos.agroquim,
+    siembra: costos.siembra,
+    cosecha: costos.cosecha,
+    otros: costos.otros,
+    precioDisp,
+    precioFut: Math.max(100, precioDisp + info.spreadHist)
+  };
+}
+window.ecBuildInputsDesdeLote = ecBuildInputsDesdeLote;
+
+function ecActualizarCultivo() {
+  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const inp = ecBuildInputsDesdeLote(lote);
+  const cult = inp.cult;
+  const loteKey = (lote ? lote.id : 'default') + '|' + _ecNormCult(cult);
+  const cambioContexto = window._ecContextoActual !== loteKey;
+  window._ecContextoActual = loteKey;
+  window._ecCultivoActivo = cult;
+  if ($('ec-lbl-cult')) $('ec-lbl-cult').textContent = cult;
+  if (inp.sup > 0 && $('ec-sup') && (cambioContexto || !$('ec-sup').dataset.userEdited)) {
+    $('ec-sup').value = Math.round(inp.sup * 10) / 10;
+  }
+
+  const setIfAuto = (id, val) => {
+    const el = $(id);
+    if (!el) return;
+    if (cambioContexto) delete el.dataset.userEdited;
+    if (cambioContexto || !el.dataset.userEdited) el.value = val;
+  };
+  setIfAuto('ec-semilla', inp.semilla);
+  setIfAuto('ec-fertil', inp.fertil);
+  setIfAuto('ec-agroquim', inp.agroquim);
+  setIfAuto('ec-siembra', inp.siembra);
+  setIfAuto('ec-cosecha', inp.cosecha);
+  setIfAuto('ec-otros', inp.otros);
+  setIfAuto('ec-rend', inp.rend);
+  setIfAuto('ec-rend-fut', inp.rend);
+  setIfAuto('ec-precio-disp', inp.precioDisp);
+  setIfAuto('ec-precio-fut', inp.precioFut);
+
+  if ($('ec-futuro-label')) $('ec-futuro-label').textContent = ` — ${inp.info.mes} ${new Date().getFullYear()}`;
 
   if (typeof window.amGetPreciosGrano === 'function') {
     window.amGetPreciosGrano(false).then(() => {
+      if (window._ecContextoActual !== loteKey) return;
       const fresh = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(cult) : null;
-      if (fresh && fresh.fuente === 'MAGyP FOB' && $('ec-precio-disp') && (!$('ec-precio-disp').dataset.userEdited)) {
+      if (fresh && fresh.disponible > 0 && $('ec-precio-disp') && !$('ec-precio-disp').dataset.userEdited) {
         $('ec-precio-disp').value = fresh.disponible;
-        if ($('ec-precio-fut')) $('ec-precio-fut').value = Math.max(100, fresh.disponible + info.spreadHist);
+        if ($('ec-precio-fut')) $('ec-precio-fut').value = Math.max(100, fresh.disponible + inp.info.spreadHist);
         ecCalc();
       }
     }).catch(() => {});
@@ -181,7 +237,8 @@ function ecActualizarCultivo() {
 }
 
 function ecCalc() {
-  const cult     = gv('s-cultivo') || 'Soja';
+  const _ltEc = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const cult = window._ecCultivoActivo || (_ltEc && _ltEc.data && _ltEc.data.cultivo) || gv('s-cultivo') || 'Soja';
   if ($('ec-lbl-cult')) $('ec-lbl-cult').textContent = cult;
   const sup      = gi('ec-sup')     || 100;
   const rendDisp = gi('ec-rend')    || 3.2;
@@ -195,7 +252,7 @@ function ecCalc() {
   const pDispQQ   = pDisp / qqFactor;
   const pFutQQ    = pFut  / qqFactor;
   if ($('ec-precio-qq')) $('ec-precio-qq').value = pDispQQ.toFixed(2);
-  try { localStorage.setItem('am_precio_quintal', pDispQQ.toFixed(2)); } catch (_) {}
+  try { localStorage.setItem('am_precio_quintal', pDispQQ.toFixed(2)); localStorage.setItem('am_precio_quintal_' + _ecNormCult(cult), pDispQQ.toFixed(2)); } catch (_) {}
   const spread = pFut - pDisp;
   if ($('ec-spread')) {
     $('ec-spread').value = (spread >= 0 ? '+' : '') + spread.toFixed(0);
