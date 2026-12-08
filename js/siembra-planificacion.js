@@ -165,6 +165,25 @@
     return Math.min(overlapDias, totalDias);
   }
 
+  function diasEnVentanasMulti(startISO, totalDias, listaParsed, esVerano) {
+    var validas = (listaParsed || []).filter(Boolean);
+    if (!startISO || !validas.length || totalDias <= 0) return 0;
+    var sd = isoToDate(startISO);
+    var rangos = validas.map(function (vp) {
+      return { ini: adjustedDOY(vp.ini.mes, vp.ini.dia, esVerano), fin: adjustedDOY(vp.fin.mes, vp.fin.dia, esVerano) };
+    });
+    var overlapDias = 0;
+    for (var i = 0; i < Math.ceil(totalDias); i++) {
+      var cur = new Date(sd);
+      cur.setDate(sd.getDate() + i);
+      var curDOY = adjustedDOY(cur.getMonth(), cur.getDate(), esVerano);
+      for (var r = 0; r < rangos.length; r++) {
+        if (curDOY >= rangos[r].ini && curDOY <= rangos[r].fin) { overlapDias++; break; }
+      }
+    }
+    return Math.min(overlapDias, totalDias);
+  }
+
   function estadoVentana(fechaISO, ventanas, esVerano, tieneFina) {
     if (!fechaISO || !ventanas) return { label: 'Sin ventana', clase: 'sp-badge-nd' };
     var d = isoToDate(fechaISO);
@@ -439,19 +458,28 @@
     var efic  = cfg.efic  || DEFAULT_EFIC;
     var nMaq  = cfg.n     || 1;
 
-    // ENSO
+    // ENSO (hereda outlook real de enso.js si está disponible)
     var faseCode  = ck['am_enso_fase'] || d['hub-enso-fase'] || '';
+    if (!faseCode && typeof window.amEnsoGetOutlookCampania === 'function') {
+      try {
+        var _ensoOut = window.amEnsoGetOutlookCampania(lote, { grupo: grupo, cultivo: cultivo });
+        if (_ensoOut && _ensoOut.dominant) faseCode = _ensoOut.dominant;
+      } catch (_) {}
+    }
     var ensoKey   = ensoFaseLluvia(faseCode);
     var faseLabel = ensoKey === 'nino' ? 'El Niño' : ensoKey === 'nina' ? 'La Niña' : 'Neutro';
     var lluviaOp  = calcOperatividadClima(esVerano, ensoKey);
     var factLluvia = lluviaOp.factor;
 
-    // Fecha planeada
-    var fechaISO = plan.fechaSiembraPlan || '';
+    // Fecha planeada (sincronizada con Score de Cultivos: si está vacía usa hoy)
+    var hoyISO = dateToIso(new Date());
     var fechaConf = plan.fechaSiembraConf || '';
+    var fechaGuardada = plan.fechaSiembraPlan || '';
+    var fechaISO = fechaConf || fechaGuardada || hoyISO;
+    var esFechaAuto = !fechaConf && !fechaGuardada;
     var estaConf  = !!(fechaConf);
 
-    // Detección de fina activa para restringir la ventana a la 2a época
+    // Detección de fina activa / antecesor para 2ª época y modalidad
     var tieneFina = false;
     if (grupo === 'verano' && d.planificacionSiembra && d.planificacionSiembra.invierno) {
       var planFina = d.planificacionSiembra.invierno;
@@ -459,6 +487,16 @@
         tieneFina = true;
       }
     }
+    var antecesorRef = d.antecesor || (d.ultimaCosecha && d.ultimaCosecha.cultivo) || '';
+    var tieneFinaOAntecesor = tieneFina || /^(trigo|cebada|colza|avena|centeno|arveja)$/i.test(String(antecesorRef).trim());
+    var modInfo = (typeof window.amEvaluarModalidadFecha === 'function')
+      ? window.amEvaluarModalidadFecha(cultivoKey === 'Maiz' ? 'Maíz' : cultivo, zona || 'pampeana_norte', fechaISO, tieneFinaOAntecesor, 'real', ventanas)
+      : null;
+    var modClase = modInfo ? String(modInfo.clase || '') : '';
+    var modBadge = modInfo ? String(modInfo.badge || modInfo.modalidad || '') : '';
+    var modCerrada = !!(modInfo && (modInfo.cerrada || modClase === 'cerrada'));
+    var modImpactoPct = modInfo && isFinite(modInfo.factorRend) ? Math.round((modInfo.factorRend - 1) * 100) : 0;
+    var esModalidadTardia = (modClase === 'tardia' || modClase === 'muy-tardia' || modClase === 'segunda');
 
     // Calcular duración de siembra para cada N
     var analisis = [1, 2, 3].map(function (n) {
@@ -467,18 +505,20 @@
       var finD = fechaISO ? addDays(isoToDate(fechaISO), dias) : null;
       var finISO = finD ? dateToIso(finD) : '';
 
-      // % en ventana (usando ventana primera + segunda)
+      // % en ventana (respetando 1ª, 2ª o tardía activa sin doble conteo)
       var enVent = 0;
       if (fechaISO && dias > 0 && ventanas) {
+        var listaV = [];
         if (tieneFina) {
-          var vSeg = parseVentana(ventanas.segunda || ventanas.tardia || ventanas.primera);
-          var dSeg = diasEnVentana(fechaISO, dias, vSeg, esVerano);
-          enVent = Math.min(100, Math.round(dSeg / dias * 100));
+          listaV = [parseVentana(ventanas.segunda), parseVentana(ventanas.tardia)];
+          if (!listaV[0] && !listaV[1]) listaV = [parseVentana(ventanas.primera)];
+        } else if (esModalidadTardia) {
+          listaV = [parseVentana(ventanas.primera), parseVentana(ventanas.segunda), parseVentana(ventanas.tardia)];
         } else {
-          var dPrimera = diasEnVentana(fechaISO, dias, parseVentana(ventanas.primera), esVerano);
-          var dSegunda = diasEnVentana(fechaISO, dias, parseVentana(ventanas.segunda), esVerano);
-          enVent = Math.min(100, Math.round((dPrimera + dSegunda) / dias * 100));
+          listaV = [parseVentana(ventanas.primera), parseVentana(ventanas.segunda)];
         }
+        var dOk = diasEnVentanasMulti(fechaISO, dias, listaV, esVerano);
+        enVent = Math.min(100, Math.round(dOk / dias * 100));
       } else if (!ventanas) {
         enVent = -1; // sin datos
       }
@@ -486,39 +526,61 @@
       return { n: n, cap: cap, dias: dias, finISO: finISO, pctVentana: enVent };
     });
 
-    // Estado de ventana de la fecha elegida
+    // Estado de ventana reconciliado con modalidad activa
     var estVentana = fechaISO && ventanas
       ? estadoVentana(fechaISO, ventanas, esVerano, tieneFina)
       : { label: 'Ingresá una fecha', clase: 'sp-badge-nd' };
+    if (modInfo) {
+      if (modCerrada) {
+        estVentana = { label: modBadge || '⛔ Ventana cerrada', clase: 'sp-badge-fuera' };
+      } else if (modClase === 'segunda') {
+        estVentana = { label: modBadge + ' ✓', clase: 'sp-badge-ok' };
+      } else if (modClase === 'tardia') {
+        estVentana = { label: modBadge + (modInfo.alertaChicharrita ? ' ⚠' : ' ✓'), clase: modInfo.alertaChicharrita ? 'sp-badge-warn' : 'sp-badge-ok' };
+      } else if (modClase === 'muy-tardia') {
+        estVentana = { label: modBadge + ' ⚠', clase: 'sp-badge-warn' };
+      }
+    }
 
     // Cultivo emoji
     var emojiMap = { Trigo:'🌾', Cebada:'🌾', Colza:'🟡', Soja:'🌱', Maiz:'🌽', 'Maíz':'🌽', Girasol:'🌻', Sorgo:'🌾' };
     var emoji = emojiMap[cultivoKey] || emojiMap[cultivo] || '🌾';
 
     // ── Armar HTML ────────────────────────────────────────
-    var html = '<div class="sp-widget">';
+    var html = '<div class="sp-widget sp-widget-v2">';
 
     // Header
     html += '<div class="sp-header">';
     html +=   '<span class="sp-titulo">📅 Operativa de siembra</span>';
     html +=   '<span class="sp-cultivo-badge">' + emoji + ' ' + esc(cultivo) + '</span>';
+    if (modInfo && modBadge) {
+      html += '<span class="sc-mod-badge sc-mod-' + esc(modClase || 'primera') + '">' + esc(modBadge) + '</span>';
+    }
     if (zona) html += '<span class="sp-zona-chip">📍 ' + zonaLabel + '</span>';
+    if (faseCode) html += '<span class="sp-zona-chip">🌊 ' + faseLabel + '</span>';
     html += '</div>';
 
     // Fecha planeada
     html += '<div class="sp-fecha-sec">';
-    html +=   '<div class="sp-sec-label">Fecha planeada de siembra</div>';
+    html +=   '<div class="sp-sec-label">Fecha probable de siembra' + (esFechaAuto ? ' · sincronizada con hoy' : '') + '</div>';
     html +=   '<div class="sp-fecha-row">';
     html +=     '<input type="date" class="sp-fecha-input" value="' + esc(fechaISO) + '"';
     html +=       ' onchange="window.spSetFechaPlan(this.value,\'' + loteId + '\',\'' + esc(grupo || '') + '\')">';
     html +=     '<button class="sp-confirmar-btn' + (estaConf ? ' sp-conf-activo' : '') + '"';
     html +=       ' onclick="window.spConfirmarFecha(\'' + loteId + '\',\'' + esc(grupo || '') + '\')"';
     html +=       ' title="' + (estaConf ? 'Ya confirmada — clic para desmarcar' : 'Confirmar como fecha real de siembra') + '">';
-    html +=       estaConf ? '✓ Confirmada' : '○ Confirmar';
+    html +=       estaConf ? '✓ Confirmada' : '○ Confirmar fecha';
     html +=     '</button>';
     html +=     '<span class="sp-ventana-badge ' + estVentana.clase + '">' + esc(estVentana.label) + '</span>';
     html +=   '</div>';
     if (estaConf) html += '<div class="sp-conf-real">Sembrado el ' + formatFechaES(fechaConf) + '</div>';
+    if (modInfo && (modInfo.alertaChicharrita || modImpactoPct < 0)) {
+      html += '<div class="sp-mod-nota">';
+      if (modImpactoPct < 0) html += '<span>📉 Rinde estimado ' + modImpactoPct + '% vs 1ª época</span>';
+      if (modInfo.alertaChicharrita) html += '<span>🦟 Vigilar chicharrita (Dalbulus maidis)</span>';
+      else if (modInfo.notaAgro && esModalidadTardia) html += '<span>' + esc(modInfo.notaAgro) + '</span>';
+      html += '</div>';
+    }
     html += '</div>';
 
     // Timeline
@@ -615,7 +677,9 @@
 
       html += '<div class="sp-rec-sec">';
 
-      if (esTemprano) {
+      if (modCerrada) {
+        html += '<span class="sp-rec-texto sp-rec-rojo">⛔ Ventana de siembra cerrada para ' + esc(cultivo) + ' en esta fecha — adelantá la fecha o elegí un cultivo de 2ª/tardía en Score.</span>';
+      } else if (esTemprano) {
         html += '<span class="sp-rec-texto sp-rec-amarillo">⚠ Siembra temprana planificada: se recomienda esperar ' + diasEspera + ' ' + (diasEspera === 1 ? 'día' : 'días') + ' (hasta el ' + formatFechaObj(wOpt.ini) + ') para entrar en la ventana óptima de ' + (tieneFina ? '2ª época' : '1ª época') + '.</span>';
       } else if (pct1 >= 95) {
         html += '<span class="sp-rec-texto sp-rec-verde">✓ Podés sembrar toda la superficie en ventana óptima.</span>';
@@ -684,7 +748,8 @@
     if (plan.fechaSiembraConf) {
       plan.fechaSiembraConf = '';
     } else {
-      plan.fechaSiembraConf = plan.fechaSiembraPlan || '';
+      plan.fechaSiembraConf = plan.fechaSiembraPlan || dateToIso(new Date());
+      if (!plan.fechaSiembraPlan) plan.fechaSiembraPlan = plan.fechaSiembraConf;
     }
     if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
     _reabrirSeccion();
@@ -699,6 +764,7 @@
     if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
     _reabrirSeccion();
   };
+  window.AM_SIEMBRA_VENTANAS = VENTANAS;
   window.spScrollScore = function () {
     var el = document.querySelector('.sc-widget');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });

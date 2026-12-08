@@ -1020,3 +1020,137 @@ test('Etapa B: detector de fin de ciclo, importador de mapa de rendimiento CSV/G
   assert.equal(bitacora.length, 1);
   assert.equal(ctx.amEvaluarFinDeCiclo(lote), null, 'tras cerrar no debe quedar pendiente');
 });
+
+
+test('v232: cierre de campana conecta Nutricion (extraccion NPK + credito N soja), Siembra Variable (mapa rinde) y Operativa de Siembra', () => {
+  // 1. Nutrición: lee ultimaCosecha.extraccionNpk, calcula P2O5/MAP y crédito biológico de N por soja
+  const loteNut = {
+    id: 'l-nut',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      ultimaCosecha: {
+        cultivo: 'Soja',
+        rindeTha: 4.0,
+        fechaCosecha: '2026-04-12',
+        extraccionNpk: { cultivo: 'Soja', rindeTha: 4.0, N_kgHa: 240, P_kgHa: 26, K_kgHa: 76, S_kgHa: 16 }
+      }
+    }
+  };
+  const nutCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => loteNut,
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
+    window: null,
+  };
+  nutCtx.window = nutCtx;
+  vm.createContext(nutCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/nutricion.js'), 'utf8'), nutCtx);
+
+  const rep = nutCtx.ncGetReposicionUltimaCosecha(loteNut);
+  assert.ok(rep);
+  assert.equal(rep.cultivo, 'Soja');
+  assert.equal(rep.P_kgHa, 26);
+  assert.equal(rep.P2O5_kgHa, Math.round(26 * 2.29));
+  assert.ok(rep.MAP_kgHa > 100);
+  assert.equal(rep.esLeguminosa, true);
+  assert.equal(rep.creditoN_kgHa, 35);
+  const bannerHtml = nutCtx.ncRenderUltimaCosechaBanner(loteNut);
+  assert.ok(bannerHtml.includes('Última cosecha cerrada: Soja'));
+  assert.ok(bannerHtml.includes('crédito biológico +35 kg N/ha'));
+  assert.ok(bannerHtml.includes('ncAplicarReposicionCosecha()'));
+
+  // 2. Siembra Variable: construye 3 zonas espaciales reales desde lote.data.ambientesRinde (GPS IDW + K-Means)
+  const loteSv = {
+    id: 'l-sv',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      ambientesRinde: {
+        cultivoOrigen: 'Soja',
+        fechaCosecha: '2026-04-12',
+        promedioTha: 4.1,
+        cvPct: 21,
+        zonas: {
+          alta: { pctSup: 33, rindeTha: 5.1 },
+          media: { pctSup: 34, rindeTha: 4.1 },
+          baja: { pctSup: 33, rindeTha: 3.1 }
+        },
+        muestra: [
+          { lat: -31.500, lon: -58.200, rinde: 3.0 },
+          { lat: -31.500, lon: -58.202, rinde: 3.2 },
+          { lat: -31.502, lon: -58.200, rinde: 4.1 },
+          { lat: -31.502, lon: -58.202, rinde: 4.2 },
+          { lat: -31.504, lon: -58.200, rinde: 5.0 },
+          { lat: -31.504, lon: -58.202, rinde: 5.3 }
+        ]
+      }
+    }
+  };
+  const svCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => loteSv,
+    document: { getElementById: () => null, querySelector: () => null, addEventListener() {} },
+    window: null,
+  };
+  svCtx.window = svCtx;
+  vm.createContext(svCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-variable.js'), 'utf8'), svCtx);
+
+  const mockGrid = {
+    cellDeg: 0.001,
+    points: [
+      [-58.200, -31.500], [-58.201, -31.500], [-58.202, -31.500],
+      [-58.200, -31.502], [-58.201, -31.502], [-58.202, -31.502],
+      [-58.200, -31.504], [-58.201, -31.504], [-58.202, -31.504]
+    ]
+  };
+  const svRes = svCtx.svBuildZonasDesdeMapaRinde(loteSv, null, 3, { gridInfo: mockGrid, passes: 0 });
+  assert.equal(svRes.ok, true);
+  assert.equal(svRes.zonaData.fuente, 'mapa-rendimiento');
+  assert.equal(svRes.zonaData.k, 3);
+  assert.equal(svRes.zonaData.assignments.length, 9);
+  assert.equal(new Set(svRes.zonaData.assignments).size, 3, 'debe separar en 3 ambientes reales');
+
+  // 3. Operativa de Siembra: hereda fecha (nunca vacía), muestra modalidad Maíz tardío y no contradice ventana (100% en ventana)
+  const spCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amEnsoGetOutlookCampania: () => ({ dominant: 'El Niño', fase: 'nino', label: 'El Niño' }),
+    document: { getElementById: () => null, querySelector: () => null },
+    window: null,
+  };
+  spCtx.window = spCtx;
+  vm.createContext(spCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), spCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-planificacion.js'), 'utf8'), spCtx);
+
+  const loteSinFecha = {
+    id: 'l-sp-1',
+    nombre: 'El Coco',
+    data: {
+      coord: '-31.39,-58.02',
+      superficie: 50,
+      planificacionSiembra: { verano: { cultivo: 'Soja' } }
+    }
+  };
+  const htmlAuto = spCtx.spRender(loteSinFecha, 'verano');
+  assert.ok(htmlAuto.includes('sp-widget-v2'));
+  assert.ok(!htmlAuto.includes('value=""'), 'nunca debe quedar el input date vacío');
+  assert.ok(htmlAuto.includes('El Niño'), 'debe heredar ENSO live desde amEnsoGetOutlookCampania');
+
+  const loteMaizTardio = {
+    id: 'l-sp-2',
+    nombre: 'Lote Tardío',
+    data: {
+      coord: '-31.39,-58.02',
+      superficie: 40,
+      planificacionSiembra: { verano: { cultivo: 'Maíz', fechaSiembraPlan: '2026-12-10' } }
+    }
+  };
+  const htmlTardio = spCtx.spRender(loteMaizTardio, 'verano');
+  assert.ok(htmlTardio.includes('Maíz tardío'), 'debe mostrar pill de modalidad Maíz tardío');
+  assert.ok(htmlTardio.includes('100% en ventana'), 'Maíz tardío en diciembre debe computar dentro de ventana tardía, no 0%');
+});

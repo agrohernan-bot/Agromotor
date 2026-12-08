@@ -211,6 +211,7 @@
     setLote(layer);
     svLoteBloqueado = true;
     _actualizarBloqueoLote(true);
+    svRenderBannerMapaRindeLote();
     return true;
   }
 
@@ -484,6 +485,126 @@
        .bindTooltip('Rend: ' + p.val.toFixed(1), { sticky: true }).addTo(svYieldLayer);
     });
     svYieldLayer.addTo(svMap);
+  }
+
+  // ── MAPA DE RENDIMIENTO HEREDADO DEL CIERRE DE CAMPAÑA ──
+  function svBuildZonasDesdeMapaRinde(lote, geo, k, opts) {
+    var lt = lote || _loteActivo();
+    var amb = lt && lt.data && lt.data.ambientesRinde;
+    if (!amb || !Array.isArray(amb.muestra) || !amb.muestra.length) {
+      return { ok: false, error: 'El lote no tiene muestras espaciales de mapa de rendimiento' };
+    }
+    var pts = amb.muestra.map(function (p) {
+      return { lat: Number(p.lat), lng: Number(p.lon != null ? p.lon : p.lng), val: Number(p.rinde) };
+    }).filter(function (p) {
+      return isFinite(p.lat) && isFinite(p.lng) && isFinite(p.val) && p.val > 0;
+    });
+    if (pts.length < 3) {
+      return { ok: false, error: 'El mapa de rendimiento no tiene suficientes puntos GPS válidos (mínimo 3)' };
+    }
+    var gridInfo = (opts && opts.gridInfo) || (geo ? buildGrid(geo) : null);
+    if (!gridInfo || !Array.isArray(gridInfo.points) || !gridInfo.points.length) {
+      return { ok: false, error: 'No se pudo construir la grilla espacial del lote' };
+    }
+    var numZonas = Math.max(2, Math.min(4, Number(k) || 3));
+    var gridValues = gridInfo.points.map(function (p) { return idw(p[0], p[1], pts, 2); });
+    var composite = normalize(gridValues);
+    var result = kmeans1D(composite, numZonas);
+    var passes = (opts && opts.passes != null) ? Number(opts.passes) : (el('smoothing') ? (+el('smoothing').value || 0) : 2);
+    var smoothed = passes > 0 ? majorityFilter(result.assignments, gridInfo, passes) : result.assignments;
+    return {
+      ok: true,
+      amb: amb,
+      pts: pts,
+      zonaData: {
+        assignments: smoothed,
+        centroids: result.centroids,
+        k: numZonas,
+        gridInfo: gridInfo,
+        gridValues: gridValues,
+        composite: composite,
+        fuente: 'mapa-rendimiento',
+        unidad: 't/ha',
+        cultivoOrigen: amb.cultivoOrigen || ''
+      }
+    };
+  }
+
+  function svRenderBannerMapaRindeLote() {
+    var box = el('lote-rinde-banner');
+    if (!box) return;
+    var lote = _loteActivo();
+    var amb = lote && lote.data && lote.data.ambientesRinde;
+    if (!amb || !amb.zonas) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    var ptsGps = Array.isArray(amb.muestra) ? amb.muestra.filter(function (p) {
+      return isFinite(Number(p.lat)) && isFinite(Number(p.lon != null ? p.lon : p.lng)) && isFinite(Number(p.rinde));
+    }) : [];
+    var esc = function (s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var zA = amb.zonas.alta || {}, zM = amb.zonas.media || {}, zB = amb.zonas.baja || {};
+    var html = '<div style="background:rgba(27,94,53,.09);border:1px solid rgba(27,94,53,.28);border-left:3px solid #1b5e35;border-radius:8px;padding:.55rem .65rem;font-size:.74rem;line-height:1.45;color:#1f2937">';
+    html += '<div style="font-weight:700;color:#1b5e35;margin-bottom:2px">🗺️ Mapa de rinde guardado · ' + esc(amb.cultivoOrigen || 'Cosecha') + '</div>';
+    html += '<div style="color:#4b5563;font-size:.7rem;margin-bottom:5px">Prom. <strong>' + (amb.promedioTha || 0) + ' t/ha</strong> · CV <strong>' + (amb.cvPct || 0) + '%</strong><br>' +
+      'Alta ' + (zA.rindeTha || 0) + ' t (' + (zA.pctSup || 0) + '%) · Media ' + (zM.rindeTha || 0) + ' t · Baja ' + (zB.rindeTha || 0) + ' t</div>';
+    if (ptsGps.length >= 3) {
+      html += '<button type="button" class="sv-btn sv-btn-primary sv-btn-full" onclick="svCargarDesdeMapaRinde()">⚡ Ambientar desde Mapa de Rinde (' + ptsGps.length + ' pts GPS)</button>';
+    } else {
+      html += '<div style="font-size:.69rem;color:#92400e">Sin coordenadas GPS en el archivo guardado. Subí un CSV georreferenciado o usá Sentinel-2 NDVI.</div>';
+    }
+    html += '</div>';
+    box.innerHTML = html;
+    box.style.display = 'block';
+  }
+
+  function svCargarDesdeMapaRinde() {
+    if (!svLoteGeoJSON) { alert('Seleccioná un lote delimitado para generar los ambientes.'); return; }
+    var lote = _loteActivo();
+    var res = svBuildZonasDesdeMapaRinde(lote, svLoteGeoJSON, svNumZonas || 3);
+    if (!res.ok) { alert(res.error || 'No se pudo ambientar desde el mapa de rendimiento'); return; }
+    svYieldPuntos = res.pts;
+    svZonaData = res.zonaData;
+    svEscenaActual = {
+      proveedor: 'Mapa de rendimiento (' + (res.amb.cultivoOrigen || 'Cosecha') + ')',
+      escena: { fecha: res.amb.fechaCosecha || res.amb.generadoAt || '', satelite: 'Monitor de cosecha' }
+    };
+    if (svNdviLayer) { svMap.removeLayer(svNdviLayer); svNdviLayer = null; }
+    if (svZonaLayer) { svMap.removeLayer(svZonaLayer); svZonaLayer = null; }
+    mostrarYieldMapa(res.pts);
+    svZonaLayer = dibujarZonas(svZonaData);
+    svZonaLayer.addTo(svMap);
+    actualizarLeyendaZonas(svZonaData.k, svZonaData.centroids, svZonaData);
+    statsZonas(svZonaData);
+    if (el('yield-status')) {
+      el('yield-status').style.display = 'block';
+      el('yield-status').innerHTML = '✓ Ambientado desde mapa de rendimiento (' + res.pts.length + ' puntos GPS · ' + (res.amb.cultivoOrigen || 'Cosecha') + ')';
+    }
+    if (el('api-status')) {
+      el('api-status').innerHTML = '<span class="sv-dot sv-dot-ok"></span> Mapa de rendimiento · ' + (res.amb.cultivoOrigen || 'Cosecha') + ' · CV ' + (res.amb.cvPct || 0) + '%';
+    }
+    if (el('panel-prescripcion')) el('panel-prescripcion').style.display = 'block';
+    if (el('panel-exportar')) el('panel-exportar').style.display = 'block';
+    renderPrescrip(svZonaData);
+    try {
+      if (lote) {
+        lote.data = lote.data || {};
+        lote.data.siembraVariableResumen = {
+          ts: new Date().toISOString(),
+          zonas: svZonaData.k,
+          useElev: false,
+          fuente: 'mapa-rendimiento',
+          escenaFecha: res.amb.fechaCosecha || '',
+          proveedor: 'Mapa de rendimiento (' + (res.amb.cultivoOrigen || 'Cosecha') + ')'
+        };
+        if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+      }
+    } catch (_) {}
+    if (typeof window.amToast === 'function') {
+      window.amToast('🗺️ Ambientes generados desde el mapa de rendimiento (' + svZonaData.k + ' zonas)', 'ok');
+    }
+    setTimeout(function () { if (el('panel-prescripcion')) el('panel-prescripcion').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 180);
   }
 
   // ── IDW ───────────────────────────────────────────
@@ -765,7 +886,7 @@
       var z = zd.assignments[i];
       L.rectangle([[p[1] - cd / 2, p[0] - cd / 2], [p[1] + cd / 2, p[0] + cd / 2]],
         { fillColor: ZONE_COLORS[z], fillOpacity: .74, color: 'transparent', weight: 0 })
-       .bindTooltip(ZONE_NAMES[z] + ' · NDVI ' + zd.gridValues[i].toFixed(3), { sticky: true }).addTo(layer);
+       .bindTooltip(ZONE_NAMES[z] + (zd.fuente === 'mapa-rendimiento' ? (' · Rinde ' + zd.gridValues[i].toFixed(2) + ' t/ha') : (' · NDVI ' + zd.gridValues[i].toFixed(3))), { sticky: true }).addTo(layer);
     });
     return layer;
   }
@@ -779,8 +900,9 @@
     el('legend').style.display = '';
     setTimeout(function () { if (svMap) svMap.invalidateSize(); }, 50);
   }
-  function actualizarLeyendaZonas(k, centroids) {
-    el('legend').innerHTML = '<div class="sv-legend-title">Zonas de manejo</div>' +
+  function actualizarLeyendaZonas(k, centroids, zd) {
+    var _legTitle = (zd && zd.fuente === 'mapa-rendimiento') ? 'Zonas por Mapa de Rinde' : 'Zonas de manejo';
+    el('legend').innerHTML = '<div class="sv-legend-title">' + _legTitle + '</div>' +
       Array.from({ length: k }, function (_, i) {
         return '<div class="sv-li"><span class="sv-li-sq" style="background:' + ZONE_COLORS[i] + '"></span>' + ZONE_NAMES[i] + ' · score ' + centroids[i].toFixed(3) + '</div>';
       }).join('');
@@ -1308,6 +1430,9 @@
   window.svTogglePanel     = function (h) { svTogglePanel(h); };
   
   // Getter y Setter de svZonaData para testing
+  window.svCargarDesdeMapaRinde = function () { svCargarDesdeMapaRinde(); };
+  window.svBuildZonasDesdeMapaRinde = function (lote, geo, k, opts) { return svBuildZonasDesdeMapaRinde(lote, geo, k, opts); };
+  window.svRenderBannerMapaRindeLote = function () { svRenderBannerMapaRindeLote(); };
   window.svGetZonaData     = function () { return svZonaData; };
   window.svSetZonaData     = function (val) { svZonaData = val; };
 

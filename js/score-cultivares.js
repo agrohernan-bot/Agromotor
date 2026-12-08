@@ -279,6 +279,9 @@
     if (CV && CV[zona] && CV[zona].cultivos && CV[zona].cultivos[cultivo]) {
       return CV[zona].cultivos[cultivo].ventana;
     }
+    var spV = (typeof window !== 'undefined' && window.AM_SIEMBRA_VENTANAS) ? window.AM_SIEMBRA_VENTANAS : null;
+    var spKey = cultivo === 'Maíz' ? 'Maiz' : cultivo;
+    if (spV && spV[spKey] && spV[spKey][zona]) return spV[spKey][zona];
     return (VENTANAS_EXTRA[zona] && VENTANAS_EXTRA[zona][cultivo]) || null;
   }
 
@@ -293,8 +296,8 @@
     return Math.max(0, doyFin - doyAct);
   }
 
-  function evaluarModalidadFecha(cultivo, zona, fechaISO, tieneFina, modoCampana) {
-    var ventanas = _getVentanasCultivo(cultivo, zona);
+  function evaluarModalidadFecha(cultivo, zona, fechaISO, tieneFina, modoCampana, ventanasOverride) {
+    var ventanas = ventanasOverride || _getVentanasCultivo(cultivo, zona);
     var ventanaIdeal = obtenerVentanaIdeal(cultivo, zona, tieneFina);
     var base = {
       modalidad: tieneFina ? '2ª época' : '1ª época',

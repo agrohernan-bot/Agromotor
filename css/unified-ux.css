@@ -993,3 +993,69 @@ select {
   background: rgba(109, 191, 130, .12);
   border-color: rgba(109, 191, 130, .75);
 }
+
+/* ── Operativa de Siembra v2 (alineada con ENSO + Score v2) ── */
+.sp-widget.sp-widget-v2 {
+  background: linear-gradient(180deg, rgba(16, 36, 23, .92) 0%, rgba(10, 23, 15, .95) 100%);
+  border: 1px solid rgba(109, 191, 130, .2);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .24);
+}
+.sp-widget-v2 .sp-header {
+  padding: .9rem 1.15rem .75rem;
+  background: rgba(255, 255, 255, .02);
+  border-bottom: 1px solid rgba(237, 224, 196, .08);
+}
+.sp-widget-v2 .sp-titulo {
+  font-size: .9rem;
+  color: #F4EFE4;
+  letter-spacing: .01em;
+}
+.sp-widget-v2 .sp-zona-chip {
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(237, 224, 196, .12);
+  color: rgba(237, 224, 196, .74);
+  font-weight: 600;
+}
+.sp-widget-v2 .sp-fecha-sec,
+.sp-widget-v2 .sp-timeline-sec,
+.sp-widget-v2 .sp-cap-sec {
+  padding: .85rem 1.15rem;
+}
+.sp-widget-v2 .sp-sec-label {
+  color: rgba(237, 224, 196, .48);
+  letter-spacing: .08em;
+}
+.sp-widget-v2 .sp-fecha-input {
+  background: rgba(8, 19, 12, .75);
+  border: 1px solid rgba(109, 191, 130, .3);
+  color: #F4EFE4;
+  font-weight: 600;
+  padding: .38rem .65rem;
+}
+.sp-widget-v2 .sp-mod-nota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .85rem;
+  margin-top: .45rem;
+  font-size: .72rem;
+  color: #F4D694;
+}
+.sp-widget-v2 .sp-tl-wrap {
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(237, 224, 196, .08);
+}
+.sp-widget-v2 .sp-tl-band {
+  top: 5px;
+  height: 18px;
+  border-radius: 5px;
+}
+.sp-widget-v2 .sp-anl-row {
+  border-radius: 9px;
+}
+.sp-widget-v2 .sp-anl-row.sp-anl-activo {
+  background: rgba(109, 191, 130, .12);
+  border-color: rgba(109, 191, 130, .35);
+}

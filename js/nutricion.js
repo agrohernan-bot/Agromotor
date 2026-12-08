@@ -722,6 +722,72 @@ window.ncActualizar = function() {
   }
 };
 
+// ── EXTRACCIÓN REAL DE ÚLTIMA COSECHA (desde cierre-campana.js) ──
+window.ncGetReposicionUltimaCosecha = function(lote) {
+  var lt = lote || (typeof ncLoteActivo === 'function' ? ncLoteActivo() : (typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null));
+  var uc = lt && lt.data && lt.data.ultimaCosecha;
+  if (!uc || !uc.extraccionNpk) return null;
+  var ext = uc.extraccionNpk;
+  var cultivo = uc.cultivo || ext.cultivo || 'Cultivo anterior';
+  var rindeTha = Number(uc.rindeTha || ext.rindeTha || 0);
+  var P_kgHa = Number(ext.P_kgHa || 0);
+  var P2O5_kgHa = Math.round(P_kgHa * 2.29);
+  var MAP_kgHa = Math.round(P2O5_kgHa / 0.52);
+  var esLeguminosa = /soja|arveja|lenteja|garbanzo|vicia|alfalfa/i.test(String(cultivo));
+  var creditoN_kgHa = /soja/i.test(String(cultivo)) ? 35 : (esLeguminosa ? 25 : 0);
+  return {
+    cultivo: cultivo,
+    rindeTha: rindeTha,
+    fechaCosecha: uc.fechaCosecha || '',
+    N_kgHa: Number(ext.N_kgHa || 0),
+    P_kgHa: P_kgHa,
+    P2O5_kgHa: P2O5_kgHa,
+    MAP_kgHa: MAP_kgHa,
+    K_kgHa: Number(ext.K_kgHa || 0),
+    S_kgHa: Number(ext.S_kgHa || 0),
+    esLeguminosa: esLeguminosa,
+    creditoN_kgHa: creditoN_kgHa,
+    tieneMapa: !!(uc.mapaRinde && uc.mapaRinde.puntosValidos)
+  };
+};
+
+window.ncRenderUltimaCosechaBanner = function(lote) {
+  var rep = window.ncGetReposicionUltimaCosecha(lote);
+  if (!rep) return '';
+  var esc = function(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var fechaTxt = rep.fechaCosecha ? ' · ' + rep.fechaCosecha.split('-').reverse().join('/') : '';
+  var activeCls = window._ncReposicionCosechaActiva ? 'background:rgba(42,90,140,.16);border-color:rgba(42,90,140,.5);color:#1A5A8C;' : 'background:#1b5e35;border-color:#1b5e35;color:#fff;';
+  var btnTxt = window._ncReposicionCosechaActiva ? '✓ Reposición aplicada (Equilibrada)' : '⚖️ Aplicar criterio de reposición';
+  var html = '<div class="nc-cosecha-rep" style="margin-top:.65rem;padding:.75rem .9rem;border-radius:10px;background:rgba(27,94,53,.06);border:1px solid rgba(27,94,53,.22);border-left:3px solid #1b5e35">';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.4rem">';
+  html += '<div style="font-size:.76rem;font-weight:700;color:#1b5e35">🏁 Última cosecha cerrada: ' + esc(rep.cultivo) + (rep.rindeTha ? ' (' + rep.rindeTha.toFixed(1) + ' t/ha)' : '') + fechaTxt + '</div>';
+  html += '<button type="button" onclick="window.ncAplicarReposicionCosecha()" style="font-size:.7rem;font-weight:700;padding:.3rem .65rem;border-radius:7px;border:1px solid;cursor:pointer;' + activeCls + '">' + btnTxt + '</button>';
+  html += '</div>';
+  html += '<div style="display:flex;flex-wrap:wrap;gap:.35rem;font-size:.71rem;color:#2c3e2c">';
+  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">⚗️ Extrajo <strong>P: ' + rep.P_kgHa + ' kg/ha</strong> (' + rep.P2O5_kgHa + ' P₂O₅ ≈ ' + rep.MAP_kgHa + ' kg MAP)</span>';
+  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🌿 <strong>N: ' + rep.N_kgHa + ' kg/ha</strong></span>';
+  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🟡 <strong>S: ' + rep.S_kgHa + ' kg/ha</strong></span>';
+  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🧲 <strong>K: ' + rep.K_kgHa + ' kg/ha</strong></span>';
+  if (rep.esLeguminosa && rep.creditoN_kgHa > 0) {
+    html += '<span style="background:rgba(74,140,92,.14);border:1px solid rgba(74,140,92,.3);color:#1b5e35;border-radius:6px;padding:.18rem .45rem;font-weight:600">🌱 Antecesor ' + esc(rep.cultivo) + ': crédito biológico +' + rep.creditoN_kgHa + ' kg N/ha</span>';
+  }
+  html += '</div></div>';
+  return html;
+};
+
+window.ncAplicarReposicionCosecha = function() {
+  var rep = window.ncGetReposicionUltimaCosecha();
+  if (!rep) return;
+  window._ncReposicionCosechaActiva = true;
+  if (typeof window.ncSetEstrategia === 'function') window.ncSetEstrategia('equilibrada');
+  else window._ncEstrategia = 'equilibrada';
+  ncRenderSueloPanel();
+  if (typeof window.ncPlanCalcular === 'function') window.ncPlanCalcular();
+  if (typeof window.amToast === 'function') {
+    window.amToast('⚖️ Criterio de reposición activado según cosecha de ' + rep.cultivo + ' (' + rep.P2O5_kgHa + ' kg P₂O₅/ha extraídos)', 'ok');
+  }
+};
+
 function ncRenderSueloPanel() {
   var panel = document.getElementById('nc-suelo-panel');
   if (!panel) return;
@@ -732,6 +798,7 @@ function ncRenderSueloPanel() {
     panel.innerHTML = '<div style="text-align:center;padding:2.2rem 1rem;color:rgba(74,46,26,.35)">'
       + '<div style="font-size:2.8rem;margin-bottom:.6rem">🌱</div>'
       + '<div style="font-size:.8rem">Sin datos de suelo<br>Analizá el lote en el módulo Suelo o cargá un análisis de laboratorio</div></div>';
+    var _ucBannerEmpty = window.ncRenderUltimaCosechaBanner(); if (_ucBannerEmpty) panel.innerHTML += _ucBannerEmpty;
     var aviso = document.getElementById('nc-suelo-aviso-p');
     if (aviso) aviso.style.display = 'none';
     return;
@@ -765,6 +832,7 @@ function ncRenderSueloPanel() {
           + '</div>';
   });
   html += '</div>';
+  html += window.ncRenderUltimaCosechaBanner();
   panel.innerHTML = html;
 
   // Mostrar aviso solo cuando P y K no provienen de laboratorio
@@ -812,6 +880,8 @@ window.ncPlanCalcular = async function() {
   var tieneKLab = !!(sueloKg.K && sueloKg.K.valor != null);
   var fuenteP   = sueloKg.P ? (sueloKg.P.fuente || null) : (sd.p ? (sd.p.fuente || null) : null);
   var estrategia = window._ncEstrategia || 'productiva';
+  var repCosecha = typeof window.ncGetReposicionUltimaCosecha === 'function' ? window.ncGetReposicionUltimaCosecha() : null;
+  var creditoN_Antecesor = (!db.esFBN && repCosecha && repCosecha.creditoN_kgHa > 0) ? repCosecha.creditoN_kgHa : 0;
 
   var nutList = ['N', 'P', 'S'];
   if (sueloKg.K) nutList.push('K');
@@ -836,7 +906,7 @@ window.ncPlanCalcular = async function() {
 
     // Aportes naturales (mineralización / deposición)
     var aporteNat = 0;
-    if (nut === 'N') aporteNat = mo ? mo * 20 : 40;
+    if (nut === 'N') aporteNat = (mo ? mo * 20 : 40) + creditoN_Antecesor;
     if (nut === 'S') aporteNat = 8;
 
     // Requerimiento del cultivo (kg nutriente/ha)
@@ -883,8 +953,9 @@ window.ncPlanCalcular = async function() {
       if (db.esFBN && nut === 'N') {
         dosisRec = Math.min(25, deficit * 0.4);
       } else if (nut === 'P') {
-        // P no se pierde del sistema: reponer kg a kg lo exportado en grano
-        dosisRec = tienePLab ? Math.max(deficit, extGrano) : (dosisCurva || extGrano);
+        // P no se pierde del sistema: reponer kg a kg lo exportado en grano (y última cosecha si se activó reposición)
+        var pisoP = (window._ncReposicionCosechaActiva && repCosecha && repCosecha.P2O5_kgHa > 0) ? Math.max(extGrano, repCosecha.P2O5_kgHa) : extGrano;
+        dosisRec = tienePLab ? Math.max(deficit, pisoP) : Math.max(dosisCurva || 0, pisoP);
       } else if (nut === 'K') {
         dosisRec = Math.max(deficit, extGrano);
       } else {
@@ -955,7 +1026,7 @@ window.ncPlanCalcular = async function() {
 
   window._ncPlanResultados = resultados;
   window._ncPlanResultados.__cultivo = ncCultivoKey(cultStr);
-  ncRenderPlan(resultados, { cultStr, rendObj, precioG, sup, costoTotal, esFBN: db.esFBN, tienePLab, tieneKLab, fuenteP, estrategia });
+  ncRenderPlan(resultados, { cultStr, rendObj, precioG, sup, costoTotal, esFBN: db.esFBN, tienePLab, tieneKLab, fuenteP, estrategia, repCosecha: repCosecha, creditoN_Antecesor: creditoN_Antecesor, reposicionActiva: !!window._ncReposicionCosechaActiva });
 };
 
 // ── RENDER PLAN ──────────────────────────────────────────
@@ -1009,6 +1080,13 @@ function ncRenderPlan(res, ctx) {
   html += '<div style="text-align:center;background:rgba(255,255,255,.09);padding:.7rem;border-radius:9px"><div style="font-size:1.3rem;font-weight:700;color:#6DBF82">USD ' + Math.round(ctx.costoTotal) + '/ha</div><div style="font-size:.62rem;color:rgba(237,224,196,.65);text-transform:uppercase;margin-top:.15rem">Costo total fertilización</div></div>';
   html += '<div style="text-align:center;background:rgba(255,255,255,.09);padding:.7rem;border-radius:9px"><div style="font-size:1.3rem;font-weight:700;color:#E8B84B">USD ' + Math.round(ctx.costoTotal * ctx.sup / 1000) + 'k</div><div style="font-size:.62rem;color:rgba(237,224,196,.65);text-transform:uppercase;margin-top:.15rem">Campaña total (' + ctx.sup + ' ha)</div></div>';
   html += '</div></div>';
+
+  if (ctx.repCosecha && (ctx.reposicionActiva || ctx.creditoN_Antecesor > 0)) {
+    var _repPartes = [];
+    if (ctx.reposicionActiva && ctx.repCosecha.P2O5_kgHa > 0) _repPartes.push('reposición de P mínima <strong>' + ctx.repCosecha.P2O5_kgHa + ' kg P₂O₅/ha</strong> según extracción real de ' + ctx.repCosecha.cultivo + ' (' + ctx.repCosecha.rindeTha.toFixed(1) + ' t/ha)');
+    if (ctx.creditoN_Antecesor > 0) _repPartes.push('crédito biológico de <strong>+' + ctx.creditoN_Antecesor + ' kg N/ha</strong> por antecesor ' + ctx.repCosecha.cultivo);
+    html += '<div class="alert info" style="margin-bottom:.9rem"><span class="ai">🏁</span><div class="ac"><strong>Integración con última cosecha:</strong> Se incorporó ' + _repPartes.join(' y ') + '.</div></div>';
+  }
 
   if (ctx.esFBN) {
     html += '<div class="alert info" style="margin-bottom:.9rem"><span class="ai">💡</span><div class="ac"><strong>Soja — Fijación Biológica de N (FBN):</strong> Con inoculación de <em>Bradyrhizobium</em>, la soja cubre hasta el 80% de sus necesidades de N. La dosis de N indicada es para arranque o ambientes de alto potencial.</div></div>';
