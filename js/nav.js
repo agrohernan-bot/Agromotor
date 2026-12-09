@@ -786,117 +786,298 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-// ── RENDER SUELO ──────────────────────────────────────────
+// ── SUELO v2: USDA TEXTURA + SAXTON-RAWLS + TRIÁNGULO SVG + DIAGNÓSTICO ──
+function sueloClasificarUSDA(sand, silt, clay) {
+  var s = Number(sand), l = Number(silt), c = Number(clay);
+  if (!isFinite(s) || !isFinite(c)) return null;
+  if (!isFinite(l)) l = Math.max(0, 100 - s - c);
+  var sum = s + l + c;
+  if (sum <= 0) return null;
+  s = (s / sum) * 100; l = (l / sum) * 100; c = (c / sum) * 100;
+  if (s >= 85 && (l + 1.5 * c) < 15) return 'Arenoso';
+  if (s >= 70 && s <= 90 && (l + 1.5 * c) >= 15 && (l + 2 * c) < 30) return 'Areno Franco';
+  if ((c >= 7 && c < 20 && s > 52 && (l + 2 * c) >= 30) || (c < 7 && l < 50 && (l + 2 * c) >= 30)) return 'Franco Arenoso';
+  if (c >= 7 && c < 27 && l >= 28 && l < 50 && s <= 52) return 'Franco';
+  if ((l >= 50 && c >= 12 && c < 27) || (l >= 50 && l < 80 && c < 12)) return 'Franco Limoso';
+  if (l >= 80 && c < 12) return 'Limoso';
+  if (c >= 20 && c < 35 && l < 28 && s > 45) return 'Franco Arcillo Arenoso';
+  if (c >= 27 && c < 40 && s > 20 && s <= 45) return 'Franco Arcilloso';
+  if (c >= 27 && c < 40 && s <= 20) return 'Franco Arcillo Limoso';
+  if (c >= 35 && s >= 45) return 'Arcillo Arenoso';
+  if (c >= 40 && l >= 40) return 'Arcillo Limoso';
+  if (c >= 40) return 'Arcilloso';
+  return 'Franco';
+}
+
+function sueloEstimarHidrica(sandPct, clayPct, moPct) {
+  var S = Math.max(0, Math.min(1, (Number(sandPct) || 40) / 100));
+  var C = Math.max(0, Math.min(1, (Number(clayPct) || 20) / 100));
+  var OM = Math.max(0.5, Math.min(8, Number(moPct) || 3.0));
+  // Pedotransferencia Saxton & Rawls (2006)
+  var t1500t = -0.024 * S + 0.487 * C + 0.006 * OM + 0.005 * (S * OM) - 0.013 * (C * OM) + 0.068 * (S * C) + 0.031;
+  var pmp = Math.max(0.04, Math.min(0.35, t1500t + (0.14 * t1500t - 0.02)));
+  var t33t = -0.251 * S + 0.195 * C + 0.011 * OM + 0.006 * (S * OM) - 0.027 * (C * OM) + 0.452 * (S * C) + 0.299;
+  var cc = Math.max(pmp + 0.05, Math.min(0.55, t33t + (1.283 * t33t * t33t - 0.374 * t33t - 0.015)));
+  var ccPct = +(cc * 100).toFixed(1);
+  var pmpPct = +(pmp * 100).toFixed(1);
+  var auMmM = Math.round((cc - pmp) * 1000);
+  var drenaje = S > 0.55 ? 'Rápido' : C > 0.35 ? 'Lento' : 'Moderado';
+  return { ccPct: ccPct, pmpPct: pmpPct, auMmM: auMmM, drenaje: drenaje };
+}
+
+function sueloUmbralCompactacionDA(sandPct, clayPct) {
+  var s = Number(sandPct) || 0, c = Number(clayPct) || 0;
+  if (s >= 65) return 1.60;
+  if (s >= 50) return 1.52;
+  if (c >= 35) return 1.35;
+  return 1.44;
+}
+
+function sueloRenderTrianguloSVG(sand, silt, clay, usdaLbl) {
+  // Vértices equilátero: Top=100% Arcilla (110,16), Bottom-Left=100% Arena (22,168), Bottom-Right=100% Limo (198,168)
+  var sum = (sand + silt + clay) || 100;
+  var s = sand / sum, l = silt / sum, c = clay / sum;
+  var px = 22 * s + 198 * l + 110 * c;
+  var py = 168 * s + 168 * l + 16 * c;
+  return '<div style="margin-top:.75rem;padding:.65rem;border-radius:10px;background:rgba(8,20,13,.66);border:1px solid rgba(109,191,130,.2);display:flex;align-items:center;gap:.85rem;flex-wrap:wrap">'
+    + '<svg viewBox="0 0 220 190" style="width:155px;height:134px;flex-shrink:0" aria-label="Triángulo textural USDA">'
+    + '<polygon points="110,16 22,168 198,168" fill="rgba(109,191,130,.08)" stroke="rgba(109,191,130,.45)" stroke-width="1.4"/>'
+    + '<line x1="66" y1="92" x2="154" y2="92" stroke="rgba(237,224,196,.16)" stroke-dasharray="3,3"/>'
+    + '<line x1="88" y1="54" x2="132" y2="54" stroke="rgba(237,224,196,.12)" stroke-dasharray="3,3"/>'
+    + '<line x1="44" y1="130" x2="176" y2="130" stroke="rgba(237,224,196,.16)" stroke-dasharray="3,3"/>'
+    + '<line x1="110" y1="168" x2="154" y2="92" stroke="rgba(237,224,196,.14)" stroke-dasharray="3,3"/>'
+    + '<line x1="110" y1="168" x2="66" y2="92" stroke="rgba(237,224,196,.14)" stroke-dasharray="3,3"/>'
+    + '<text x="110" y="11" text-anchor="middle" fill="#E88F7A" font-size="9" font-weight="700">Arcilla 100%</text>'
+    + '<text x="20" y="182" text-anchor="start" fill="#E8C56E" font-size="9" font-weight="700">Arena</text>'
+    + '<text x="200" y="182" text-anchor="end" fill="#B5A48B" font-size="9" font-weight="700">Limo</text>'
+    + '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="8" fill="rgba(109,191,130,.28)"/>'
+    + '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4.2" fill="#7EE09B" stroke="#0D1E14" stroke-width="1.5"/>'
+    + '</svg>'
+    + '<div style="flex:1;min-width:140px">'
+    + '<div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:#A8E6BB;font-weight:700">Clase Textural USDA</div>'
+    + '<div style="font-size:1.08rem;font-weight:800;color:#F4EFE4;margin:.12rem 0 .25rem">' + (usdaLbl || '—') + '</div>'
+    + '<div style="font-size:.71rem;color:rgba(237,224,196,.68);line-height:1.45">Arena ' + sand.toFixed(0) + '% · Limo ' + silt.toFixed(0) + '% · Arcilla ' + clay.toFixed(0) + '%</div>'
+    + '</div></div>';
+}
+
 function renderSueloModulo(d) {
-  if (!d || Object.keys(d).length === 0) return;
-  var mo = d.soc != null ? d.soc * 1.724 / 10 : null;
+  d = d || window._sgDatos || {};
+  var sd = window._sueloDatos || {};
+  var hasAny = (d && Object.keys(d).length > 0) || Object.keys(sd).some(function(k) { return k !== 'esFallback' && sd[k] != null; });
+  if (!hasAny) return;
+
+  // Helpers prioridad Lab > Satélite / Estimado
+  var pick = function(key, sgVal) {
+    if (sd[key] && sd[key].valor != null) return { v: sd[key].valor, src: sd[key].fuente || 'soilgrids' };
+    if (sgVal != null) return { v: sgVal, src: 'soilgrids' };
+    return { v: null, src: null };
+  };
+  var srcTag = function(src) {
+    if (!src) return '';
+    if (src === 'laboratorio') return '<span class="suelo-src-tag lab">🔬 Lab</span>';
+    if (src === 'soilgrids' || src === 'openlandmap' || src === 'idecor' || src === 'idecor+olm') return '<span class="suelo-src-tag sat">🛰️ Sat</span>';
+    return '<span class="suelo-src-tag ref">📚 Ref</span>';
+  };
+
+  var phO   = pick('ph', d.ph);
+  var socO  = pick('soc', d.soc);
+  var moRaw = d.soc != null ? (d.soc * 1.724 / 10) : null;
+  var moO   = pick('mo', moRaw);
+  var nO    = pick('n', d.n);
+  var daO   = pick('da', d.da);
+  var cecO  = pick('cec', d.cec);
+  var clayO = pick('clay', d.clay);
+  var sandO = pick('sand', d.sand);
+  var siltVal = d.silt != null ? d.silt : ((sandO.v != null && clayO.v != null) ? Math.max(0, 100 - sandO.v - clayO.v) : null);
+  var siltO = pick('silt', siltVal);
+  var pO    = pick('p', d.p);
+  var kO    = pick('k', d.k);
+  var znO   = pick('zn', d.zn);
+
+  var moEff = moO.v != null ? (moO.src === 'laboratorio' ? moO.v : Math.min(moO.v, 4.5)) : null;
+  var usdaClase = (sandO.v != null && clayO.v != null) ? sueloClasificarUSDA(sandO.v, siltO.v, clayO.v) : (d.textura || '—');
+  var ordenTax = (d.textura && d.textura !== usdaClase) ? d.textura : '';
+
+  // Física hídrica (prioriza lab CC/PMP si existe, sino Saxton & Rawls)
+  var hid = sueloEstimarHidrica(sandO.v, clayO.v, moEff || 3.0);
+  var hidFuente = 'Saxton & Rawls';
+  if (sd.cc && sd.cc.valor != null && sd.pmp && sd.pmp.valor != null) {
+    hid.ccPct = +Number(sd.cc.valor).toFixed(1);
+    hid.pmpPct = +Number(sd.pmp.valor).toFixed(1);
+    hid.auMmM = Math.round((hid.ccPct - hid.pmpPct) * 10);
+    hidFuente = '🔬 Curva Lab';
+  }
+
+  // Umbral de compactación ajustado por textura
+  var daUmbral = sueloUmbralCompactacionDA(sandO.v, clayO.v);
+  var daOk = daO.v == null ? true : daO.v <= daUmbral;
+
+  // Índice de Salud Edáfica (0-100)
+  var salud = 65;
+  if (phO.v != null) {
+    if (phO.v >= 6.0 && phO.v <= 7.5) salud += 12;
+    else if (phO.v >= 5.5 && phO.v < 6.0) salud += 2;
+    else salud -= 12;
+  }
+  if (moEff != null) {
+    if (moEff >= 3.2) salud += 12;
+    else if (moEff >= 2.2) salud += 5;
+    else salud -= 10;
+  }
+  if (daO.v != null) salud += daOk ? 6 : -10;
+  if (cecO.v != null) salud += cecO.v >= 16 ? 5 : (cecO.v < 10 ? -6 : 1);
+  if (pO.v != null) salud += pO.v >= 20 ? 5 : (pO.v < 12 ? -8 : 0);
+  salud = Math.max(25, Math.min(98, Math.round(salud)));
+
+  // Sincronizar spans legacy (#sg-*)
   var map = {
-    'sg-ph':      d.ph   != null ? d.ph.toFixed(1)   : null,
-    'sg-soc':     d.soc  != null ? d.soc.toFixed(1)  : null,
-    'sg-n':       d.n    != null ? d.n.toFixed(2)     : null,
-    'sg-da':      d.da   != null ? d.da.toFixed(2)   : null,
-    'sg-cec':     d.cec  != null ? d.cec.toFixed(1)  : null,
-    'sg-mo':      mo     != null ? mo.toFixed(1)      : null,
-    'sg-textura': d.textura || null,
+    'sg-ph': phO.v != null ? phO.v.toFixed(1) : null,
+    'sg-soc': socO.v != null ? socO.v.toFixed(1) : null,
+    'sg-n': nO.v != null ? nO.v.toFixed(2) : null,
+    'sg-da': daO.v != null ? daO.v.toFixed(2) : null,
+    'sg-cec': cecO.v != null ? cecO.v.toFixed(1) : null,
+    'sg-mo': moEff != null ? moEff.toFixed(1) : null,
+    'sg-textura': usdaClase || null,
   };
   Object.keys(map).forEach(function(id) {
     var el = document.getElementById(id);
     if (el && map[id]) el.textContent = map[id];
   });
+
+  // Pill de fuente en cabecera superior
+  var tieneLab = Object.keys(sd).some(function(k) { return sd[k] && sd[k].fuente === 'laboratorio'; });
+  var fpEl = document.getElementById('suelo-fuente-pill');
+  if (fpEl) fpEl.textContent = tieneLab ? '🔬 Lab + Satélite' : '🛰️ SoilGrids 2.0 + Ref.';
+
   var kpis = document.getElementById('suelo-kpis');
   var ph = document.getElementById('suelo-placeholder');
   if (kpis) kpis.classList.remove('hidden');
   if (ph) ph.classList.add('hidden');
-  var alertas = [];
-  if (d.ph != null && d.ph < 5.5)
-    alertas.push('<div class="alert danger"><span class="ai">⚗️</span><div class="ac"><strong>pH muy ácido (' + d.ph.toFixed(1) + ')</strong> — Aplicar cal agrícola para elevar a pH 6.2.</div></div>');
-  else if (d.ph != null && d.ph <= 7.5)
-    alertas.push('<div class="alert ok"><span class="ai">⚗️</span><div class="ac"><strong>pH óptimo (' + d.ph.toFixed(1) + ')</strong> — Rango ideal para cultivos pampeanos.</div></div>');
-  else if (d.ph != null)
-    alertas.push('<div class="alert warn"><span class="ai">⚗️</span><div class="ac"><strong>pH alcalino (' + d.ph.toFixed(1) + ')</strong> — Monitorear P, Fe y Zn.</div></div>');
-  if (mo != null && mo < 2.0)
-    alertas.push('<div class="alert danger"><span class="ai">🌱</span><div class="ac"><strong>MO baja (' + mo.toFixed(1) + '%)</strong> — Priorizar cobertura y SD.</div></div>');
-  else if (mo != null && mo < 3.5)
-    alertas.push('<div class="alert warn"><span class="ai">🌱</span><div class="ac"><strong>MO media (' + mo.toFixed(1) + '%)</strong> — Mantener manejo de rastrojos.</div></div>');
-  else if (mo != null)
-    alertas.push('<div class="alert ok"><span class="ai">🌱</span><div class="ac"><strong>MO alta (' + mo.toFixed(1) + '%)</strong> — Buena estructura y reservas.</div></div>');
-  if (d.da != null && d.da > 1.45)
-    alertas.push('<div class="alert warn"><span class="ai">⚖️</span><div class="ac"><strong>DA alta (' + d.da.toFixed(2) + ' g/cm³)</strong> — Verificar compactación con penetrómetro.</div></div>');
-  if (d.cec != null && d.cec < 10)
-    alertas.push('<div class="alert info"><span class="ai">🧲</span><div class="ac"><strong>CEC baja (' + d.cec.toFixed(1) + ' cmol/kg)</strong> — Fraccionar aplicaciones de K y Ca.</div></div>');
-  var alertasEl = document.getElementById('suelo-alertas');
-  if (alertasEl) alertasEl.innerHTML = alertas.join('');
 
-  // ── COMPOSICIÓN GRANULOMÉTRICA Y TEXTURA ─────────────────
+  // ── 6 KPIs EJECUTIVOS ARRIBA ─────────────────────────────
+  var kpiGrid = document.getElementById('suelo-kpi-grid');
+  if (kpiGrid) {
+    var phCls = phO.v == null ? '' : (phO.v >= 6.0 && phO.v <= 7.5 ? 'ok' : (phO.v < 5.5 || phO.v > 8.0 ? 'danger' : 'warn'));
+    var phSub = phO.v == null ? 'sin dato' : (phO.v < 5.5 ? 'Muy ácido' : phO.v < 6.0 ? 'Mod. ácido' : phO.v <= 7.5 ? 'Óptimo (6.0–7.5)' : 'Alcalino');
+    var salCls = salud >= 78 ? 'ok' : salud >= 60 ? 'warn' : 'danger';
+    var moSub = moO.src === 'laboratorio' ? '🔬 Lab real (0–20 cm)' : (moO.v > 4.5 ? 'Calibrada 0–20 cm (sat. ' + moO.v.toFixed(1) + '%)' : 'Estimada satelital');
+    var daSub = daO.v == null ? 'sin dato' : (daOk ? 'Sin compactación (≤' + daUmbral.toFixed(2) + ')' : '⚠️ Supera umbral ' + daUmbral.toFixed(2));
+    var cardsKpi = [
+      { cls: salCls, lbl: 'Salud Edáfica', val: salud + '/100', sub: salud >= 78 ? 'Perfil muy bueno' : salud >= 60 ? 'Potencial medio-alto' : 'Con limitantes' },
+      { cls: 'ok', lbl: 'Textura USDA', val: usdaClase || '—', sub: ordenTax ? 'Orden: ' + ordenTax : 'Clasificación textural' },
+      { cls: phCls, lbl: 'pH (H₂O)', val: phO.v != null ? phO.v.toFixed(1) : '—', sub: phSub },
+      { cls: moEff != null && moEff >= 3.0 ? 'ok' : 'warn', lbl: 'MO (0–20 cm)', val: moEff != null ? moEff.toFixed(1) + '%' : '—', sub: moSub },
+      { cls: hid.auMmM >= 130 ? 'ok' : 'warn', lbl: 'Agua Útil máx.', val: hid.auMmM + ' mm/m', sub: 'CC ' + hid.ccPct + '% · PMP ' + hid.pmpPct + '%' },
+      { cls: daOk ? 'ok' : 'warn', lbl: 'Densidad Ap.', val: daO.v != null ? daO.v.toFixed(2) + ' g/cm³' : '—', sub: daSub }
+    ];
+    kpiGrid.innerHTML = cardsKpi.map(function(c) {
+      return '<div class="suelo-kpi-card ' + c.cls + '">'
+        + '<div class="suelo-kpi-lbl">' + c.lbl + '</div>'
+        + '<div class="suelo-kpi-val">' + c.val + '</div>'
+        + '<div class="suelo-kpi-sub">' + c.sub + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  // ── GRANULOMETRÍA + TRIÁNGULO USDA SVG + FÍSICA HÍDRICA ──
   var texEl = document.getElementById('suelo-textura-contenido');
-  if (texEl && (d.clay != null || d.sand != null || d.silt != null)) {
-    var clay = d.clay != null ? d.clay : (100 - (d.sand||0) - (d.silt||0));
-    var sand = d.sand != null ? d.sand : 0;
-    var silt = d.silt != null ? d.silt : Math.max(0, 100 - clay - sand);
+  if (texEl && (clayO.v != null || sandO.v != null || siltO.v != null)) {
+    var clay = clayO.v != null ? Number(clayO.v) : 20;
+    var sand = sandO.v != null ? Number(sandO.v) : 40;
+    var silt = siltO.v != null ? Number(siltO.v) : Math.max(0, 100 - clay - sand);
     var bar = function(label, val, color) {
       var pct = Math.max(0, Math.min(100, val));
-      return '<div style="margin-bottom:.55rem"><div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:.2rem"><span style="font-weight:600;color:#3D2210">' + label + '</span><span style="font-family:\'DM Mono\',monospace;font-weight:700;color:' + color + '">' + pct.toFixed(0) + '%</span></div><div style="background:#f1ebe0;height:10px;border-radius:5px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:' + color + ';transition:width .4s ease"></div></div></div>';
+      return '<div class="suelo-bar-row"><div class="suelo-bar-head"><span class="suelo-bar-lbl">' + label + '</span><span class="suelo-bar-pct" style="color:' + color + '">' + pct.toFixed(0) + '%</span></div>'
+        + '<div class="suelo-bar-track"><div style="width:' + pct + '%;height:100%;background:' + color + ';border-radius:999px;transition:width .4s ease"></div></div></div>';
     };
-    var html = '<div style="font-size:.74rem;color:#5a4a32;margin-bottom:.7rem">Análisis textural en los primeros 0–5 cm</div>';
-    html += bar('🏖️ Arena', sand, '#C8A255');
-    html += bar('🪨 Limo',  silt, '#8b6f47');
-    html += bar('🏺 Arcilla', clay, '#a3543b');
-    html += '<div style="margin-top:.9rem;padding:.6rem .85rem;background:#fbf6e9;border:1px solid rgba(200,162,85,.3);border-radius:8px;font-size:.78rem;color:#3D2210"><strong>Textura USDA:</strong> ' + (d.textura || '—') + (d.fuente ? '<div style="font-size:.7rem;color:#6b5b45;margin-top:.25rem">' + d.fuente + '</div>' : '') + '</div>';
-    texEl.innerHTML = html;
+    var tHtml = '<div style="font-size:.72rem;color:rgba(237,224,196,.62);margin-bottom:.7rem">Fracción mineral fina (0–5 cm) · Pedotransferencia hídrica (' + hidFuente + ')</div>';
+    tHtml += bar('🏖️ Arena', sand, '#E8C56E');
+    tHtml += bar('🪨 Limo',  silt, '#B5A48B');
+    tHtml += bar('🏺 Arcilla', clay, '#E88F7A');
+    tHtml += sueloRenderTrianguloSVG(sand, silt, clay, usdaClase);
+    tHtml += '<div class="suelo-hydro-grid">'
+      + '<div class="suelo-hydro-box"><div class="suelo-kpi-lbl">Cap. Campo</div><div style="font-family:\'DM Mono\',monospace;font-size:.95rem;font-weight:800;color:#9ED0F8">' + hid.ccPct + '%</div></div>'
+      + '<div class="suelo-hydro-box"><div class="suelo-kpi-lbl">PMP</div><div style="font-family:\'DM Mono\',monospace;font-size:.95rem;font-weight:800;color:#F5D27E">' + hid.pmpPct + '%</div></div>'
+      + '<div class="suelo-hydro-box"><div class="suelo-kpi-lbl">Drenaje</div><div style="font-size:.88rem;font-weight:800;color:#8EE8A8">' + hid.drenaje + '</div></div>'
+      + '</div>';
+    texEl.innerHTML = tHtml;
   }
 
-  // ── PROPIEDADES DEL SUELO — TABLA ─────────────────────────
+  // ── PROPIEDADES DEL SUELO — TABLA UNIFICADA DARK EXECUTIVE ──
   var tblEl = document.getElementById('suelo-tabla');
   if (tblEl) {
-    // P, K, Zn: prioridad lab > estimado externo (OLM/IDECOR/DB)
-    var sd = window._sueloDatos || {};
-    var pkzId = d.fuente_pkz_id || '';
-    var pkzBadge = pkzId === 'openlandmap' ? ' 🌍' : pkzId.includes('idecor') ? ' 📍' : pkzId === 'db-prov' ? ' 📍' : pkzId === 'db' ? ' 📚' : ' ~';
-    var _pRow = (function() {
-      if (sd.p && sd.p.fuente === 'laboratorio') return ['⚗️ P disp. 🔬', sd.p.valor.toFixed(1) + ' ppm', 'Fósforo disponible · lab · Bray I'];
-      if (d.p != null) return ['⚗️ P disp.' + pkzBadge, d.p.toFixed(1) + ' ppm', 'Fósforo disponible · estimado'];
-      return null;
-    })();
-    var _kRow = (function() {
-      if (sd.k && sd.k.fuente === 'laboratorio') return ['🧲 K int. 🔬', sd.k.valor.toFixed(0) + ' ppm', 'Potasio intercambiable · lab'];
-      if (d.k != null) return ['🧲 K int.' + pkzBadge, d.k.toFixed(0) + ' ppm', 'Potasio intercambiable · estimado'];
-      return null;
-    })();
-    var _znRow = (function() {
-      if (sd.zn && sd.zn.fuente === 'laboratorio') return ['💎 Zn disp. 🔬', sd.zn.valor.toFixed(2) + ' ppm', 'Zinc disponible · lab'];
-      if (d.zn != null) return ['💎 Zn disp.' + pkzBadge, d.zn.toFixed(2) + ' ppm', 'Zinc disponible · estimado'];
-      return null;
-    })();
     var rows = [
-      ['⚗️ pH (H₂O)',          d.ph != null ? d.ph.toFixed(1) : '—',           'Acidez/alcalinidad del suelo · óptimo 6.0–7.5'],
-      ['🌱 C orgánico',         d.soc != null ? d.soc.toFixed(1) + ' g/kg' : '—', 'Carbono orgánico — base de la fertilidad biológica'],
-      ['🌿 Materia orgánica',   mo != null ? mo.toFixed(1) + ' %' : '—',           'MO = SOC × 1.724 — reservas y agregación'],
-      ['🔬 Nitrógeno total',    d.n != null ? d.n.toFixed(2) + ' g/kg' : '—',     'N total del suelo — mineralización potencial'],
-      ['⚖️ Densidad aparente',  d.da != null ? d.da.toFixed(2) + ' g/cm³' : '—',  'Compactación · normal 1.0–1.4 g/cm³'],
-      ['🧲 CEC',                d.cec != null ? d.cec.toFixed(1) + ' cmol/kg' : '—', 'Capacidad de intercambio catiónico'],
-      ['🏺 Arcilla',            d.clay != null ? parseFloat(d.clay).toFixed(1) + ' %' : '—', 'Fracción fina · retención de agua y cationes'],
-      ['🏖️ Arena',              d.sand != null ? parseFloat(d.sand).toFixed(1) + ' %' : '—', 'Fracción gruesa · drenaje'],
-      ['🪨 Limo',               d.silt != null ? parseFloat(d.silt).toFixed(1) + ' %' : '—', 'Fracción media · agua disponible'],
-      ['🗺️ Tipo de suelo',      d.textura || '—',                                 'Clasificación textural'],
+      ['⚗️ pH (H₂O)' + srcTag(phO.src), phO.v != null ? phO.v.toFixed(1) : '—', 'Acidez/alcalinidad · óptimo 6.0–7.5'],
+      ['🌿 Materia orgánica' + srcTag(moO.src), moEff != null ? (moEff.toFixed(1) + '%' + (moO.src !== 'laboratorio' && moO.v > 4.5 ? ' (cal.)' : '')) : '—', moO.src === 'laboratorio' ? 'Dato real laboratorio 0–20 cm' : 'Calibrada 0–20 cm (satélite 0–5 cm: ' + (moO.v != null ? moO.v.toFixed(1) + '%' : '—') + ')'],
+      ['🌱 C orgánico' + srcTag(socO.src), socO.v != null ? socO.v.toFixed(1) + ' g/kg' : '—', 'Base de la fertilidad biológica y estructura'],
+      ['🔬 Nitrógeno total' + srcTag(nO.src), nO.v != null ? (nO.v.toFixed(2) + ' g/kg (' + (nO.v / 10).toFixed(2) + '%)') : '—', 'Mineralizable est.: ~' + (moEff != null ? Math.round(moEff * 20) : '—') + ' kg N/ha/año'],
+      ['⚖️ Densidad aparente' + srcTag(daO.src), daO.v != null ? daO.v.toFixed(2) + ' g/cm³' : '—', 'Umbral crítico para ' + (usdaClase || 'suelo') + ': ≤' + daUmbral.toFixed(2) + ' g/cm³'],
+      ['🧲 CEC' + srcTag(cecO.src), cecO.v != null ? cecO.v.toFixed(1) + ' cmol/kg' : '—', cecO.v != null && cecO.v >= 18 ? 'Alta capacidad de retener cationes' : 'Capacidad de intercambio catiónico'],
+      ['🗺️ Textura USDA', usdaClase || '—', ordenTax ? 'Orden taxonómico regional: ' + ordenTax : 'Clasificación según Arena/Limo/Arcilla'],
     ];
-    if (_pRow)  rows.push(_pRow);
-    if (_kRow)  rows.push(_kRow);
-    if (_znRow) rows.push(_znRow);
-    var html = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.82rem">';
-    html += '<thead><tr style="background:#f3ede0"><th style="text-align:left;padding:.55rem .8rem;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:#5a4a32">Propiedad</th><th style="text-align:right;padding:.55rem .8rem;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:#5a4a32">Valor</th><th style="text-align:left;padding:.55rem .8rem;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:#5a4a32">Interpretación</th></tr></thead><tbody>';
-    rows.forEach(function(r, i) {
-      var bg = i % 2 === 0 ? '#fbf8f1' : '#ffffff';
-      html += '<tr style="background:' + bg + ';border-bottom:1px solid rgba(74,46,26,.06)"><td style="padding:.55rem .8rem;font-weight:600;color:#3D2210">' + r[0] + '</td><td style="padding:.55rem .8rem;text-align:right;font-family:\'DM Mono\',monospace;font-weight:700;color:#1b3d28">' + r[1] + '</td><td style="padding:.55rem .8rem;font-size:.73rem;color:#5a4a32">' + r[2] + '</td></tr>';
+    if (pO.v != null) rows.push(['⚗️ P disp. (Bray I)' + srcTag(pO.src), pO.v.toFixed(1) + ' ppm', pO.v < 15 ? '⚠️ Por debajo del umbral crítico (15–20 ppm)' : pO.v < 20 ? 'Nivel medio · responde a arrancador' : 'Nivel adecuado']);
+    if (kO.v != null) rows.push(['🧲 K intercambiable' + srcTag(kO.src), kO.v.toFixed(0) + ' ppm', kO.v < 150 ? '⚠️ Nivel bajo · monitorear reposición' : 'Nivel adecuado (umbral >150 ppm)']);
+    if (znO.v != null) rows.push(['⚡ Zn disp. (DTPA)' + srcTag(znO.src), znO.v.toFixed(2) + ' ppm', znO.v <= 1.2 ? '⚠️ En umbral crítico (≤1.2 ppm) para Maíz' : 'Nivel adecuado']);
+
+    var tblHtml = '<div style="overflow-x:auto"><table class="suelo-tbl"><thead><tr><th style="text-align:left">Propiedad</th><th style="text-align:right">Valor</th><th style="text-align:left">Interpretación</th></tr></thead><tbody>';
+    rows.forEach(function(r) {
+      tblHtml += '<tr><td style="font-weight:700">' + r[0] + '</td><td class="suelo-tbl-val">' + r[1] + '</td><td class="suelo-tbl-interp">' + r[2] + '</td></tr>';
     });
-    html += '</tbody></table></div>';
-    if (d.fuente) {
-      html += '<div style="margin-top:.7rem;font-size:.7rem;color:#6b5b45;padding:.5rem .8rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:6px">' + (d.esFallback ? '⚠️ ' : '✅ ') + d.fuente + '</div>';
-    }
-    tblEl.innerHTML = html;
+    tblHtml += '</tbody></table></div>';
+    tblEl.innerHTML = tblHtml;
   }
+
+  // ── DIAGNÓSTICO AGRONÓMICO ACCIONABLE (SIN CONTRADICCIONES) ──
+  var alertas = [];
+  if (phO.v != null) {
+    if (phO.v < 5.5) {
+      var calFuerte = Math.round(((6.3 - phO.v) * (cecO.v || 18) * 140) / 100) * 100;
+      alertas.push('<div class="alert danger"><span class="ai">⚗️</span><div class="ac"><strong>pH muy ácido (' + phO.v.toFixed(1) + ')</strong> — Limita disponibilidad de P, Ca, Mg y nodulación en leguminosas. Dosis orientativa de encalado: <strong>~' + calFuerte.toLocaleString('es-AR') + ' kg/ha de CaCO₃</strong> para llevar a pH 6,3 (confirmar con pH/acidez intercambiable de laboratorio).</div></div>');
+    } else if (phO.v < 6.0) {
+      var calMod = Math.round(((6.3 - phO.v) * (cecO.v || 18) * 115) / 100) * 100;
+      alertas.push('<div class="alert warn"><span class="ai">⚗️</span><div class="ac"><strong>pH moderadamente ácido (' + phO.v.toFixed(1) + ')</strong> — Por debajo del rango óptimo (6,0–7,5). Puede reducir eficiencia de Fósforo y fijación biológica en Soja/Alfalfa. Encalado orientativo: <strong>~' + calMod.toLocaleString('es-AR') + ' kg/ha de CaCO₃</strong> si el laboratorio confirma pH &lt; 5,8.</div></div>');
+    } else if (phO.v <= 7.5) {
+      alertas.push('<div class="alert ok"><span class="ai">⚗️</span><div class="ac"><strong>pH óptimo (' + phO.v.toFixed(1) + ')</strong> — Dentro del rango ideal (6,0–7,5) para disponibilidad de macronutrientes y actividad microbiana.</div></div>');
+    } else {
+      alertas.push('<div class="alert warn"><span class="ai">⚗️</span><div class="ac"><strong>pH alcalino (' + phO.v.toFixed(1) + ')</strong> — Vigilar fijación de P y micronutrientes (Zn, Fe, Mn).</div></div>');
+    }
+  }
+
+  if (moEff != null) {
+    if (moEff < 2.2) {
+      alertas.push('<div class="alert danger"><span class="ai">🌱</span><div class="ac"><strong>MO baja (' + moEff.toFixed(1) + '%)</strong> — Priorizar gramíneas en la rotación, cultivos de cobertura y siembra directa continua.</div></div>');
+    } else if (moEff < 3.2) {
+      alertas.push('<div class="alert warn"><span class="ai">🌱</span><div class="ac"><strong>MO media (' + moEff.toFixed(1) + '%)</strong> — Mantener aporte de rastrojos para sostener la fertilidad física y biológica.</div></div>');
+    } else if (moO.src !== 'laboratorio' && moO.v > 4.5) {
+      alertas.push('<div class="alert info"><span class="ai">🌱</span><div class="ac"><strong>MO satelital alta (' + moO.v.toFixed(1) + '% en 0–5 cm → calibrada ' + moEff.toFixed(1) + '% en 0–20 cm)</strong> — Buena reserva orgánica estimada; se calibra al horizonte arable para no subestimar la necesidad de N en Nutrición.</div></div>');
+    } else {
+      alertas.push('<div class="alert ok"><span class="ai">🌱</span><div class="ac"><strong>MO alta (' + moEff.toFixed(1) + '%)</strong> — Excelente estructura y reserva biológica.</div></div>');
+    }
+  }
+
+  if (daO.v != null && !daOk) {
+    alertas.push('<div class="alert warn"><span class="ai">⚖️</span><div class="ac"><strong>Riesgo de compactación (DA ' + daO.v.toFixed(2) + ' g/cm³ &gt; ' + daUmbral.toFixed(2) + ')</strong> — Supera el umbral crítico para textura ' + (usdaClase || '') + '. Evaluar pie de arado/huellas y priorizar raíces pivotantes o descompactación localizada.</div></div>');
+  }
+
+  if (sandO.v != null && sandO.v > 55) {
+    alertas.push('<div class="alert info"><span class="ai">🏖️</span><div class="ac"><strong>Suelo de textura arenosa (' + Math.round(sandO.v) + '% arena · ' + usdaClase + ')</strong> — Drenaje rápido y menor capacidad de retención de agua (' + hid.auMmM + ' mm/m). Conviene fraccionar el Nitrógeno (evitar lavado) y cuidar fechas de siembra frente a veranicos.</div></div>');
+  } else if (clayO.v != null && clayO.v > 35) {
+    alertas.push('<div class="alert info"><span class="ai">🏺</span><div class="ac"><strong>Suelo con alta arcilla (' + Math.round(clayO.v) + '% · ' + usdaClase + ')</strong> — Alta retención hídrica pero drenaje lento; evitar tránsito con piso húmedo para prevenir compactación y encharcamiento en años Niño.</div></div>');
+  }
+
+  if ((pO.v != null && pO.v < 18) || (znO.v != null && znO.v <= 1.2)) {
+    var detNut = [];
+    if (pO.v != null && pO.v < 18) detNut.push('P = ' + pO.v.toFixed(1) + ' ppm');
+    if (znO.v != null && znO.v <= 1.2) detNut.push('Zn = ' + znO.v.toFixed(2) + ' ppm (umbral crítico Maíz)');
+    alertas.push('<div class="alert warn"><span class="ai">🌿</span><div class="ac"><strong>Oportunidad nutricional detectada (' + detNut.join(' · ') + ')</strong> — Estos valores ya están cargados en tu plan de fertilización. <button type="button" class="nc-res-btn" style="padding:.22rem .6rem;font-size:.72rem;margin-left:.4rem" onclick="if(typeof switchMod===\'function\')switchMod(\'nutricion\')">Abrir Nutrición →</button></div></div>');
+  }
+
+  var alertasEl = document.getElementById('suelo-alertas');
+  if (alertasEl) alertasEl.innerHTML = alertas.join('');
 }
 
-  // Exposición a global
+  window.sueloClasificarUSDA = sueloClasificarUSDA;
+  window.sueloEstimarHidrica = sueloEstimarHidrica;
   window.AM_TAB_ORDER = AM_TAB_ORDER;
   window.AM_IDX_MAP = AM_IDX_MAP;
   window.AM_MODULOS_CARGADOS = AM_MODULOS_CARGADOS;

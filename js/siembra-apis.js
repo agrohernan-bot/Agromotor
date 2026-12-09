@@ -1043,7 +1043,7 @@ function sueloFusionar() {
   if (sg.zn != null) sd.zn = { valor: sg.zn, fuente: pkzId || 'soilgrids' };
 
   // Override campo a campo con datos de laboratorio (máxima prioridad)
-  const labCampos = { ph: lab.ph, mo: lab.mo, n: lab.n, p: lab.p, k: lab.k, cec: lab.cec, da:lab.da, cc:lab.cc, pmp:lab.pmp };
+  const labCampos = { ph: lab.ph, mo: lab.mo, n: lab.n, p: lab.p, k: lab.k, zn: lab.zn, cec: lab.cec, da:lab.da, cc:lab.cc, pmp:lab.pmp };
   Object.keys(labCampos).forEach(function(k) {
     const v = labCampos[k];
     if (v != null && v !== '' && !isNaN(parseFloat(v))) {
@@ -1106,7 +1106,7 @@ function sueloRenderResumenLab() {
 // Rellena los inputs del panel lab con _labDatos guardados
 function sueloRestaurarLabInputs() {
   const lab = window._labDatos || {};
-  const map = { ph:'lab-ph', mo:'lab-mo', n:'lab-n', p:'lab-p', k:'lab-k', cec:'lab-cec', da:'lab-da', cc:'lab-cc', pmp:'lab-pmp' };
+  const map = { ph:'lab-ph', mo:'lab-mo', n:'lab-n', p:'lab-p', k:'lab-k', zn:'lab-zn', cec:'lab-cec', da:'lab-da', cc:'lab-cc', pmp:'lab-pmp' };
   Object.keys(map).forEach(function(k) {
     const el = document.getElementById(map[k]);
     if (el && lab[k] != null) el.value = lab[k];
@@ -1298,6 +1298,7 @@ window.sueloAplicarLab = function(silencioso) {
   window._labDatos = labData;
   sueloFusionar();
   sueloRenderResumenLab();
+  if (typeof window.renderSueloModulo === 'function') window.renderSueloModulo(window._sgDatos || {});
   if (typeof cacheGuardar === 'function') cacheGuardar();
 
   if (!silencioso) {
@@ -1310,7 +1311,7 @@ window.sueloAplicarLab = function(silencioso) {
 window.sueloLimpiarLab = function() {
   window._labDatos = {};
   sueloFusionar();
-  ['lab-ph','lab-mo','lab-n','lab-p','lab-k','lab-cec','lab-da','lab-cc','lab-pmp'].forEach(function(id) {
+  ['lab-ph','lab-mo','lab-n','lab-p','lab-k','lab-zn','lab-cec','lab-da','lab-cc','lab-pmp'].forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -1320,6 +1321,7 @@ window.sueloLimpiarLab = function() {
   const resumen = document.getElementById('lab-resumen');
   if (badge)   badge.style.display = 'none';
   if (resumen) { resumen.style.display = 'none'; document.getElementById('lab-resumen-content').innerHTML = ''; }
+  if (typeof window.renderSueloModulo === 'function') window.renderSueloModulo(window._sgDatos || {});
   if (typeof cacheGuardar === 'function') cacheGuardar();
 };
 

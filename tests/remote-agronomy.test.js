@@ -1823,3 +1823,68 @@ test('Nutricion v2 (v243): tablas INTA kg/t, P2O5/P exacto, descuento N del MAP,
     global.localStorage = oldLs;
   }
 });
+
+test('Suelo v2 (v245): USDA textura real, Saxton-Rawls, 6 KPIs, triangulo SVG, Lab>Sat y diagnostico pH sin contradicciones', () => {
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', style: {},
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, contains(c){return this._s.has(c);} },
+        addEventListener() {}
+      };
+    }
+    return els[id];
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    document: {
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      body: { classList: { add(){}, remove(){}, contains(){return true;} } },
+      documentElement: { classList: { remove(){} } }
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8'), ctx);
+
+  // 1. Textura USDA real (60% arena, 22% limo, 17% arcilla -> Franco Arenoso)
+  assert.equal(ctx.sueloClasificarUSDA(60, 22, 17), 'Franco Arenoso');
+  assert.equal(ctx.sueloClasificarUSDA(20, 30, 50), 'Arcilloso');
+
+  // 2. Saxton & Rawls física hídrica
+  const hid = ctx.sueloEstimarHidrica(60, 17, 4.5);
+  assert.ok(hid.ccPct > hid.pmpPct && hid.auMmM >= 80 && hid.auMmM <= 220 && hid.drenaje === 'Rápido');
+
+  // 3. Render completo sobre escenario El Coco (pH 5.6, MO 7.3%, Arena 60, Limo 22, Arcilla 17, Zn 1.0)
+  ctx._sueloDatos = {
+    ph: { valor: 5.6, fuente: 'soilgrids' },
+    mo: { valor: 7.3, fuente: 'soilgrids' },
+    p:  { valor: 18.0, fuente: 'db' },
+    k:  { valor: 195, fuente: 'db' },
+    zn: { valor: 1.0, fuente: 'db' },
+  };
+  ctx.renderSueloModulo({ ph: 5.6, soc: 42.1, n: 2.69, da: 1.37, cec: 24.4, sand: 60, silt: 22, clay: 17, textura: 'Molisol', p: 18, k: 195, zn: 1.0 });
+
+  assert.ok(getEl('suelo-kpi-grid').innerHTML.includes('Salud Edáfica') && getEl('suelo-kpi-grid').innerHTML.includes('Franco Arenoso'));
+  assert.ok(getEl('suelo-textura-contenido').innerHTML.includes('<svg') && getEl('suelo-textura-contenido').innerHTML.includes('Franco Arenoso'));
+  assert.ok(getEl('suelo-tabla').innerHTML.includes('suelo-tbl') && getEl('suelo-tabla').innerHTML.includes('Orden taxonómico regional: Molisol'));
+  const alertasHtml = getEl('suelo-alertas').innerHTML;
+  assert.ok(alertasHtml.includes('pH moderadamente ácido (5.6)') && alertasHtml.includes('CaCO₃'), 'pH 5.6 debe diagnosticarse como moderadamente ácido con encalado orientativo');
+  assert.ok(!alertasHtml.includes('pH óptimo (5.6)'), 'pH 5.6 nunca debe diagnosticarse como óptimo');
+  assert.ok(alertasHtml.includes('Abrir Nutrición'), 'Zn 1.0 ppm debe ofrecer acceso directo a Nutrición');
+
+  // 4. Prioridad Laboratorio > Satélite en la tabla
+  ctx._sueloDatos.ph = { valor: 6.4, fuente: 'laboratorio' };
+  ctx.renderSueloModulo({ ph: 5.6, soc: 42.1, n: 2.69, da: 1.37, cec: 24.4, sand: 60, silt: 22, clay: 17, textura: 'Molisol' });
+  assert.ok(getEl('suelo-tabla').innerHTML.includes('6.4') && getEl('suelo-tabla').innerHTML.includes('🔬 Lab'));
+
+  // 5. Contratos app.html y siembra-apis.js
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('suelo-hero-bar') && htmlSrc.includes('id="lab-zn"'));
+  assert.ok(htmlSrc.indexOf('id="lab-panel"') < htmlSrc.indexOf('id="suelo-resultado"'), 'Escáner IA y panel Lab deben estar arriba de los resultados');
+});

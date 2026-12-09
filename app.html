@@ -530,144 +530,151 @@
   <div class="module-title">Análisis de <em>Suelo</em>
     <span id="mod-lote-badge-suelo" class="am-lote-badge" style="display:none"></span>
   </div>
-  <div class="module-subtitle">pH · Materia Orgánica · C. Orgánico · N total · Densidad Aparente · CEC · Textura — SoilGrids ISRIC 250 m</div>
+  <div class="module-subtitle">Perfil edáfico ejecutivo · Triángulo textural USDA · Física hídrica Saxton-Rawls · Prioridad Laboratorio &gt; Satélite</div>
 
-  <div id="suelo-st" class="hidden" style="margin-bottom:.8rem;font-size:.78rem;display:flex;align-items:center;gap:.5rem;color:#B87A20">
+  <div id="suelo-st" class="hidden" style="margin-bottom:.8rem;font-size:.78rem;display:flex;align-items:center;gap:.5rem;color:#F5D27E">
     <span id="suelo-sp" style="display:inline-block"></span>
     <span id="suelo-msg"></span>
   </div>
 
-  <!-- Resultados SoilGrids -->
-  <div id="suelo-resultado">
-    <div id="suelo-placeholder" style="text-align:center;padding:4rem 1rem;color:rgba(74,46,26,.35)">
-      <div style="font-size:4rem;margin-bottom:1rem">🌍</div>
-      <div style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Ingresá las coordenadas del lote</div>
-      <div style="font-size:.82rem">y tocá <strong>Analizar suelo</strong> para obtener pH, MO, C orgánico,<br>N total, densidad aparente, CEC y textura real del suelo</div>
+  <!-- ── BANNER EJECUTIVO DE LABORATORIO IA (ARRIBA, VISIBLE EN 1 CLIC) ── -->
+  <div class="suelo-hero-bar">
+    <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap">
+      <span style="font-size:1.25rem">🔬</span>
+      <div>
+        <div style="font-size:.82rem;font-weight:800;color:#F4EFE4;display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
+          <span>Análisis de Laboratorio</span>
+          <span id="lab-status-badge" style="display:none;font-size:.64rem;font-weight:800;background:rgba(42,122,74,.28);color:#9CF2B5;border:1px solid rgba(109,191,130,.5);padding:.12rem .55rem;border-radius:999px">🔬 Lab activo</span>
+          <span id="suelo-fuente-pill" style="font-size:.64rem;font-weight:700;background:rgba(122,186,238,.16);color:#A8D6FA;border:1px solid rgba(122,186,238,.35);padding:.12rem .55rem;border-radius:999px">🛰️ Base satelital</span>
+        </div>
+        <div style="font-size:.71rem;color:rgba(237,224,196,.66)">Tus datos de laboratorio prevalecen automáticamente en Suelo, Nutrición y Balance Hídrico</div>
+      </div>
     </div>
-    <div id="suelo-kpis" class="hidden">
-      <!-- KPI cards principales -->
-      <div class="rg" id="suelo-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:1.2rem"></div>
-
-      <!-- Barra granulométrica -->
-      <div class="card" style="margin-bottom:1.2rem" id="suelo-textura-card">
-        <div class="card-title">🏺 Composición granulométrica y textura</div>
-        <div id="suelo-textura-contenido"></div>
-      </div>
-
-      <!-- Tabla completa -->
-      <div class="card" style="margin-bottom:1.2rem">
-        <div class="card-title">📋 Propiedades del suelo — perfil completo</div>
-        <div id="suelo-tabla"></div>
-      </div>
-
-      <!-- Alertas e interpretaciones -->
-      <div id="suelo-alertas"></div>
-
-      <!-- Nota de fuente -->
-      <div style="margin-top:1rem;padding:.6rem .9rem;background:#fbf6ec;border-radius:8px;font-size:.72rem;color:rgba(74,46,26,.45);border:1px solid var(--border)">
-        📡 <strong>Fuente:</strong> SoilGrids 2.0 — ISRIC/Wageningen · Modelo de machine learning entrenado con 230.000 perfiles de suelo · Resolución 250 m · Profundidad 0-5 cm · Licencia CC BY 4.0 · Cobertura base automatizada; los valores de laboratorio tienen prioridad si los cargás.
-      </div>
+    <div class="suelo-hero-actions">
+      <input type="file" id="lab-scan-file" accept="image/*,.pdf" style="display:none" onchange="sueloEscanearLab(this)">
+      <button type="button" class="nc-res-btn primary" onclick="if(document.getElementById('lab-panel')&&document.getElementById('lab-panel').style.display==='none'){sueloToggleLab();}document.getElementById('lab-scan-file').click()">📷 Escanear Foto/PDF (IA)</button>
+      <button type="button" id="lab-toggle-btn" class="nc-res-btn" onclick="sueloToggleLab()">✏️ Cargar manual <span id="lab-toggle-icon">▸</span></button>
+      <button type="button" class="nc-res-btn" onclick="if(typeof switchMod==='function')switchMod('nutricion')">🌿 Ir a Nutrición →</button>
     </div>
   </div>
 
-  <!-- ── ANÁLISIS DE LABORATORIO ─────────────────────────────── -->
-  <div style="margin-top:1.2rem">
-    <!-- Cabecera colapsable -->
-    <div id="lab-toggle-btn" onclick="sueloToggleLab()" style="cursor:pointer;display:flex;align-items:center;gap:.6rem;padding:.65rem 1rem;background:rgba(200,162,85,.13);border:1px solid rgba(200,162,85,.35);border-radius:10px;user-select:none">
-      <span style="font-size:1.1rem">🔬</span>
+  <!-- Panel de entrada Laboratorio (Dark Executive) -->
+  <div id="lab-panel" class="suelo-lab-panel" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.85rem;padding:.7rem .85rem;background:rgba(58,122,184,.12);border:1px dashed rgba(122,186,238,.4);border-radius:10px">
       <div>
-        <div style="font-size:.84rem;font-weight:700;color:rgba(232,184,75,.95)">Análisis de laboratorio</div>
-        <div style="font-size:.72rem;color:rgba(232,184,75,.6)">Tus datos de laboratorio prevalecen sobre SoilGrids, OpenLandMap e IDECOR</div>
+        <div style="font-size:.78rem;font-weight:800;color:#9ED0F8">📷 Escáner IA de informes de laboratorio</div>
+        <div style="font-size:.7rem;color:rgba(237,224,196,.68)">Subí una foto o PDF — la IA extrae pH, MO, N, P Bray I, K, Zn, CEC y DA en segundos.</div>
       </div>
-      <span id="lab-status-badge" style="display:none;font-size:.67rem;font-weight:700;background:rgba(74,140,92,.25);color:#6fd98a;border:1px solid rgba(74,140,92,.4);padding:.15rem .6rem;border-radius:8px;margin-left:.4rem">🔬 Lab activo</span>
-      <span id="lab-toggle-icon" style="margin-left:auto;font-size:.9rem;color:rgba(232,184,75,.55);transition:transform .2s">▸</span>
+      <div style="display:flex;align-items:center;gap:.55rem;flex-wrap:wrap">
+        <button type="button" class="nc-res-btn primary" onclick="document.getElementById('lab-scan-file').click()">📷 Subir foto o PDF</button>
+        <span id="lab-scan-status" style="font-size:.73rem;color:#F5D27E"></span>
+      </div>
     </div>
 
-    <!-- Panel de entrada -->
-    <div id="lab-panel" style="display:none;margin-top:.7rem;background:#fff;border:1.5px solid rgba(200,162,85,.3);border-radius:12px;padding:1.1rem">
+    <div style="font-size:.72rem;color:rgba(237,224,196,.68);margin-bottom:.8rem;line-height:1.45">
+      Completá solo los parámetros que tengas del análisis. Los campos vacíos conservan la estimación satelital/regional.
+    </div>
 
-      <!-- ── Escanear desde foto/PDF ── -->
-      <div style="margin-bottom:1rem;padding:.75rem;background:rgba(42,90,140,.06);border:1px dashed rgba(42,90,140,.28);border-radius:9px">
-        <div style="font-size:.77rem;font-weight:700;color:#2A5A8C;margin-bottom:.3rem">📷 Cargar desde foto o PDF del laboratorio</div>
-        <div style="font-size:.7rem;color:rgba(74,46,26,.5);margin-bottom:.55rem">Sacá una foto del informe o subí el PDF — la IA extrae los valores automáticamente.</div>
-        <input type="file" id="lab-scan-file" accept="image/*,.pdf" style="display:none" onchange="sueloEscanearLab(this)">
-        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
-          <button onclick="document.getElementById('lab-scan-file').click()" style="background:linear-gradient(135deg,#2A5A8C,#3A7ABE);color:#fff;border:none;border-radius:7px;padding:.42rem 1rem;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit">
-            📷 Subir foto o PDF
-          </button>
-          <span id="lab-scan-status" style="font-size:.74rem;color:rgba(74,46,26,.6)"></span>
-        </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem">
+      <div class="fg" style="margin-bottom:0">
+        <label>pH (H₂O)</label>
+        <input type="number" inputmode="decimal" id="lab-ph" placeholder="ej: 6.2" min="3" max="10" step="0.1" oninput="sueloLabAutoguardar()">
       </div>
-      <div style="font-size:.7rem;color:rgba(74,46,26,.3);text-align:center;margin-bottom:.8rem;letter-spacing:.03em">— o cargá los valores manualmente —</div>
+      <div class="fg" style="margin-bottom:0">
+        <label>MO (%)</label>
+        <input type="number" inputmode="decimal" id="lab-mo" placeholder="ej: 3.1" min="0" max="20" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>N total (g/kg)</label>
+        <input type="number" inputmode="decimal" id="lab-n" placeholder="ej: 1.8" min="0" max="10" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>P Bray I (ppm) <span class="suelo-src-tag lab">Prioritario</span></label>
+        <input type="number" inputmode="decimal" id="lab-p" placeholder="ej: 18" min="0" max="200" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>K int. (ppm) <span class="suelo-src-tag lab">Prioritario</span></label>
+        <input type="number" inputmode="decimal" id="lab-k" placeholder="ej: 180" min="0" max="1000" step="1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>Zn DTPA (ppm)</label>
+        <input type="number" inputmode="decimal" id="lab-zn" placeholder="ej: 1.0" min="0" max="30" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>CEC (cmol/kg)</label>
+        <input type="number" inputmode="decimal" id="lab-cec" placeholder="ej: 18.5" min="0" max="60" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>Dens. aparente (g/cm³)</label>
+        <input type="number" inputmode="decimal" id="lab-da" placeholder="ej: 1.25" min="0.8" max="2.0" step="0.01" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>Cap. campo (% vol)</label>
+        <input type="number" inputmode="decimal" id="lab-cc" placeholder="ej: 34" min="5" max="70" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>PMP (% vol)</label>
+        <input type="number" inputmode="decimal" id="lab-pmp" placeholder="ej: 13" min="1" max="50" step="0.1" oninput="sueloLabAutoguardar()">
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>Base de CC/PMP</label>
+        <select id="lab-retencion-base" onchange="sueloLabAutoguardar()">
+          <option value="volumetrica">Volumétrica (% vol)</option>
+          <option value="gravimetrica">Gravimétrica (% masa)</option>
+        </select>
+      </div>
+    </div>
 
-      <div style="font-size:.72rem;color:rgba(74,46,26,.5);margin-bottom:.9rem;line-height:1.5">
-        Completá solo los campos que tengas del análisis. Dejá vacíos los que no tenés.<br>
-        Si no cargás laboratorio, AgroMotor estima <strong>P</strong> y <strong>K</strong> desde OpenLandMap / IDECOR / DB regional. Cargar tu análisis Bray I local maximiza la precisión del plan.
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.65rem">
-        <div class="fg" style="margin-bottom:0">
-          <label>pH <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(H₂O)</span></label>
-          <input type="number" inputmode="decimal" id="lab-ph" placeholder="ej: 6.2" min="3" max="10" step="0.1" oninput="sueloLabAutoguardar()">
+    <div style="margin-top:.9rem;display:flex;gap:.55rem;align-items:center;flex-wrap:wrap">
+      <button type="button" class="nc-res-btn primary" onclick="sueloAplicarLab()">🔬 Aplicar análisis</button>
+      <button type="button" class="nc-res-btn" onclick="sueloLimpiarLab()">✕ Limpiar</button>
+      <button type="button" class="nc-res-btn" onclick="sueloToggleLab()" style="margin-left:auto">Ocultar</button>
+      <span id="lab-aplicado-msg" style="display:none;font-size:.75rem;color:#8EE8A8;font-weight:700">✅ Datos aplicados — sincronizados con todo el sistema</span>
+    </div>
+
+    <div id="lab-resumen" style="display:none;margin-top:.85rem;padding:.75rem;background:rgba(42,122,74,.14);border:1px solid rgba(109,191,130,.32);border-radius:10px">
+      <div style="font-size:.64rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8EE8A8;margin-bottom:.45rem">📊 Datos efectivos del lote</div>
+      <div id="lab-resumen-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.35rem;font-size:.75rem"></div>
+    </div>
+  </div>
+
+  <!-- Resultados Suelo -->
+  <div id="suelo-resultado">
+    <div id="suelo-placeholder" style="text-align:center;padding:3rem 1rem;color:rgba(237,224,196,.55)">
+      <div style="font-size:3.2rem;margin-bottom:.75rem">🌍</div>
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:.35rem">Perfil edáfico del lote</div>
+      <div style="font-size:.82rem">Cargá coordenadas en tu lote o subí tu análisis de laboratorio para ver el diagnóstico completo</div>
+    </div>
+
+    <div id="suelo-kpis" class="hidden">
+      <!-- 6 KPIs Ejecutivos -->
+      <div class="suelo-kpi-grid" id="suelo-kpi-grid"></div>
+
+      <!-- Layout 2 Columnas: Granulometría + Física Hídrica (Izq) | Perfil Completo Unificado (Der) -->
+      <div class="suelo-main-grid">
+        <div class="card" id="suelo-textura-card">
+          <div class="card-title">🏺 Granulometría, Triángulo USDA y Física Hídrica</div>
+          <div id="suelo-textura-contenido"></div>
         </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>MO <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(%)</span></label>
-          <input type="number" inputmode="decimal" id="lab-mo" placeholder="ej: 3.1" min="0" max="20" step="0.1" oninput="sueloLabAutoguardar()">
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>N total <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(g/kg)</span></label>
-          <input type="number" inputmode="decimal" id="lab-n" placeholder="ej: 1.8" min="0" max="10" step="0.1" oninput="sueloLabAutoguardar()">
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label style="display:flex;align-items:center;gap:.3rem">P disponible <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
-          <input type="number" inputmode="decimal" id="lab-p" placeholder="ej: 18" min="0" max="200" step="0.1" oninput="sueloLabAutoguardar()">
-          <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm Bray I · 0-20 cm</div>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label style="display:flex;align-items:center;gap:.3rem">K intercambiable <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
-          <input type="number" inputmode="decimal" id="lab-k" placeholder="ej: 180" min="0" max="1000" step="1" oninput="sueloLabAutoguardar()">
-          <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm · 0-20 cm</div>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>CEC <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(cmol/kg)</span></label>
-          <input type="number" inputmode="decimal" id="lab-cec" placeholder="ej: 18.5" min="0" max="60" step="0.1" oninput="sueloLabAutoguardar()">
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>Densidad aparente <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(g/cm³)</span></label>
-          <input type="number" inputmode="decimal" id="lab-da" placeholder="ej: 1.25" min="0.8" max="2.0" step="0.01" oninput="sueloLabAutoguardar()">
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>Capacidad de campo <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(% vol)</span></label>
-          <input type="number" inputmode="decimal" id="lab-cc" placeholder="ej: 34" min="5" max="70" step="0.1" oninput="sueloLabAutoguardar()">
-          <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">Curva de retención · −10/−33 kPa</div>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>PMP <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(% vol)</span></label>
-          <input type="number" inputmode="decimal" id="lab-pmp" placeholder="ej: 13" min="1" max="50" step="0.1" oninput="sueloLabAutoguardar()">
-          <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">Punto de marchitez permanente · −1500 kPa</div>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>Base de CC/PMP</label>
-          <select id="lab-retencion-base" onchange="sueloLabAutoguardar()">
-            <option value="volumetrica">Volumétrica (% volumen)</option>
-            <option value="gravimetrica">Gravimétrica (% masa)</option>
-          </select>
-          <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">Si es gravimétrica se convierte usando densidad aparente</div>
+
+        <div class="card">
+          <div class="card-title">📋 Propiedades del suelo — perfil unificado</div>
+          <div id="suelo-tabla"></div>
         </div>
       </div>
-      <div style="margin-top:.9rem;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">
-        <button onclick="sueloAplicarLab()" style="background:linear-gradient(135deg,#2D5A30,#4A8C4E);color:#fff;border:none;border-radius:8px;padding:.5rem 1.2rem;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit">
-          🔬 Aplicar análisis
-        </button>
-        <button onclick="sueloLimpiarLab()" style="background:rgba(74,46,26,.07);color:#5A3A10;border:1px solid rgba(74,46,26,.2);border-radius:8px;padding:.48rem .9rem;font-size:.78rem;cursor:pointer;font-family:inherit">
-          ✕ Limpiar
-        </button>
-        <span id="lab-aplicado-msg" style="display:none;font-size:.75rem;color:#1b5e35;font-weight:600">✅ Datos aplicados — usados en todos los módulos</span>
-      </div>
-      <!-- Resumen datos efectivos -->
-      <div id="lab-resumen" style="display:none;margin-top:.9rem;padding:.8rem;background:#f4faf6;border:1px solid rgba(74,140,92,.22);border-radius:10px">
-        <div style="font-size:.64rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1b5e35;margin-bottom:.5rem">📊 Datos efectivos del lote</div>
-        <div id="lab-resumen-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.35rem;font-size:.75rem"></div>
-      </div>
+
+      <!-- Diagnóstico Agronómico Inteligente -->
+      <div id="suelo-alertas"></div>
+
+      <!-- Metodología colapsable -->
+      <details class="nc-met-details">
+        <summary>📡 Fuentes y metodología edáfica (SoilGrids 2.0 · USDA · Saxton &amp; Rawls 2006)</summary>
+        <div style="margin-top:.55rem;line-height:1.65">
+          <div>🛰️ <strong>Cobertura base:</strong> SoilGrids 2.0 (ISRIC/Wageningen, 250 m, 0–5 cm) + estimación regional de P, K y Zn (IDECOR / OpenLandMap / DB INTA).</div>
+          <div>💧 <strong>Física hídrica:</strong> Capacidad de Campo (CC), Punto de Marchitez (PMP) y Agua Útil (mm/m) estimados por pedotransferencia Saxton &amp; Rawls (2006) cuando no se carga curva de retención de laboratorio.</div>
+          <div>🔬 <strong>Prioridad:</strong> Cualquier parámetro cargado desde análisis de laboratorio prevalece automáticamente en Suelo, Nutrición y Balance Hídrico.</div>
+        </div>
+      </details>
     </div>
   </div>
 </div>
@@ -5118,7 +5125,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=243"></script>
+<script src="js/config.js?v=244"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
