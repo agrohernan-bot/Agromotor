@@ -135,7 +135,9 @@
   }
 
   function parsearVentana(v) {
+    if (!v || typeof v !== 'string') return null;
     var p = v.split(' al ');
+    if (p.length < 2) return null;
     var ini = parsearFecha(p[0]);
     var fin = parsearFecha(p[1]);
     return (ini && fin) ? { ini:ini, fin:fin } : null;
@@ -148,19 +150,29 @@
     return sN <= eN ? (dN >= sN && dN <= eN) : (dN >= sN || dN <= eN);
   }
 
-  function detectarZona(lat) {
-    if (!lat) return null;
+  function detectarZona(lat, lon) {
+    if (lat == null || lat === '') return null;
     var latN = parseFloat(lat);
+    var lonN = (lon != null && lon !== '') ? parseFloat(lon) : NaN;
     if (isNaN(latN)) return null;
+    // Discriminación por longitud + latitud (Entre Ríos / Mesopotamia = NEA, oeste = Semiárida)
+    if (!isNaN(lonN)) {
+      if (lonN > -60.5 && latN >= -34.0 && latN <= -25.0) return 'nea';
+      if (latN > -29.0 && lonN <= -60.5) return 'noa';
+      if (lonN <= -63.5 && latN < -29.0 && latN >= -38.5) return 'semiarida';
+      if (latN < -35.5) return 'pampeana_sur';
+      return 'pampeana_norte';
+    }
     var CV = (typeof window.CV_ZONAS !== 'undefined') ? window.CV_ZONAS : null;
-    if (!CV) return null;
-    var orden = ['pampeana_norte','pampeana_sur','semiarida','nea','noa'];
-    for (var i = 0; i < orden.length; i++) {
-      var k = orden[i];
-      if (CV[k] && latN >= CV[k].latMin && latN <= CV[k].latMax) return k;
+    if (CV) {
+      var orden = ['pampeana_norte','pampeana_sur','semiarida','nea','noa'];
+      for (var i = 0; i < orden.length; i++) {
+        var k = orden[i];
+        if (CV[k] && latN >= CV[k].latMin && latN <= CV[k].latMax) return k;
+      }
     }
     if (latN > -29) return 'noa';
-    if (latN < -39) return 'pampeana_sur';
+    if (latN < -35.5) return 'pampeana_sur';
     return 'pampeana_norte';
   }
 
@@ -475,6 +487,31 @@
       };
     }
 
+    // Fecha anterior a la apertura de la ventana (ej. Sorgo en oct cuando abre 1-nov): aún no abrió, NO está cerrada
+    if (vPrim && vPrim.ini && !tieneFina) {
+      var doyNow = mes0 * 31 + dia;
+      var doyIni = vPrim.ini.mes * 31 + vPrim.ini.dia;
+      var diasHasta = doyIni - doyNow;
+      if (diasHasta < -180) diasHasta += 12 * 31;
+      if (diasHasta > 0 && diasHasta <= 48) {
+        var iniTxt = String(ventanas.primera || '').split(' al ')[0] || '';
+        return {
+          modalidad: 'Pre-apertura',
+          badge: '⏳ Abre ' + (iniTxt || 'en ' + diasHasta + 'd'),
+          clase: 'pre-apertura',
+          ptsFecha: 12,
+          factorRend: 0.92,
+          factorCosto: 1.0,
+          perdidaDiaKg: 0,
+          diasRestantes: null,
+          alertaChicharrita: false,
+          cerrada: false,
+          ventanaTexto: ventanas.primera || ventanaIdeal,
+          notaAgro: 'Todavía no abrió la ventana óptima (' + (ventanas.primera || ventanaIdeal) + '). Faltan ' + diasHasta + ' días para alcanzar temperatura de suelo ideal.'
+        };
+      }
+    }
+
     // Ventana cerrada para la fecha elegida
     return {
       modalidad: 'Ventana cerrada',
@@ -607,7 +644,11 @@
     var aguaCC = parseFloat(ck['am_hidrico_cap_max_mm'])     || 0;
     var pctAgua = -1;
     var aguaFuente = '';
-    if (hydLive) {
+    var tieneBhReciente = !!(ck['am_hidrico_calculado_at'] && aguaCC > 0 && aguaMm >= 0);
+    if (tieneBhReciente) {
+      pctAgua = Math.max(0, Math.min(100, Math.round(aguaMm / aguaCC * 100)));
+      aguaFuente = 'Balance hídrico';
+    } else if (hydLive) {
       pctAgua = Math.max(0, Math.min(100, Math.round(Number(hydLive.pct))));
       if (!aguaMm && hydLive.aguaUtilMm > 0) aguaMm = hydLive.aguaUtilMm;
       aguaFuente = 'Telemetría viva';
@@ -633,8 +674,10 @@
       if (r0 !== 'Barbecho' && r0 !== cultivoAct) antecesor = r0;
     }
 
-    var lat  = coord ? coord.split(',')[0] : null;
-    var zona = detectarZona(lat);
+    var coordParts = coord ? String(coord).split(',') : [];
+    var lat  = coordParts[0] ? coordParts[0].trim() : null;
+    var lon  = coordParts[1] ? coordParts[1].trim() : null;
+    var zona = detectarZona(lat, lon);
 
     var listaCultivos = grupo === 'invierno' ? CULTIVOS_INVIERNO
                       : grupo === 'verano'   ? CULTIVOS_VERANO
@@ -879,23 +922,56 @@
       var lId = esc(lote.id);
       var gEsc = esc(grupo || '');
 
+      // Rendimiento alcanzable hídrico: 1) real desde Balance Hídrico si coincide el cultivo, 2) estimado con motor FAO-56
+      var _normC = function(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
+      var rendHidrico = null;
+      var hidFuenteLbl = '';
+      var bhCultGuard = ck['am_hidrico_cultivo'] || '';
+      var bhRendGuard = parseFloat(ck['am_hidrico_rend_alcanzable']);
+      if (Number.isFinite(bhRendGuard) && bhRendGuard >= 0.5 && (!bhCultGuard || _normC(bhCultGuard) === _normC(cultivoNom))) {
+        rendHidrico = Math.round(bhRendGuard * 10) / 10;
+        hidFuenteLbl = 'Balance Hídrico del lote';
+      } else if (typeof window.bhNormalizarCultivo === 'function') {
+        var cHid = window.bhNormalizarCultivo(cultivoNom).cfg;
+        var baseRendH = rendActual || rendRec || rendMax || 4.0;
+        var precipBaseH = parseFloat((typeof localStorage !== 'undefined' && localStorage.getItem('am_fen_precip_nasa')) || '550') || 550;
+        var ensoMultH = /niño|nino/i.test(fase) ? 1.18 : /niña|nina/i.test(fase) ? 0.82 : 1.0;
+        var aguaIniH = aguaMm > 0 ? aguaMm : (pctAgua >= 0 ? Math.round((aguaCC || 180) * pctAgua / 100) : 110);
+        var aguaTotH = aguaIniH + precipBaseH * ensoMultH * 0.77;
+        var etcH = Math.max(cHid.etcMin, Math.min(cHid.etcMax, cHid.mmPorTon * baseRendH));
+        var etaH = Math.min(aguaTotH, etcH);
+        var rEstH = Math.max(0.5, baseRendH * (1 - cHid.ky * Math.max(0, 1 - etaH / etcH)));
+        rendHidrico = Math.round(rEstH * 10) / 10;
+        hidFuenteLbl = 'Proyección hídrica estimada';
+      }
+
+      var superaTechoHid = !!(rendActual && rendHidrico && rendActual > rendHidrico * 1.05);
+
       html += '<div class="sc-rend-obj sc-rend-inline">';
       html +=   '<div class="sc-rend-bar">';
       html +=     '<div class="sc-rend-titulo-inline">🎯 Objetivo <strong>' + esc(cultivoNom) + '</strong>' + (rendActual ? ' <span class="sc-rend-badge-ok">' + rendActual + ' t/ha</span>' : '') + '</div>';
       html +=     '<div class="sc-rend-controls">';
+      if (rendHidrico != null) {
+        html += '<button type="button" class="sc-rend-chip sc-rend-chip-hid" title="' + esc(hidFuenteLbl) + ' · clic para fijar como objetivo" onclick="window.dlSetRendimientoObjetivo(' + rendHidrico.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">💧 Hídrico ' + rendHidrico.toFixed(1) + ' t/ha</button>';
+      }
       if (rendRec != null) {
-        html += '<button type="button" class="sc-rend-chip sc-rend-chip-rec" onclick="window.dlSetRendimientoObjetivo(' + rendRec.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">✅ Rec ' + rendRec.toFixed(1) + ' t/ha</button>';
+        html += '<button type="button" class="sc-rend-chip sc-rend-chip-rec" title="Referencia promedio zonal ajustada por ENSO y fecha" onclick="window.dlSetRendimientoObjetivo(' + rendRec.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">📍 Ref. zona ' + rendRec.toFixed(1) + ' t/ha</button>';
       }
       if (rendMax != null) {
-        html += '<button type="button" class="sc-rend-chip sc-rend-chip-max" onclick="window.dlSetRendimientoObjetivo(' + rendMax.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">📈 Máx ' + rendMax.toFixed(1) + ' t/ha</button>';
+        html += '<button type="button" class="sc-rend-chip sc-rend-chip-max" title="Potencial máximo zonal del cultivo" onclick="window.dlSetRendimientoObjetivo(' + rendMax.toFixed(1) + ',\'' + lId + '\',\'' + gEsc + '\')">📈 Techo ' + rendMax.toFixed(1) + ' t/ha</button>';
       }
       html +=       '<div class="sc-rend-custom">';
-      html +=         '<input type="number" id="sc-rend-input-' + lId + '" class="sc-rend-input" min="0.5" max="20" step="0.1" placeholder="Ej: ' + (rendRec ? rendRec.toFixed(1) : '4.0') + '" value="' + (rendActual ? String(rendActual) : '') + '">';
+      html +=         '<input type="number" id="sc-rend-input-' + lId + '" class="sc-rend-input" min="0.5" max="20" step="0.1" placeholder="Ej: ' + (rendHidrico ? rendHidrico.toFixed(1) : (rendRec ? rendRec.toFixed(1) : '4.0')) + '" value="' + (rendActual ? String(rendActual) : '') + '">';
       html +=         '<button type="button" class="sc-rend-confirm" onclick="window.dlSetRendimientoObjetivo(+document.getElementById(\'sc-rend-input-' + lId + '\').value,\'' + lId + '\',\'' + gEsc + '\')">Aplicar</button>';
       html +=       '</div>';
       html +=     '</div>';
       html +=   '</div>';
-      html +=   '<div class="sc-rend-hint">' + (rendActual ? 'Aplicado automáticamente en Nutrición, Balance Hídrico y Economía.' : 'Elegí un objetivo para sincronizar Nutrición, Balance Hídrico y Economía.') + '</div>';
+      html +=   '<div class="sc-rend-hint sc-rend-hint-flex">';
+      html +=     superaTechoHid
+        ? '<span class="sc-rend-warn">⚠️ Tu objetivo (' + rendActual + ' t/ha) supera el alcanzable hídrico (' + rendHidrico.toFixed(1) + ' t/ha).</span>'
+        : '<span>' + (rendActual ? 'Sincronizado en Nutrición, Balance Hídrico y Economía.' : 'Elegí un objetivo para sincronizar Nutrición, Balance Hídrico y Economía.') + '</span>';
+      html +=     '<button type="button" class="sc-rend-bh-link" onclick="window.dlAbrirModulo(\'hidrico\',\'' + lId + '\')">💧 ' + (superaTechoHid ? 'Ajustar en Balance Hídrico →' : 'Ver Balance Hídrico →') + '</button>';
+      html +=   '</div>';
       html += '</div>';
     }
 

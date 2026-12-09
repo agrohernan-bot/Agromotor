@@ -421,7 +421,9 @@
     var cultivo = plan.cultivo || '';
     var coord   = d.coord    || '';
     var sup     = parseFloat(d.superficie) || 0;
-    var lat     = coord ? coord.split(',')[0] : null;
+    var coordParts = coord ? String(coord).split(',') : [];
+    var lat     = coordParts[0] ? coordParts[0].trim() : null;
+    var lon     = coordParts[1] ? coordParts[1].trim() : null;
     var esVerano = grupo === 'verano';
     var loteId  = esc(lote.id);
 
@@ -429,24 +431,23 @@
       return renderPendienteCultivo(lote, grupo);
     }
 
-    // Zona agronómica
+    // Zona agronómica (latitud + longitud: Entre Ríos / Mesopotamia = NEA)
     var zona = null;
-    if (typeof window.CV_ZONAS !== 'undefined' && lat) {
-      var latN = parseFloat(lat);
-      var orden = ['pampeana_norte','pampeana_sur','semiarida','nea','noa'];
-      for (var i = 0; i < orden.length; i++) {
-        var k = orden[i];
-        if (window.CV_ZONAS[k] && latN >= window.CV_ZONAS[k].latMin && latN <= window.CV_ZONAS[k].latMax) { zona = k; break; }
-      }
-    }
-    if (!zona && lat) {
-      var latN2 = parseFloat(lat);
-      if (latN2 > -29) zona = 'noa';
-      else if (latN2 < -39) zona = 'pampeana_sur';
+    var latN = lat ? parseFloat(lat) : NaN;
+    var lonN = lon ? parseFloat(lon) : NaN;
+    if (!isNaN(latN) && !isNaN(lonN)) {
+      if (lonN > -60.5 && latN >= -34.0 && latN <= -25.0) zona = 'nea';
+      else if (latN > -29.0 && lonN <= -60.5) zona = 'noa';
+      else if (lonN <= -63.5 && latN < -29.0 && latN >= -38.5) zona = 'semiarida';
+      else if (latN < -35.5) zona = 'pampeana_sur';
+      else zona = 'pampeana_norte';
+    } else if (!isNaN(latN)) {
+      if (latN > -29) zona = 'noa';
+      else if (latN < -35.5) zona = 'pampeana_sur';
       else zona = 'pampeana_norte';
     }
     var zonaLabel = zona
-      ? ({ pampeana_norte:'Pamp. Norte', pampeana_sur:'Pamp. Sur', semiarida:'Semiárida', nea:'NEA', noa:'NOA' }[zona] || zona)
+      ? ({ pampeana_norte:'Pamp. Norte', pampeana_sur:'Pamp. Sur', semiarida:'Semiárida', nea:'NEA · Entre Ríos', noa:'NOA' }[zona] || zona)
       : 'zona desconocida';
 
     var cultivoNorm = String(cultivo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

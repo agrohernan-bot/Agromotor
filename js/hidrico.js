@@ -870,13 +870,18 @@
     localStorage.setItem("am_hidrico_deficit_acum_mm", String(Math.round(deficit)));
     localStorage.setItem("am_hidrico_dias_estres",     String(diasEst));
     localStorage.setItem("am_hidrico_dias_et_crit",    String(diasEst));
+    var rendAlcPersist = Math.round(rendAlcanzable * 10) / 10;
+    var cobPctPersist  = Math.round(coberturaPorc);
     localStorage.setItem("am_hidrico_etc_total",       String(Math.round(etcUsar)));
     localStorage.setItem("am_hidrico_riego_aplicado_mm", String(Math.round(riegoAplicadoEfectivo * 10) / 10));
+    localStorage.setItem("am_hidrico_rend_alcanzable", String(rendAlcPersist));
+    localStorage.setItem("am_hidrico_cobertura_pct",   String(cobPctPersist));
+    localStorage.setItem("am_hidrico_cultivo",         cult);
     localStorage.setItem("am_hidrico_ultimo",          JSON.stringify(hidricoObj));
     localStorage.setItem("am_hidrico_calculado_at",   hidricoCalculadoAt);
     localStorage.setItem("am_enso_fase",               ensoFase);
 
-    // Sincronizar resultado con el lote activo en memoria (score lo lee de calcKeys)
+    // Sincronizar resultado con el lote activo en memoria (Planificación y Score leen de calcKeys)
     if (typeof window.amGetLoteActivo === 'function') {
       var loteHid = window.amGetLoteActivo();
       if (loteHid) {
@@ -888,6 +893,10 @@
         loteHid.data.calcKeys['am_hidrico_deficit_acum_mm'] = String(Math.round(deficit));
         loteHid.data.calcKeys['am_hidrico_dias_estres']     = String(diasEst);
         loteHid.data.calcKeys['am_hidrico_riego_aplicado_mm'] = String(Math.round(riegoAplicadoEfectivo * 10) / 10);
+        loteHid.data.calcKeys['am_hidrico_rend_alcanzable'] = String(rendAlcPersist);
+        loteHid.data.calcKeys['am_hidrico_cobertura_pct']   = String(cobPctPersist);
+        loteHid.data.calcKeys['am_hidrico_cultivo']         = cult;
+        loteHid.data.calcKeys['am_hidrico_enso_label']      = ensoInfo.label;
         loteHid.data.calcKeys['am_hidrico_calculado_at'] = hidricoCalculadoAt;
         loteHid.data.calcKeys['am_enso_fase']               = ensoFase;
         if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();

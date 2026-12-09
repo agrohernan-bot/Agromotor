@@ -1049,11 +1049,25 @@
 
     var html = '<div class="dl-page dl-page-sec">';
 
-    // Header sección
+    // Header sección (incluye textura real USDA si está disponible)
     var _dSec = lote.data || {};
     var _ckSec = _dSec.calcKeys || {};
     var _supSec = _dSec.superficie ? (Math.round(parseFloat(_dSec.superficie) * 10) / 10 + ' ha') : '';
-    var _sueloSec = _dSec['sg-textura'] || _ckSec['am_siembra_suelo'] || '';
+    var _sueloBase = _dSec['sg-textura'] || _dSec.suelo || _ckSec['am_siembra_suelo'] || '';
+    var _sgSec = _dSec.soilgrids || (lote.id === window.AM_LOTE_ACTIVO ? window._sgDatos : null) || null;
+    var _usdaSec = '';
+    if (_sgSec && typeof window.sueloClasificarUSDA === 'function') {
+      var _sSand = Number(_sgSec.sand ?? _sgSec.arena);
+      var _sSilt = Number(_sgSec.silt ?? _sgSec.limo);
+      var _sClay = Number(_sgSec.clay ?? _sgSec.arcilla);
+      if (Number.isFinite(_sSand) && Number.isFinite(_sClay)) {
+        var _uRes = window.sueloClasificarUSDA(_sSand, Number.isFinite(_sSilt) ? _sSilt : Math.max(0, 100 - _sSand - _sClay), _sClay);
+        _usdaSec = typeof _uRes === 'string' ? _uRes : (_uRes && _uRes.nombre ? _uRes.nombre : '');
+      }
+    }
+    var _sueloSec = _usdaSec
+      ? (_sueloBase && _sueloBase.toLowerCase() !== _usdaSec.toLowerCase() ? (_usdaSec + ' · ' + _sueloBase) : _usdaSec)
+      : _sueloBase;
     html += '<div class="dl-sec-header" style="border-left-color:' + sec.color + '">';
     html +=   '<button type="button" class="dl-sec-back" onclick="window.dlAbrirLote(\'' + esc(loteId) + '\')" title="Volver al resumen del lote">← ' + esc(lote.nombre) + '</button>';
     html +=   '<span class="dl-sec-emoji">' + sec.emoji + '</span>';
@@ -1087,15 +1101,74 @@
       }
     }
 
+    // Helper estado vivo por módulo para convertir la grilla en tablero de progreso
+    var _grupoSec = sec.grupo || '';
+    var _planSec = (_dSec.planificacionSiembra && _grupoSec && _dSec.planificacionSiembra[_grupoSec]) || {};
+    function _estadoModuloCard(modKey) {
+      if (modKey === 'cultivares') {
+        var cv = _planSec.cultivarElegido;
+        return (cv && cv.nombre) ? { txt: '✓ ' + cv.nombre, tone: 'ok' } : null;
+      }
+      if (modKey === 'hidrico') {
+        var rAlc = parseFloat(_ckSec['am_hidrico_rend_alcanzable']);
+        var cob  = parseFloat(_ckSec['am_hidrico_cobertura_pct']);
+        var mmA  = parseFloat(_ckSec['am_hidrico_agua_actual_mm']);
+        if (Number.isFinite(rAlc) && rAlc > 0) {
+          return { txt: '✓ ' + rAlc.toFixed(1) + ' t/ha' + (Number.isFinite(cob) ? ' · ' + Math.round(cob) + '% cob.' : ''), tone: (Number.isFinite(cob) && cob < 80) ? 'warn' : 'ok' };
+        }
+        if (Number.isFinite(mmA) && mmA > 0) return { txt: '💧 ' + Math.round(mmA) + ' mm en perfil', tone: 'info' };
+        return null;
+      }
+      if (modKey === 'suelo') {
+        var lab = _dSec.lab || {};
+        var phV = lab.ph != null ? Number(lab.ph) : (_sgSec && _sgSec.ph != null ? Number(_sgSec.ph) : NaN);
+        var partsS = [];
+        if (_usdaSec) partsS.push(_usdaSec);
+        if (Number.isFinite(phV)) partsS.push('pH ' + phV.toFixed(1));
+        if (lab.ph != null || lab.p != null) partsS.push('🔬 Lab');
+        return partsS.length ? { txt: partsS.join(' · '), tone: (Number.isFinite(phV) && phV < 5.8) ? 'warn' : 'ok' } : null;
+      }
+      if (modKey === 'nutricion') {
+        var np = _dSec.nutricionPlan;
+        if (np && (np.costoTotalHa > 0 || np.dosisN > 0 || np.dosisP > 0)) {
+          return { txt: '✓ Plan N-P-S' + (np.costoTotalHa ? ' · USD ' + Math.round(np.costoTotalHa) + '/ha' : ''), tone: 'ok' };
+        }
+        if (_planSec.rendimientoObjetivo) return { txt: 'Objetivo ' + _planSec.rendimientoObjetivo + ' t/ha', tone: 'info' };
+        return null;
+      }
+      if (modKey === 'fen-plan') {
+        var fS = _planSec.fechaSiembraConf || _planSec.fechaSiembraPlan;
+        return fS ? { txt: '📅 Siembra ' + String(fS).slice(0, 10).split('-').reverse().join('/'), tone: 'info' } : null;
+      }
+      if (modKey === 'economia') {
+        var mb = parseFloat(_ckSec['am_eco_margen_bruto']);
+        if (Number.isFinite(mb)) return { txt: (mb >= 0 ? '+USD ' : 'USD ') + Math.round(mb) + '/ha', tone: mb >= 0 ? 'ok' : 'warn' };
+        return null;
+      }
+      if (modKey === 'siembra-variable') {
+        return _dSec.ambientesRinde ? { txt: '✓ Mapa de rinde cargado', tone: 'ok' } : null;
+      }
+      if (modKey === 'rotacion') {
+        return _dSec.antecesor && _dSec.antecesor !== 'no_se' ? { txt: 'Antecesor: ' + _dSec.antecesor, tone: 'info' } : null;
+      }
+      if (modKey === 'historial') {
+        var nH = Array.isArray(_dSec.historialCampanas) ? _dSec.historialCampanas.length : 0;
+        return nH > 0 ? { txt: nH + (nH === 1 ? ' campaña cerrada' : ' campañas cerradas'), tone: 'ok' } : null;
+      }
+      return null;
+    }
+
     // Grid de módulos
     html += '<div class="dl-modulos-grid">';
     sec.modulos.forEach(function (m) {
       if (secKey === 'monitoreo' && m.mod === 'fen-seg') return;
-      html += '<div class="dl-modulo-card" onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
+      var st = _estadoModuloCard(m.mod);
+      html += '<div class="dl-modulo-card' + (st ? ' has-status is-' + st.tone : '') + '" onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
       html +=   '<div class="dl-mod-emoji">' + m.emoji + '</div>';
       html +=   '<div class="dl-mod-cuerpo">';
       html +=     '<div class="dl-mod-titulo">' + m.titulo + '</div>';
       html +=     '<div class="dl-mod-desc">' + m.desc + '</div>';
+      if (st) html += '<div class="dl-mod-status is-' + st.tone + '">' + esc(st.txt) + '</div>';
       html +=   '</div>';
       html +=   '<div class="dl-mod-arrow">→</div>';
       html += '</div>';

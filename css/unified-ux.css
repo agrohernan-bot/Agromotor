@@ -2999,3 +2999,81 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 #am-fuentes-health button:hover {
   background: rgba(109, 191, 130, .2) !important;
 }
+
+/* ── Planificación v2.1 (v251): Chip Hídrico, link Balance Hídrico, Pre-apertura y Estado vivo en tarjetas ── */
+.sc-rend-chip-hid {
+  background: rgba(90, 180, 240, .18) !important;
+  border-color: rgba(90, 180, 240, .55) !important;
+  color: #BCE4FF !important;
+  font-weight: 800 !important;
+}
+.sc-rend-chip-hid:hover {
+  background: rgba(90, 180, 240, .30) !important;
+  border-color: #7CC8FA !important;
+}
+.sc-rend-hint-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.sc-rend-warn {
+  color: #F5C76A;
+  font-weight: 600;
+  font-style: normal;
+}
+.sc-rend-bh-link {
+  appearance: none;
+  background: rgba(90, 180, 240, .12);
+  border: 1px solid rgba(90, 180, 240, .38);
+  color: #9CD6FA;
+  border-radius: 999px;
+  padding: .2rem .65rem;
+  font-size: .71rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.sc-rend-bh-link:hover {
+  background: rgba(90, 180, 240, .24);
+  border-color: #7CC8FA;
+  color: #E5F5FF;
+}
+.sc-mod-badge.pre-apertura {
+  background: rgba(232, 184, 75, .16);
+  border: 1px solid rgba(232, 184, 75, .42);
+  color: #F5D27E;
+}
+.dl-modulo-card.has-status.is-ok {
+  border-color: rgba(109, 191, 130, .42);
+}
+.dl-modulo-card.has-status.is-warn {
+  border-color: rgba(232, 184, 75, .42);
+}
+.dl-mod-status {
+  display: inline-flex;
+  align-items: center;
+  margin-top: .36rem;
+  padding: .16rem .52rem;
+  border-radius: 999px;
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.dl-mod-status.is-ok {
+  background: rgba(78, 201, 126, .16);
+  border: 1px solid rgba(78, 201, 126, .36);
+  color: #9CEFB8;
+}
+.dl-mod-status.is-warn {
+  background: rgba(232, 184, 75, .15);
+  border: 1px solid rgba(232, 184, 75, .38);
+  color: #F5D27E;
+}
+.dl-mod-status.is-info {
+  background: rgba(90, 180, 240, .14);
+  border: 1px solid rgba(90, 180, 240, .32);
+  color: #A8DBFC;
+}

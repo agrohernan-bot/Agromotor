@@ -2095,3 +2095,85 @@ test('Balance Hidrico v2 (v247): Maiz sin tilde NO cae a Soja, Cebada, 3 escenar
   assert.ok(htmlSrc.includes('bh-met-details') && htmlSrc.includes('id="am-fuentes-health"'), 'Salud de fuentes debe vivir en details colapsable');
   assert.ok(htmlSrc.includes('id="ghd-source-badge"') && htmlSrc.includes('id="bh-agua-chips"'));
 });
+
+test('Planificacion v2.1 (v251): chip Hidrico/Ref.zona/Techo + link BH, Sorgo pre-apertura, Zona NEA/ER, % agua unificado y tarjetas vivas', () => {
+  const lote = {
+    id: 'l-coco',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 65, aguaUtilMm: 111 },
+    data: {
+      coord: '-31.39, -58.02',
+      superficie: 11.1,
+      suelo: 'Molisol',
+      'sg-textura': 'Molisol',
+      soilgrids: { sand: 60, silt: 22, clay: 17, ph: 5.6 },
+      antecesor: 'Soja',
+      planificacionSiembra: {
+        verano: {
+          cultivo: 'Maíz',
+          fechaSiembraPlan: '2027-10-08',
+          rendimientoObjetivo: 10.2,
+          cultivarElegido: { nombre: 'P2089 VYHR', empresa: 'Pioneer', gm: 'Tardío' }
+        }
+      },
+      calcKeys: {
+        am_hidrico_agua_actual_mm: '62',
+        am_hidrico_cap_max_mm: '171',
+        am_hidrico_rend_alcanzable: '8.5',
+        am_hidrico_cobertura_pct: '100',
+        am_hidrico_cultivo: 'Maíz',
+        am_hidrico_calculado_at: new Date().toISOString()
+      }
+    }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    AM_LOTES: [lote],
+    AM_LOTE_ACTIVO: 'l-coco',
+    amGetLoteActivo: () => lote,
+    sueloClasificarUSDA: () => 'Franco Arenoso',
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 100, temporada: 'Dic-Ene-Feb', season: 'DJF', nino: 100, neutro: 0, nina: 0 }),
+    CV_ZONAS: {
+      pampeana_norte: { label: 'Pampeana Norte', latMin: -34.5, latMax: -31.0 },
+      nea: {
+        label: 'NEA · Entre Ríos', latMin: -34.0, latMax: -25.0,
+        cultivos: {
+          'Maíz':  { ventana: { primera:'15-sep al 31-oct', segunda:'1-nov al 30-nov', tardia:'1-dic al 15-dic' } },
+          Soja:    { ventana: { primera:'1-oct al 30-nov', segunda:'1-dic al 15-ene' } },
+          Girasol: { ventana: { primera:'1-oct al 15-nov' } },
+          Sorgo:   { ventana: { primera:'1-nov al 15-dic', segunda:'16-dic al 15-ene' } }
+        }
+      }
+    },
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-planificacion.js'), 'utf8'), ctx);
+
+  // 1. Sorgo el 08/10 (antes del 1-nov) es Pre-apertura, NO Cerrada
+  const modSorgo = ctx.amEvaluarModalidadFecha('Sorgo', 'nea', '2027-10-08', false, 'actual');
+  assert.equal(modSorgo.cerrada, false, 'Sorgo antes del 1-nov no debe marcarse como cerrada');
+  assert.equal(modSorgo.clase, 'pre-apertura');
+  assert.ok(modSorgo.badge.includes('Abre 1-nov'));
+
+  // 2. Score renderiza chip Hídrico 8.5, Ref. zona, Techo, alerta supera techo hídrico, link a Balance Hídrico y 36% perfil unificado
+  const scoreHtml = ctx.dlRenderScoreCultivares(lote, 'verano');
+  assert.ok(scoreHtml.includes('💧 Hídrico 8.5 t/ha'), 'Debe mostrar chip Hídrico con valor del Balance Hídrico');
+  assert.ok(scoreHtml.includes('📍 Ref. zona') && scoreHtml.includes('📈 Techo'), 'Debe usar etiquetas claras Ref. zona y Techo sin contradicción');
+  assert.ok(scoreHtml.includes('supera el alcanzable hídrico (8.5 t/ha)') && scoreHtml.includes('Ajustar en Balance Hídrico'), 'Debe avisar si objetivo supera el techo hídrico y ofrecer acceso directo');
+  assert.ok(scoreHtml.includes('36% perfil'), 'Debe unificar el % de perfil con el Balance Hídrico activo (62/171 = 36%)');
+  assert.ok(!scoreHtml.includes('⛔ Cerrada'), 'Sorgo el 08/10 no debe aparecer como Cerrada');
+
+  // 3. Operativa de siembra detecta NEA · Entre Ríos para -31.39, -58.02
+  const spHtml = ctx.spRender(lote, 'verano');
+  assert.ok(spHtml.includes('NEA · Entre Ríos'), 'Operativa de siembra debe detectar NEA · Entre Ríos por longitud+latitud');
+
+  // 4. dashboard-lotes.js incluye textura USDA y pastillas de estado vivo en tarjetas
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('sueloClasificarUSDA') && dlSrc.includes('_estadoModuloCard') && dlSrc.includes('dl-mod-status'));
+});
