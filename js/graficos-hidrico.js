@@ -94,18 +94,43 @@
     } catch (_) {}
     var d = (lote && lote.data) || {};
 
-    // Coordenadas: lote activo > localStorage legado
+    // Coordenadas: string "-31.4,-58.1" | array | objeto | polígono | DOM #s-coord | localStorage legado
     var lat = NaN, lon = NaN;
-    if (Array.isArray(d.coord) && d.coord.length >= 2) {
-      lat = parseFloat(d.coord[0]);
-      lon = parseFloat(d.coord[1]);
-    } else if (d.coord && typeof d.coord === 'object') {
-      lat = parseFloat(d.coord.lat ?? d.coord.latitude);
-      lon = parseFloat(d.coord.lon ?? d.coord.lng ?? d.coord.longitude);
+    function _parseCoordVal(val) {
+      if (!val) return;
+      if (typeof val === 'string' && val.indexOf(',') !== -1) {
+        var parts = val.replace(/[^0-9.,-]/g, '').split(',');
+        var a = parseFloat(parts[0]), b = parseFloat(parts[1]);
+        if (Number.isFinite(a) && Number.isFinite(b)) { lat = a; lon = b; }
+      } else if (Array.isArray(val) && val.length >= 2) {
+        var a2 = parseFloat(val[0]), b2 = parseFloat(val[1]);
+        if (Number.isFinite(a2) && Number.isFinite(b2)) { lat = a2; lon = b2; }
+      } else if (typeof val === 'object') {
+        var a3 = parseFloat(val.lat ?? val.latitude);
+        var b3 = parseFloat(val.lon ?? val.lng ?? val.longitude);
+        if (Number.isFinite(a3) && Number.isFinite(b3)) { lat = a3; lon = b3; }
+      }
     }
+    _parseCoordVal(d.coord);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) _parseCoordVal(d.coordenadas || d.centroide);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
       lat = parseFloat(d.lat);
       lon = parseFloat(d.lon ?? d.lng);
+    }
+    // Fallback al centroide del polígono (Leaflet [[lat,lon],...] o GeoJSON)
+    if ((!Number.isFinite(lat) || !Number.isFinite(lon)) && Array.isArray(d.polygon) && d.polygon.length >= 3) {
+      var sLat = 0, sLon = 0, cnt = 0;
+      for (var pi = 0; pi < d.polygon.length; pi++) {
+        var pt = d.polygon[pi];
+        var pLat = Array.isArray(pt) ? parseFloat(pt[0]) : parseFloat(pt && pt.lat);
+        var pLon = Array.isArray(pt) ? parseFloat(pt[1]) : parseFloat(pt && (pt.lng ?? pt.lon));
+        if (Number.isFinite(pLat) && Number.isFinite(pLon)) { sLat += pLat; sLon += pLon; cnt++; }
+      }
+      if (cnt > 0) { lat = sLat / cnt; lon = sLon / cnt; }
+    }
+    if ((!Number.isFinite(lat) || !Number.isFinite(lon)) && typeof document !== 'undefined') {
+      var sCoordEl = document.getElementById('s-coord');
+      if (sCoordEl && sCoordEl.value) _parseCoordVal(sCoordEl.value);
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
       lat = parseFloat(ls('am_siembra_lat'));

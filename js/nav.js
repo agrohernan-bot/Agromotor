@@ -504,13 +504,20 @@ function _activarModulo(mod) {
           if (recBh.current.soil_moisture_27_to_81cm != null) t3 = recBh.current.soil_moisture_27_to_81cm * 100;
         }
       }
-      var cultBh = (document.getElementById('s-cultivo') || {}).value || '';
+      var ctxBhPre = loteHidPre && typeof window.amGetContextoCampania === 'function'
+        ? window.amGetContextoCampania(loteHidPre, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+        : null;
+      var cultBh = (ctxBhPre && ctxBhPre.cultivoLabel) || (loteHidPre && loteHidPre.data && loteHidPre.data.cultivo) || (document.getElementById('s-cultivo') || {}).value || '';
+      var esFinaBh = /trigo|cebada|avena|centeno|colza/i.test(String(cultBh));
+      var profExtraCm = esFinaBh ? 42 : 72; // 78 cm base + 42 cm = 120 cm (fina) · + 72 cm = 150 cm (gruesa)
       var et0Bh = parseFloat((document.getElementById('s-et0') || {}).value);
+      var sgDeepBh = typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,27,81):sgBh;
       var perfilBh = typeof window.amSoilWaterProfile === 'function'
         ? window.amSoilWaterProfile([
             {theta:t1,depthCm:6,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,3,9):sgBh},
             {theta:t2,depthCm:18,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,9,27):sgBh},
-            {theta:t3,depthCm:54,sg:typeof window.amSoilAtDepth==='function'?window.amSoilAtDepth(sgBh,27,81):sgBh}
+            {theta:t3,depthCm:54,sg:sgDeepBh},
+            {theta:t3,depthCm:profExtraCm,sg:sgDeepBh}
           ], sueloBh, sgBh, {cultivo:cultBh, et0:et0Bh, kc:0.4})
         : null;
       if (perfilBh) {
@@ -544,7 +551,8 @@ function _activarModulo(mod) {
       bhRendEl.value = loteHid.data.rendimientoObjetivo;
     }
     if (typeof bhActualizar === 'function') bhActualizar();
-    // Auto-cargar ENSO si no fue consultado aún o si los datos tienen más de 1 hora
+    // Auto-cargar ENSO si no fue consultado aún o si los datos tienen más de 1 hora; siempre pintar ENSO v2
+    if (typeof renderENSO === 'function') renderENSO();
     if (typeof consultarENSO === 'function') {
       var ensoTs = (typeof ENSO_DATA !== 'undefined') ? ENSO_DATA.ts : null;
       var ensoVencido = !ensoTs || (Date.now() - ensoTs.getTime() > 3600000);
@@ -553,8 +561,11 @@ function _activarModulo(mod) {
     if (typeof window.amFuentesHealthCheck === 'function') {
       window.amFuentesHealthCheck(false);
     }
-    // Gráfico diario automático
-    setTimeout(function() { if (typeof window.ghDiarioRender === 'function') window.ghDiarioRender(); }, 500);
+    // Gráficos automáticos (etapas + evolución diaria)
+    setTimeout(function() {
+      if (typeof window.ghGraficoRender === 'function') window.ghGraficoRender();
+      if (typeof window.ghDiarioRender === 'function') window.ghDiarioRender();
+    }, 350);
   }
   if (mod === 'cultivares') {
     _syncCultivo('cv-cultivo');

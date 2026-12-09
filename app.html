@@ -1260,6 +1260,7 @@
             <input type="number" inputmode="decimal" id="bh-cap-max" value="180" min="50" max="500" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
         </div>
+        <div id="bh-agua-chips" class="bh-agua-chips"></div>
       </div>
 
       <!-- ESCENARIO CLIMÁTICO ENSO -->
@@ -1268,7 +1269,7 @@
         <div class="sl" style="margin-bottom:.6rem">Escenario ENSO</div>
         <div class="fg">
           <label>Fase ENSO seleccionada</label>
-          <select id="bh-enso" onchange="bhActualizar()">
+          <select id="bh-enso" onchange="bhOnEnsoChange()">
             <option value="nino">El Niño — lluvias superiores al promedio</option>
             <option value="neutro" selected>Neutro — lluvias en el promedio histórico</option>
             <option value="nina">La Niña — lluvias inferiores al promedio</option>
@@ -1277,7 +1278,7 @@
         <div class="grid-2" style="margin-top:.6rem">
           <div class="fg">
             <label>Precipitación ciclo (mm estimado)</label>
-            <input type="number" inputmode="decimal" id="bh-precip" value="550" min="100" max="1200" oninput="bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-precip" value="550" min="100" max="1200" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
           <div class="fg">
             <label>Variación vs. promedio (%)</label>
@@ -1289,8 +1290,8 @@
         <div class="divider"></div>
         <div class="sl">Precipitación histórica del lote (NASA POWER)</div>
         <div class="fg">
-          <label>Precipitación media histórica ciclo (mm) <span class="it" title="Se completa automáticamente si obtuviste datos NASA POWER en el módulo de Siembra">?</span></label>
-          <input type="number" inputmode="decimal" id="bh-precip-hist" value="580" min="100" max="1200" oninput="bhActualizar()">
+          <label>Precipitación media histórica ciclo (mm) <span class="it" title="Se completa automáticamente desde el clima histórico del lote">?</span></label>
+          <input type="number" inputmode="decimal" id="bh-precip-hist" value="580" min="100" max="1200" oninput="bhOnPrecipHistChange()">
         </div>
       </div>
 
@@ -5225,7 +5226,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=246"></script>
+<script src="js/config.js?v=247"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

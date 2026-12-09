@@ -15,30 +15,30 @@
   // Base de requerimientos hídricos por cultivo (FAO-56 + datos INTA)
   // ETc total del ciclo (mm), Kc promedio, coeficiente respuesta Ky (FAO)
   const BH_CULTIVOS = {
-    Soja:    { etcMin:480, etcMax:650, etcMed:560, ky:0.85, kc:[0.4,0.75,1.15,0.75,0.5],
+    Soja:    { etcMin:450, etcMax:650, etcMed:540, ky:0.85, kc:[0.4,0.75,1.15,0.75,0.5],
                periodos:['Vegetativo','Floración','Llenado granos','Madurez','Total'],
                dias:[35,25,45,30,135], critico:'R3-R6 (llenado de granos)',
-               mmPorTon:155, nPorTon:3.0, pPorTon:0.75 },
-    Maíz:    { etcMin:500, etcMax:800, etcMed:640, ky:1.25, kc:[0.3,0.7,1.2,1.0,0.6],
+               mmPorTon:145, nPorTon:3.0, pPorTon:0.75 },
+    Maíz:    { etcMin:480, etcMax:700, etcMed:580, ky:1.25, kc:[0.3,0.7,1.2,1.0,0.6],
                periodos:['Vegetativo','Pre-floración','Floración','Llenado','Madurez'],
                dias:[35,20,20,35,20], critico:'VT-R2 (floración)',
-               mmPorTon:85, nPorTon:22, pPorTon:3.5 },
-    Trigo:   { etcMin:380, etcMax:560, etcMed:450, ky:1.15, kc:[0.7,0.9,1.15,0.9,0.3],
+               mmPorTon:65, nPorTon:22, pPorTon:3.5 },
+    Trigo:   { etcMin:350, etcMax:520, etcMed:430, ky:1.15, kc:[0.7,0.9,1.15,0.9,0.3],
                periodos:['Implantación','Macollaje','Encañazón','Grano lechoso','Madurez'],
                dias:[20,30,35,25,20], critico:'Floración-llenado',
-               mmPorTon:120, nPorTon:28, pPorTon:5.0 },
-    Girasol: { etcMin:600, etcMax:900, etcMed:700, ky:0.95, kc:[0.35,0.7,1.15,0.85,0.5],
+               mmPorTon:95, nPorTon:28, pPorTon:5.0 },
+    Girasol: { etcMin:480, etcMax:700, etcMed:580, ky:0.95, kc:[0.35,0.7,1.15,0.85,0.5],
                periodos:['Vegetativo','Pre-floración','Floración','Llenado','Madurez'],
                dias:[25,25,30,30,20], critico:'Floración (R4-R6)',
-               mmPorTon:320, nPorTon:18, pPorTon:3.0 },
-    Sorgo:   { etcMin:380, etcMax:700, etcMed:520, ky:0.90, kc:[0.35,0.7,1.10,0.9,0.55],
+               mmPorTon:210, nPorTon:18, pPorTon:3.0 },
+    Sorgo:   { etcMin:380, etcMax:620, etcMed:490, ky:0.90, kc:[0.35,0.7,1.10,0.9,0.55],
                periodos:['Vegetativo','Pre-floración','Floración','Llenado','Madurez'],
                dias:[30,20,20,35,20], critico:'Floración-llenado',
-               mmPorTon:100, nPorTon:20, pPorTon:3.5 },
-    Cebada:  { etcMin:340, etcMax:520, etcMed:420, ky:1.10, kc:[0.65,0.90,1.15,0.85,0.28],
+               mmPorTon:72, nPorTon:20, pPorTon:3.5 },
+    Cebada:  { etcMin:320, etcMax:490, etcMed:400, ky:1.10, kc:[0.65,0.90,1.15,0.85,0.28],
                periodos:['Implantación','Macollaje','Encañazón','Grano lechoso','Madurez'],
                dias:[18,28,32,22,18], critico:'Espigazón-floración',
-               mmPorTon:110, nPorTon:25, pPorTon:4.5 },
+               mmPorTon:90, nPorTon:25, pPorTon:4.5 },
   };
 
   function bhNormalizarCultivo(cult) {
@@ -471,16 +471,50 @@
       : 'Sin aplicaciones registradas en este ciclo.';
   }
 
-  function bhActualizarEnsoSelector() {
+  function bhActualizarEnsoSelector(forcePrecip) {
     const fase  = gv('bh-enso') || 'neutro';
-    const info  = BH_ENSO_AJUSTE[fase];
+    const info  = BH_ENSO_AJUSTE[fase] || BH_ENSO_AJUSTE.neutro;
     const precipHist = gi('bh-precip-hist') || 580;
     const precipAjust = Math.round(precipHist * (1 + info.var/100));
-    if ($('bh-precip'))    $('bh-precip').value    = precipAjust;
+    const precipEl = $('bh-precip');
+    if (precipEl && (forcePrecip || !precipEl.dataset.userEdited)) {
+      precipEl.value = precipAjust;
+    }
     if ($('bh-enso-var'))  $('bh-enso-var').value  = (info.var >= 0 ? '+' : '') + info.var + '%';
     if ($('bh-enso-var'))  $('bh-enso-var').style.color = info.color;
     if ($('bh-enso-info')) $('bh-enso-info').innerHTML =
       `<span style="color:${info.color};font-weight:600">${info.label}:</span> ${info.desc}`;
+  }
+
+  function bhOnEnsoChange() {
+    const precipEl = $('bh-precip');
+    if (precipEl) delete precipEl.dataset.userEdited;
+    bhActualizarEnsoSelector(true);
+    bhActualizar();
+  }
+
+  function bhOnPrecipHistChange() {
+    const precipEl = $('bh-precip');
+    if (precipEl) delete precipEl.dataset.userEdited;
+    bhActualizarEnsoSelector(true);
+    bhActualizar();
+  }
+
+  function bhCoefPrecipEfec(sgSand, sgClay, sueloTxt) {
+    if (Number.isFinite(sgSand) && sgSand >= 55) return 0.80;
+    if (Number.isFinite(sgClay) && sgClay >= 40) return 0.72;
+    if (/arenoso/i.test(String(sueloTxt || ''))) return 0.80;
+    if (/vertisol|arcill/i.test(String(sueloTxt || ''))) return 0.72;
+    return 0.77;
+  }
+
+  function bhAplicarAguaPreset(mm, tag) {
+    const aguaEl = $('bh-agua-perfil');
+    if (!aguaEl) return;
+    aguaEl.value = Math.max(0, Math.round(mm));
+    aguaEl.dataset.userEdited = '1';
+    aguaEl.dataset.presetTag = tag || '';
+    bhActualizar();
   }
 
   function bhActualizar() {
@@ -564,10 +598,33 @@
 
     const c = cultNorm.cfg;
 
+    // Chips rápidos de humedad inicial a siembra (útil especialmente para siembras futuras en Planificación)
+    const chipsEl = $('bh-agua-chips');
+    if (chipsEl) {
+      const fSiemStr = (fechaEl && fechaEl.value) || '';
+      const esFutura = fSiemStr && fSiemStr > bhFechaLocal();
+      const mmHoyRef = Number.isFinite(hydLive && Number(hydLive.aguaUtilMm))
+        ? Math.round(Number(hydLive.aguaUtilMm))
+        : (Number.isFinite(hydAuto && Number(hydAuto.current_useful_mm ?? hydAuto.agua_util_mm))
+            ? Math.round(Number(hydAuto.current_useful_mm ?? hydAuto.agua_util_mm))
+            : null);
+      const mmMed = Math.round(capMax * 0.65);
+      const mmAlt = Math.round(capMax * 0.85);
+      const activoTag = (aguaEl && aguaEl.dataset.presetTag) || (!aguaEl?.dataset.userEdited && mmHoyRef != null ? 'hoy' : '');
+      chipsEl.innerHTML =
+        (esFutura ? '<div class="bh-chips-hint">📅 Siembra futura (' + bhEsc(fSiemStr.split('-').reverse().join('/')) + '): simulá la recarga esperada del perfil a siembra</div>' : '<div class="bh-chips-hint">💧 Escenarios rápidos de humedad inicial del perfil:</div>')
+        + '<div class="bh-chips-row">'
+        + (mmHoyRef != null ? `<button type="button" class="bh-chip-btn${activoTag === 'hoy' ? ' is-active' : ''}" onclick="bhAplicarAguaPreset(${mmHoyRef},'hoy')">📡 Hoy (${mmHoyRef} mm)</button>` : '')
+        + `<button type="button" class="bh-chip-btn${(activoTag === 'med' || Math.abs(aguaPerf - mmMed) <= 2) ? ' is-active' : ''}" onclick="bhAplicarAguaPreset(${mmMed},'med')">💧 Perfil medio 65% (${mmMed} mm)</button>`
+        + `<button type="button" class="bh-chip-btn${(activoTag === 'alt' || Math.abs(aguaPerf - mmAlt) <= 2) ? ' is-active' : ''}" onclick="bhAplicarAguaPreset(${mmAlt},'alt')">🌊 Perfil cargado 85% (${mmAlt} mm)</button>`
+        + '</div>';
+    }
+
     // ── 1. AGUA TOTAL DISPONIBLE ──────────────────────────
-    // Agua inicial perfil + precipitación esperada del ciclo
-    // Se descuenta escorrentía y percolación (coef. 0.75 para precipitación efectiva)
-    const precipEfec   = precipCiclo * 0.75;   // precipitación efectiva (75% llega al perfil)
+    // Agua inicial perfil + precipitación efectiva (ajustada por infiltración/textura)
+    const coefEfec     = bhCoefPrecipEfec(sgSand, sgClay, suelo);
+    const coefEfecPct  = Math.round(coefEfec * 100);
+    const precipEfec   = precipCiclo * coefEfec;
     const aguaTotalDisp = aguaPerf + precipEfec + riegoAplicadoEfectivo;
 
     // ── 2. REQUERIMIENTO HÍDRICO DEL CULTIVO ─────────────
@@ -675,7 +732,7 @@
         <tbody>
           <tr><td>Agua útil en perfil (inicio)</td><td class="mn">+ ${aguaPerf} mm</td></tr>
           <tr><td>Precipitación esperada (${ensoInfo.label})</td><td class="mn">+ ${precipCiclo} mm</td></tr>
-          <tr><td>Precipitación efectiva (75%)</td><td class="mn">+ ${precipEfec.toFixed(0)} mm</td></tr>
+          <tr><td>Precipitación efectiva (${coefEfecPct}%)</td><td class="mn">+ ${precipEfec.toFixed(0)} mm</td></tr>
           ${riegoAplicadoEfectivo > 0 ? `<tr><td>Riego aplicado (efectivo)</td><td class="mn">+ ${riegoAplicadoEfectivo.toFixed(1)} mm</td></tr>` : ''}
           <tr class="hl"><td><strong>Agua total disponible</strong></td><td class="mn"><strong>${aguaTotalDisp.toFixed(0)} mm</strong></td></tr>
           <tr><td>Requerimiento ETc ${cult}</td><td class="mn">− ${etcUsar.toFixed(0)} mm</td></tr>
@@ -689,13 +746,41 @@
         </tbody>
       </table>`;
 
-    // Rendimiento alcanzable + comparador 3 escenarios ENSO
+    // Rendimiento alcanzable + techo hídrico + CTA adoptar objetivo + comparador 3 escenarios ENSO
     const rendDelta = rendAlcanzable - rendObj;
+    const rendTechoMax = Math.round(Math.min(c.etcMax / c.mmPorTon, rendObj * 1.25) * 10) / 10;
+    const rendTechoHidrico = superavit >= 25
+      ? Math.round(Math.min(rendTechoMax, aguaTotalDisp / c.mmPorTon) * 10) / 10
+      : rendObj;
+    const hayBrechaBaja = ((rendObj - rendAlcanzable) / rendObj) >= 0.05 && rendAlcanzable >= 0.5;
+    const hayTechoAlto  = !hayBrechaBaja && rendTechoHidrico >= rendObj * 1.05;
+    const rendSugerido  = hayBrechaBaja
+      ? Math.round(rendAlcanzable * 10) / 10
+      : (hayTechoAlto ? rendTechoHidrico : null);
+
+    let adoptarHtml = '';
+    if (rendSugerido != null && Math.abs(rendSugerido - rendObj) >= 0.1) {
+      const esBaja = hayBrechaBaja;
+      const icoBtn = esBaja ? '🎯' : '📈';
+      const txtBtn = esBaja
+        ? 'Adoptar ' + rendSugerido.toFixed(1) + ' t/ha como objetivo del lote'
+        : 'Subir objetivo del lote a ' + rendSugerido.toFixed(1) + ' t/ha (potencial hídrico)';
+      const subBtn = esBaja
+        ? 'Ajusta Planificación, Nutrición y Economía para no sobredimensionar dosis ni costos'
+        : 'Aprovecha +' + Math.round(superavit) + ' mm de superávit bajo ' + ensoInfo.label + ' en Planificación, Nutrición y Economía';
+      const motivoTag = esBaja ? 'alcanzable_' + ensoFase : 'potencial_' + ensoFase;
+      adoptarHtml = `
+        <button type="button" class="bh-adopt-btn${esBaja ? '' : ' is-up'}" onclick="bhAdoptarRendimientoObjetivo(${rendSugerido.toFixed(1)}, '${motivoTag}')">
+          <span class="bh-adopt-main">${icoBtn} ${txtBtn}</span>
+          <span class="bh-adopt-sub">${subBtn}</span>
+        </button>`;
+    }
+
     const escenarioCards = ['nina', 'neutro', 'nino'].map(function(fk) {
       const fi = BH_ENSO_AJUSTE[fk];
       const icon = fk === 'nina' ? '☀️' : fk === 'nino' ? '🌧️' : '⚖️';
       const precEsc = Math.round(precipHist * (1 + fi.var / 100));
-      const aguaEsc = aguaPerf + precEsc * 0.75 + riegoAplicadoEfectivo;
+      const aguaEsc = aguaPerf + precEsc * coefEfec + riegoAplicadoEfectivo;
       const cobEsc  = Math.min(100, (aguaEsc / etcUsar) * 100);
       const etaEsc  = Math.min(aguaEsc, etcUsar);
       const defEsc  = Math.max(0, etcUsar - aguaEsc);
@@ -730,10 +815,12 @@
           <div style="font-size:.78rem;line-height:1.45">${rendAlcanzable>=rendObj*0.95 ? `<strong>Oferta hídrica suficiente para el objetivo</strong> (${rendAlcanzable.toFixed(2)} t/ha proyectado vs ${rendObj.toFixed(1)} t/ha objetivo bajo ${ensoInfo.label}).` : rendAlcanzable>=rendObj*0.8 ? `<strong>Brecha hídrica moderada (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Evaluar ajuste de densidad o nutrición.` : `<strong>Riesgo hídrico alto (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha de merma potencial)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Priorizar fecha/ciclo defensivo o riego suplementario.`}</div>
         </div>
       </div>
+      ${adoptarHtml}
+      <div id="bh-sync-banner"></div>
       <div class="bh-section-lbl" style="margin-top:.85rem">Comparación de 3 escenarios ENSO <span style="opacity:.55;font-weight:400;text-transform:none;letter-spacing:0">(clic para simular)</span></div>
       <div class="bh-enso-comp-grid">${escenarioCards}</div>
       <div class="bh-ref-foot">
-        SoilGrids N total: <span id="bh-n-suelo">—</span> · FAO Ky = ${c.ky} · Momento crítico: <strong>${c.critico}</strong>
+        SoilGrids N total: <span id="bh-n-suelo">—</span> · FAO Ky = ${c.ky} · EUA ${c.mmPorTon} mm/t · Crítico: <strong>${c.critico}</strong>
       </div>`;
 
     // Riego suplementario (si está activo)
@@ -836,7 +923,113 @@
     if (!BH_ENSO_AJUSTE[fase]) return;
     const sel = $('bh-enso');
     if (sel) sel.value = fase;
+    const precipEl = $('bh-precip');
+    if (precipEl) delete precipEl.dataset.userEdited;
+    bhActualizarEnsoSelector(true);
     bhActualizar();
+  }
+
+  function bhIrModulo(mod) {
+    if (mod === 'planificacion') {
+      if (typeof window.dlVolverAnterior === 'function') { window.dlVolverAnterior(); return; }
+      if (typeof window.showMod === 'function') { window.showMod('dashboard'); return; }
+    }
+    if (typeof window.dlAbrirModulo === 'function') { window.dlAbrirModulo(mod); return; }
+    if (typeof window.showMod === 'function') { window.showMod(mod); return; }
+  }
+
+  function bhAdoptarRendimientoObjetivo(nuevoRendRaw, motivo) {
+    const nuevoRend = Math.round(Number(nuevoRendRaw) * 10) / 10;
+    if (!Number.isFinite(nuevoRend) || nuevoRend < 0.5 || nuevoRend > 20) return;
+
+    const lote = bhLoteActivo();
+    const rendAnterior = Math.round((gi('bh-rend-obj') || 0) * 10) / 10;
+    const ensoFase = gv('bh-enso') || 'neutro';
+    const ensoLbl = (BH_ENSO_AJUSTE[ensoFase] && BH_ENSO_AJUSTE[ensoFase].label) || ensoFase;
+    const cultLbl = ($('bh-lbl-cult') && $('bh-lbl-cult').textContent) || 'Cultivo';
+
+    // 1. Actualizar estado del lote y campaña activa
+    if (lote) {
+      lote.data = lote.data || {};
+      lote.data.rendimientoObjetivo = nuevoRend;
+      const grupo = window.AM_CAMPANIA_GRUPO_ACTIVO || (/trigo|cebada|avena|colza/i.test(cultLbl) ? 'invierno' : 'verano');
+      lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+      if (lote.data.planificacionSiembra[grupo]) {
+        lote.data.planificacionSiembra[grupo].rendimientoObjetivo = nuevoRend;
+      } else {
+        lote.data.planificacionSiembra[grupo] = { cultivo: cultLbl, rendimientoObjetivo: nuevoRend };
+      }
+      if (lote.data.siembraRealizada && lote.data.siembraRealizada[grupo]) {
+        lote.data.siembraRealizada[grupo].rendimientoObjetivo = nuevoRend;
+      }
+      lote.data.calcKeys = lote.data.calcKeys || {};
+      lote.data.calcKeys.am_rend_objetivo = String(nuevoRend);
+      lote.data.calcKeys.rendimientoObjetivo = String(nuevoRend);
+      lote.data.ultimoAjusteObjetivo = {
+        anterior: rendAnterior,
+        nuevo: nuevoRend,
+        motivo: motivo || 'balance_hidrico',
+        enso: ensoLbl,
+        cultivo: cultLbl,
+        at: new Date().toISOString()
+      };
+      if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    }
+    try { localStorage.setItem('am_rend_objetivo', String(nuevoRend)); } catch (_) {}
+
+    // 2. Sincronizar inputs de Balance Hídrico, Nutrición y Economía
+    const bhRendEl = $('bh-rend-obj');
+    if (bhRendEl) { bhRendEl.value = nuevoRend.toFixed(1); bhRendEl._touched = false; }
+    const ncRendEl = $('nc-rend-obj');
+    if (ncRendEl) { ncRendEl.value = nuevoRend.toFixed(1); ncRendEl._touched = false; }
+    const ecRendEl = $('ec-rend');
+    if (ecRendEl) { ecRendEl.value = nuevoRend.toFixed(1); delete ecRendEl.dataset.userEdited; }
+    const ecFutEl = $('ec-rend-fut');
+    if (ecFutEl) { ecFutEl.value = nuevoRend.toFixed(1); delete ecFutEl.dataset.userEdited; }
+    const bnRendEl = $('bn-rend');
+    if (bnRendEl) { bnRendEl.value = nuevoRend.toFixed(1); }
+
+    // 3. Registrar en Bitácora para trazabilidad
+    const ahora = new Date();
+    bhGuardarBitacora({
+      id: 'bh-obj-' + ahora.getTime(),
+      fecha: bhFechaLocal(ahora),
+      hora: ahora.toTimeString().slice(0, 5),
+      tipo: 'planificacion',
+      loteId: lote ? lote.id : '',
+      loteNombre: lote ? lote.nombre : 'Lote',
+      cultivo: cultLbl,
+      nota: 'Rendimiento objetivo ajustado de ' + rendAnterior.toFixed(1) + ' a ' + nuevoRend.toFixed(1) + ' t/ha desde Balance Hídrico (' + ensoLbl + ').'
+    });
+
+    // 4. Recalcular Balance Hídrico + módulos dependientes
+    bhActualizar();
+    try { if (typeof window.ncActualizar === 'function') window.ncActualizar(); } catch (_) {}
+    try { if (typeof window.ecCalcular === 'function') window.ecCalcular(); } catch (_) {}
+    try { if (typeof window.dashOperativoRefresh === 'function') window.dashOperativoRefresh(); } catch (_) {}
+    try {
+      window.dispatchEvent(new CustomEvent('am:objetivo-actualizado', {
+        detail: { loteId: lote ? lote.id : '', anterior: rendAnterior, nuevo: nuevoRend, cultivo: cultLbl, enso: ensoLbl }
+      }));
+    } catch (_) {}
+
+    // 5. Mostrar aviso accionable con accesos 1-clic a módulos conectados
+    const banner = $('bh-sync-banner');
+    if (banner) {
+      banner.innerHTML = `
+        <div class="bh-sync-ok">
+          <div class="bh-sync-ok-head">✅ Objetivo actualizado: <strong>${rendAnterior.toFixed(1)} → ${nuevoRend.toFixed(1)} t/ha</strong></div>
+          <div class="bh-sync-ok-desc">Ya se sincronizó en el lote y Bitácora. Revisá el impacto actualizado en dosis y márgenes:</div>
+          <div class="bh-sync-ok-actions">
+            <button type="button" class="btn btn-s bh-sync-jump" onclick="bhIrModulo('nutricion')">🧪 Revisar Nutrición</button>
+            <button type="button" class="btn btn-s bh-sync-jump" onclick="bhIrModulo('economia')">💰 Revisar Economía</button>
+            <button type="button" class="btn btn-s bh-sync-jump" onclick="bhIrModulo('planificacion')">📋 Ver Planificación</button>
+          </div>
+        </div>`;
+    }
+    if (typeof window.amToast === 'function') {
+      window.amToast('Objetivo actualizado a ' + nuevoRend.toFixed(1) + ' t/ha · Revisá Nutrición y Economía', 'ok');
+    }
   }
 
   // Exposición a global por retrocompatibilidad HTML
@@ -933,6 +1126,11 @@
   window.bhActualizarEnsoSelector = bhActualizarEnsoSelector;
   window.bhActualizar = bhActualizar;
   window.bhSeleccionarEscenario = bhSeleccionarEscenario;
+  window.bhOnEnsoChange = bhOnEnsoChange;
+  window.bhOnPrecipHistChange = bhOnPrecipHistChange;
+  window.bhAplicarAguaPreset = bhAplicarAguaPreset;
+  window.bhAdoptarRendimientoObjetivo = bhAdoptarRendimientoObjetivo;
+  window.bhIrModulo = bhIrModulo;
   window.bhRegistrarRiegoAplicado = bhRegistrarRiegoAplicado;
   window.bhRenderContextoRecorrida = bhRenderContextoRecorrida;
   window.bhRegistrarResolucion = function(decision) {

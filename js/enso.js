@@ -850,24 +850,34 @@ async function amEnsoRenderDetailedPanel() {
     ? window.amGetLoteActivo()
     : null;
 
+  // Render inmediato ENSO v2 para no bloquear ni mostrar alerta crema
+  if (typeof window.renderENSO === 'function') {
+    window.renderENSO();
+  }
+
   if (!activeLote || !activeLote.data) {
-    renderStandardProbabilities(container);
+    if (typeof window.renderENSO !== 'function') renderStandardProbabilities(container);
     return;
   }
 
   let provId = parseInt(activeLote.data.provincia_id, 10);
   let deptoId = parseInt(activeLote.data.depto_id, 10);
   const cultivo = activeLote.data.cultivo || 'Soja';
-  const fechaSiembra = activeLote.data.fechaSiembra || '';
+  const fechaSiembra = activeLote.data.fechaSiembraConf || activeLote.data.fechaSiembraPlan || activeLote.data.fechaSiembra || '';
 
-  // ── Auto-geolocalización en background usando coordenadas si no tiene provincia/departamento IDs ──
-  if ((isNaN(provId) || isNaN(deptoId)) && activeLote.data.coord) {
-    container.innerHTML = '<div style="text-align:center;padding:1.5rem;color:rgba(74,46,26,.35);font-size:.85rem">⟳ Detectando departamento en background...</div>';
+  // ── Auto-geolocalización silenciosa en background usando coordenadas (string, array u objeto) ──
+  if ((isNaN(provId) || isNaN(deptoId)) && activeLote.data.coord && !activeLote._ensoGeoIntentado) {
+    activeLote._ensoGeoIntentado = true;
     let coordsParsed = null;
     if (typeof window.parsCoord === 'function') {
       coordsParsed = window.parsCoord(activeLote.data.coord);
+    } else if (typeof activeLote.data.coord === 'string' && activeLote.data.coord.includes(',')) {
+      const parts = activeLote.data.coord.split(',').map(s => parseFloat(s.trim()));
+      if (Number.isFinite(parts[0]) && Number.isFinite(parts[1])) coordsParsed = parts;
+    } else if (Array.isArray(activeLote.data.coord) && activeLote.data.coord.length >= 2) {
+      coordsParsed = [parseFloat(activeLote.data.coord[0]), parseFloat(activeLote.data.coord[1])];
     }
-    if (coordsParsed && coordsParsed[0] != null && coordsParsed[1] != null) {
+    if (coordsParsed && Number.isFinite(coordsParsed[0]) && Number.isFinite(coordsParsed[1])) {
       const [lat, lon] = coordsParsed;
       try {
         const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`, {
@@ -876,8 +886,9 @@ async function amEnsoRenderDetailedPanel() {
         const d = await r.json();
         const a = d.address || {};
         const prov = a.state || '';
+        const stripAcc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const cleanState = prov.replace(/Provincia de/i, '').replace(/Provincia/i, '').trim();
-        const cleanCounty = (a.county || a.city || a.town || a.village || '')
+        const cleanCounty = (a.county || a.state_district || a.city || a.town || a.village || '')
           .replace(/Departamento/i, '')
           .replace(/Partido de/i, '')
           .replace(/Partido/i, '')
@@ -886,25 +897,30 @@ async function amEnsoRenderDetailedPanel() {
           .trim();
 
         if (cleanState && cleanCounty && typeof window.AM_SB !== 'undefined') {
-          const { data, error } = await window.AM_SB.from('enso_rendimiento')
-            .select('provincia_id, depto_id, provincia_nombre, depto_nombre')
-            .ilike('provincia_nombre', cleanState)
-            .ilike('depto_nombre', cleanCounty)
-            .limit(1);
+          let match = null;
+          for (const [st, co] of [[cleanState, cleanCounty], [stripAcc(cleanState), stripAcc(cleanCounty)]]) {
+            const { data, error } = await window.AM_SB.from('enso_rendimiento')
+              .select('provincia_id, depto_id, provincia_nombre, depto_nombre')
+              .ilike('provincia_nombre', '%' + st + '%')
+              .ilike('depto_nombre', '%' + co + '%')
+              .limit(1);
+            if (!error && data && data.length > 0) { match = data[0]; break; }
+          }
 
-          if (!error && data && data.length > 0) {
-            const match = data[0];
+          if (match) {
             activeLote.data.provincia_id = match.provincia_id;
             activeLote.data.depto_id = match.depto_id;
             activeLote.data.provincia_nombre = match.provincia_nombre;
             activeLote.data.depto_nombre = match.depto_nombre;
-            
+
             provId = match.provincia_id;
             deptoId = match.depto_id;
 
             if (typeof window.amGuardarLotesEstado === 'function') {
               window.amGuardarLotesEstado();
-              console.log(`[ENSO Auto-Geocoding] Mapeado: ${match.depto_nombre}, ${match.provincia_nombre} (${match.depto_id})`);
+            }
+            if (typeof window.renderENSO === 'function') {
+              window.renderENSO();
             }
             if (typeof amEnsoUpdateMacroCard === 'function') {
               amEnsoUpdateMacroCard();
@@ -912,13 +928,20 @@ async function amEnsoRenderDetailedPanel() {
           }
         }
       } catch (err) {
-        console.error('[ENSO Auto-Geocoding] Error:', err);
+        console.warn('[ENSO Auto-Geocoding] Error:', err);
       }
     }
   }
 
+  // Si está activo ENSO v2 (hidrico.js), no sobreescribir con el panel viejo
+  if (typeof window.renderENSO === 'function') {
+    window.renderENSO();
+    return;
+  }
+
   if (isNaN(provId) || isNaN(deptoId)) {
-    renderStandardProbabilities(container, "Resolvé la ubicación en el mapa del Dashboard para cargar datos geolocalizados de rendimiento histórico.");
+    const msg = activeLote.data.coord ? '' : 'Ubicá el lote en el mapa para activar lecturas geolocalizadas.';
+    renderStandardProbabilities(container, msg);
     return;
   }
 
