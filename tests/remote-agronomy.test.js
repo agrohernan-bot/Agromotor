@@ -1523,3 +1523,55 @@ test('Sprint A (v239): api/_guard protege CORS y rate limit en los 5 endpoints, 
   assert.ok(!logSrc.includes('TODO: eliminar el 1'));
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'bump-version.js')));
 });
+
+
+test('Sprint B (v240): Importador KML/GeoJSON multi-lote, Buscador en Mis Lotes, FAB Recorrida, GPS mapa y Touch mobile', async () => {
+  // 1. lote-nuevo.js parsea KML multi-polígono con hectáreas y centroides + GeoJSON FeatureCollection
+  const lnCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    TextDecoder, Uint8Array, DataView, ArrayBuffer, Promise,
+    document: { getElementById: () => null, createElement: () => ({}), addEventListener() {} },
+    window: null,
+  };
+  lnCtx.window = lnCtx;
+  vm.createContext(lnCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/lote-nuevo.js'), 'utf8'), lnCtx);
+
+  const sampleKml = `<?xml version="1.0" encoding="UTF-8"?>
+  <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+    <Placemark><name>El Coco Norte</name><Polygon><outerBoundaryIs><LinearRing><coordinates>
+      -58.020,-31.390,0 -58.010,-31.390,0 -58.010,-31.385,0 -58.020,-31.385,0 -58.020,-31.390,0
+    </coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+    <Placemark><name>La Loma Sur</name><Polygon><outerBoundaryIs><LinearRing><coordinates>
+      -58.030,-31.395,0 -58.022,-31.395,0 -58.022,-31.391,0 -58.030,-31.391,0 -58.030,-31.395,0
+    </coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+  </Document></kml>`;
+  const kmlItems = await lnCtx.amParseLotesArchivoGeo(sampleKml, 'campo_hernan.kml');
+  assert.equal(kmlItems.length, 2, 'debe extraer los 2 lotes del KML');
+  assert.equal(kmlItems[0].nombre, 'El Coco Norte');
+  assert.ok(kmlItems[0].ha > 40 && kmlItems[0].ha < 70, 'debe calcular hectáreas geodésicas realistas');
+  assert.equal(kmlItems[0].geojson.geometry.type, 'Polygon');
+
+  const sampleGj = JSON.stringify({
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      properties: { name: 'Lote GeoJSON' },
+      geometry: { type: 'Polygon', coordinates: [[[-61.61,-32.76],[-61.60,-32.76],[-61.60,-32.75],[-61.61,-32.75],[-61.61,-32.76]]] }
+    }]
+  });
+  const gjItems = await lnCtx.amParseLotesArchivoGeo(sampleGj, 'lotes.geojson');
+  assert.equal(gjItems.length, 1);
+  assert.equal(gjItems[0].nombre, 'Lote GeoJSON');
+  assert.ok(gjItems[0].ha > 80 && gjItems[0].ha < 130);
+
+  // 2. Buscador en dashboard-lotes.js, GPS en mapa-ndvi.js, FAB + inputmode en app.html y touch >= 44px en CSS
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('dl-search-lotes') && dlSrc.includes('_dlFiltrarTextoLive'));
+  const satSrc = fs.readFileSync(path.join(ROOT, 'js/mapa-ndvi.js'), 'utf8');
+  assert.ok(satSrc.includes('satToggleGPS') && satSrc.includes('watchPosition') && satSrc.includes('_pointInRing'));
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('am-fab-recorrida') && htmlSrc.includes('inputmode="decimal"'));
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
+  assert.ok(cssSrc.includes('.am-fab-recorrida') && cssSrc.includes('min-height: 44px'));
+});

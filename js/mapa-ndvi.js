@@ -10,6 +10,8 @@
   var lastResult = null;
   var productActive = 'ndvi';
   var indexActive = 'ndvi';
+  var _gpsWatchId = null;
+  var _gpsLayer = null;
 
   function internals() { return window.satMapaInterno || {}; }
   function getLote() {
@@ -112,7 +114,8 @@
         _btnIndice('ndvi', '🌿 NDVI Vigor') +
         _btnIndice('ndmi', '💧 NDMI Agua') +
         _btnIndice('ndre', '🧪 NDRE Nitrógeno') +
-      '</div>';
+        '<button type="button" id="sat-gps-btn" onclick="window.satToggleGPS&&window.satToggleGPS()" style="margin-left:auto;border:1px solid rgba(42,90,140,.35);background:' + (_gpsWatchId != null ? '#1A5A8C' : '#eef5fb') + ';color:' + (_gpsWatchId != null ? '#fff' : '#1A5A8C') + ';border-radius:7px;padding:.26rem .6rem;font-size:.7rem;font-weight:700;cursor:pointer">' + (_gpsWatchId != null ? '📍 GPS activo' : '📍 Mi GPS') + '</button>' +
+      '</div><div id="sat-gps-status" style="font-size:.7rem;margin-top:.35rem;display:none"></div>';
   }
 
   function _btnIndice(id, label) {
@@ -424,6 +427,64 @@
   window.satAbrirCargaContexto = openPlanting;
   window.satAbrirEditarLote = openLotEditor;
   window.satMostrarProducto = showProduct;
+  function _pointInRing(lon, lat, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      var intersect = ((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  window.satToggleGPS = function () {
+    var btn = document.getElementById('sat-gps-btn');
+    var st = document.getElementById('sat-gps-status');
+    var map = getMap();
+    if (_gpsWatchId != null) {
+      try { navigator.geolocation.clearWatch(_gpsWatchId); } catch (_) {}
+      _gpsWatchId = null;
+      if (_gpsLayer && map) { try { map.removeLayer(_gpsLayer); } catch (_) {} _gpsLayer = null; }
+      if (btn) { btn.textContent = '📍 Mi GPS'; btn.style.background = '#eef5fb'; btn.style.color = '#1A5A8C'; }
+      if (st) st.style.display = 'none';
+      return;
+    }
+    if (!navigator.geolocation) {
+      if (st) { st.style.display = 'block'; st.style.color = '#B42318'; st.textContent = 'GPS no disponible en este navegador.'; }
+      return;
+    }
+    if (btn) { btn.textContent = '⏳ Buscando GPS...'; }
+    _gpsWatchId = navigator.geolocation.watchPosition(function (pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 15);
+      var m = getMap();
+      if (m && typeof L !== 'undefined') {
+        if (_gpsLayer) { try { m.removeLayer(_gpsLayer); } catch (_) {} }
+        _gpsLayer = L.featureGroup([
+          L.circle([lat, lon], { radius: Math.max(10, acc), color: '#2563EB', fillColor: '#3B82F6', fillOpacity: 0.16, weight: 1 }),
+          L.circleMarker([lat, lon], { radius: 7, color: '#ffffff', weight: 2.5, fillColor: '#2563EB', fillOpacity: 1 }).bindTooltip('Tu ubicación GPS (±' + acc + 'm)')
+        ]).addTo(m);
+      }
+      var lote = getLote();
+      var gj = getGeoJSON(lote);
+      var dentro = false;
+      if (gj && gj.geometry && gj.geometry.type === 'Polygon' && gj.geometry.coordinates[0]) {
+        dentro = _pointInRing(lon, lat, gj.geometry.coordinates[0]);
+      }
+      if (btn) { btn.textContent = '📍 GPS activo'; btn.style.background = '#1A5A8C'; btn.style.color = '#fff'; }
+      if (st) {
+        st.style.display = 'block';
+        st.style.color = dentro ? '#1b5e35' : '#B45309';
+        st.innerHTML = dentro
+          ? '✅ <strong>Estás dentro del perímetro de ' + esc((lote && lote.nombre) || 'este lote') + '</strong> (±' + acc + ' m)'
+          : '⚠️ <strong>Fuera del perímetro del lote activo</strong> · GPS ' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ' (±' + acc + ' m)';
+      }
+    }, function () {
+      if (st) { st.style.display = 'block'; st.style.color = '#B42318'; st.textContent = 'No se pudo obtener ubicación GPS (verificá permisos).'; }
+      _gpsWatchId = null;
+      if (btn) { btn.textContent = '📍 Mi GPS'; }
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 });
+  };
+
   window.satCambiarIndice = function (indice) {
     indexActive = (indice === 'ndmi' || indice === 'ndre') ? indice : 'ndvi';
     renderAgronomicContext(getLote());

@@ -129,7 +129,12 @@
                 '<span class="lnv-modo-fijo">✏ Polígono obligatorio</span>',
               '</div>',
             '</div>',
-            '<div style="display:flex;gap:.5rem;margin-bottom:.2rem">',
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.55rem .7rem;margin-bottom:.55rem;border-radius:10px;background:rgba(42,109,78,.14);border:1px dashed rgba(109,191,130,.45)">',
+  '<span style="font-size:.73rem;color:rgba(237,224,196,.85)">📂 ¿Tenés el límite en Google Earth o GIS?</span>',
+  '<label style="cursor:pointer;background:rgba(109,191,130,.2);border:1px solid rgba(109,191,130,.48);color:#A8E6BB;border-radius:8px;padding:.3rem .65rem;font-size:.73rem;font-weight:700">Importar KML / KMZ / GeoJSON<input id="lnv-file-geo" type="file" accept=".kml,.kmz,.geojson,.json" onchange="window.lnvImportarArchivoGeo(this)" style="display:none"></label>',
+'</div>',
+'<div id="lnv-multi-import" style="display:none;margin-bottom:.6rem"></div>',
+'<div style="display:flex;gap:.5rem;margin-bottom:.2rem">',
               '<input id="lnv-search-box" class="lnv-input" type="text" placeholder="Buscar localidad (ej: Concepción del Uruguay)" style="margin-bottom:0;flex:1">',
               '<button type="button" class="lnv-poly-btn" onclick="window.lnvBuscarLocalidad()" style="width:auto;padding:.4rem .8rem;margin:0;font-weight:700">🔍 Buscar</button>',
             '</div>',
@@ -614,6 +619,254 @@
     } catch (e) {
       console.error('lnvBuscarLocalidad error:', e);
       if (typeof window.amToast === 'function') window.amToast('Error en la búsqueda.', 'err');
+    }
+  };
+
+
+  // ══════════════════════════════════════════════════════
+  // IMPORTADOR KML / KMZ / GeoJSON (1 o múltiples lotes)
+  // ══════════════════════════════════════════════════════
+  function _areaHaPoligono(latLngRing) {
+    if (!Array.isArray(latLngRing) || latLngRing.length < 3) return 0;
+    var R = 6378137;
+    var toRad = Math.PI / 180;
+    var area = 0;
+    var n = latLngRing.length;
+    for (var i = 0; i < n; i++) {
+      var p1 = latLngRing[i];
+      var p2 = latLngRing[(i + 1) % n];
+      area += ((p2[1] - p1[1]) * toRad) * (2 + Math.sin(p1[0] * toRad) + Math.sin(p2[0] * toRad));
+    }
+    return Math.round((Math.abs(area * R * R / 2) / 10000) * 10) / 10;
+  }
+
+  function _centroideRing(latLngRing) {
+    var sLat = 0, sLng = 0;
+    latLngRing.forEach(function (p) { sLat += p[0]; sLng += p[1]; });
+    return { lat: Number((sLat / latLngRing.length).toFixed(5)), lng: Number((sLng / latLngRing.length).toFixed(5)) };
+  }
+
+  function _buildLoteImportItem(nombre, latLngRing) {
+    var clean = (latLngRing || []).filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); });
+    if (clean.length > 1) {
+      var f = clean[0], l = clean[clean.length - 1];
+      if (Math.abs(f[0] - l[0]) < 1e-7 && Math.abs(f[1] - l[1]) < 1e-7) clean.pop();
+    }
+    if (clean.length < 3) return null;
+    var ha = _areaHaPoligono(clean);
+    var cen = _centroideRing(clean);
+    var coordsGj = clean.map(function (p) { return [Number(p[1].toFixed(6)), Number(p[0].toFixed(6))]; });
+    coordsGj.push(coordsGj[0]);
+    return {
+      nombre: String(nombre || '').trim() || 'Lote importado',
+      puntos: clean,
+      ha: ha,
+      centroide: cen,
+      coordStr: cen.lat.toFixed(5) + ', ' + cen.lng.toFixed(5),
+      polygon: clean.map(function (p) { return { lat: Number(p[0].toFixed(6)), lng: Number(p[1].toFixed(6)) }; }),
+      geojson: { type: 'Feature', properties: { name: String(nombre || '').trim() }, geometry: { type: 'Polygon', coordinates: [coordsGj] } }
+    };
+  }
+
+  function parseKmlText(kmlText) {
+    var out = [];
+    var xml = String(kmlText || '');
+    var pmRegex = /<Placemark\b[^>]*>([\s\S]*?)<\/Placemark>/gi;
+    var m;
+    while ((m = pmRegex.exec(xml)) !== null) {
+      var block = m[1];
+      var nameMatch = block.match(/<name[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/name>/i);
+      var baseName = nameMatch ? nameMatch[1].replace(/<[^>]+>/g, '').trim() : ('Lote ' + (out.length + 1));
+      var polyRegex = /<Polygon\b[^>]*>[\s\S]*?<coordinates[^>]*>([\s\S]*?)<\/coordinates>[\s\S]*?<\/Polygon>/gi;
+      var pm, subIdx = 0;
+      while ((pm = polyRegex.exec(block)) !== null) {
+        subIdx++;
+        var rawCoords = pm[1].trim().split(/\s+/);
+        var ring = [];
+        rawCoords.forEach(function (tok) {
+          var parts = tok.split(',');
+          if (parts.length >= 2) {
+            var lon = parseFloat(parts[0]), lat = parseFloat(parts[1]);
+            if (isFinite(lat) && isFinite(lon)) ring.push([lat, lon]);
+          }
+        });
+        var item = _buildLoteImportItem(subIdx > 1 ? (baseName + ' #' + subIdx) : baseName, ring);
+        if (item) out.push(item);
+      }
+    }
+    return out;
+  }
+
+  function parseGeoJsonText(jsonText) {
+    var gj = JSON.parse(jsonText);
+    var feats = gj.type === 'FeatureCollection' ? (gj.features || []) : (gj.type === 'Feature' ? [gj] : [{ type: 'Feature', properties: {}, geometry: gj }]);
+    var out = [];
+    feats.forEach(function (f, idx) {
+      if (!f || !f.geometry) return;
+      var p = f.properties || {};
+      var nm = p.name || p.Name || p.nombre || p.NOMBRE || p.lote || p.LOTE || ('Lote ' + (idx + 1));
+      if (f.geometry.type === 'Polygon' && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates[0]) {
+        var ring = f.geometry.coordinates[0].map(function (c) { return [Number(c[1]), Number(c[0])]; });
+        var item = _buildLoteImportItem(nm, ring);
+        if (item) out.push(item);
+      } else if (f.geometry.type === 'MultiPolygon' && Array.isArray(f.geometry.coordinates)) {
+        f.geometry.coordinates.forEach(function (poly, pi) {
+          if (!poly || !poly[0]) return;
+          var ring = poly[0].map(function (c) { return [Number(c[1]), Number(c[0])]; });
+          var item = _buildLoteImportItem(pi > 0 ? (nm + ' #' + (pi + 1)) : nm, ring);
+          if (item) out.push(item);
+        });
+      }
+    });
+    return out;
+  }
+
+  async function _extractKmlFromKmz(arrayBuffer) {
+    var u8 = new Uint8Array(arrayBuffer);
+    var dv = new DataView(arrayBuffer);
+    var offset = 0;
+    while (offset + 30 <= u8.length) {
+      if (dv.getUint32(offset, true) !== 0x04034b50) break;
+      var method = dv.getUint16(offset + 8, true);
+      var compSize = dv.getUint32(offset + 18, true);
+      var nameLen = dv.getUint16(offset + 26, true);
+      var extraLen = dv.getUint16(offset + 28, true);
+      var nameBytes = u8.subarray(offset + 30, offset + 30 + nameLen);
+      var entryName = new TextDecoder().decode(nameBytes);
+      var dataStart = offset + 30 + nameLen + extraLen;
+      var dataEnd = compSize > 0 ? (dataStart + compSize) : u8.length;
+      if (/\.kml$/i.test(entryName)) {
+        var slice = u8.subarray(dataStart, dataEnd);
+        if (method === 0) return new TextDecoder().decode(slice);
+        if (method === 8 && typeof DecompressionStream !== 'undefined') {
+          var ds = new DecompressionStream('deflate-raw');
+          var stream = new Blob([slice]).stream().pipeThrough(ds);
+          return await new Response(stream).text();
+        }
+      }
+      if (compSize === 0) break;
+      offset = dataEnd;
+    }
+    throw new Error('No se pudo extraer un archivo .kml válido del .kmz');
+  }
+
+  window.amParseLotesArchivoGeo = async function (input, filename) {
+    var name = String(filename || '').toLowerCase();
+    if (name.endsWith('.kmz') && input instanceof ArrayBuffer) {
+      var kml = await _extractKmlFromKmz(input);
+      return parseKmlText(kml);
+    }
+    var text = typeof input === 'string' ? input : new TextDecoder().decode(input);
+    var trimmed = text.trim();
+    if (trimmed.charAt(0) === '{' || name.endsWith('.geojson') || name.endsWith('.json')) {
+      return parseGeoJsonText(trimmed);
+    }
+    return parseKmlText(trimmed);
+  };
+
+  var _lnvPendientesImport = [];
+
+  function _aplicarPoligonoImportadoEnModal(item) {
+    if (!item) return;
+    var nomEl = document.getElementById('lnv-nombre');
+    if (nomEl && (!nomEl.value.trim() || _lnvPendientesImport.length <= 1)) nomEl.value = item.nombre;
+    var supEl = document.getElementById('lnv-sup');
+    if (supEl && item.ha > 0) supEl.value = item.ha;
+    _modoMapa = 'poligono';
+    _puntos = item.puntos.slice();
+    _poligonoCerrado = true;
+    _coords = item.centroide;
+    _supPoly = item.ha;
+    if (_mapa) {
+      redibujarPoligono();
+      calcularSuperficiePoly();
+      if (_poly) _mapa.fitBounds(_poly.getBounds().pad(0.15));
+      actualizarBotonesControl();
+      actualizarHint('Polígono importado (' + item.ha + ' ha). Revisá los datos y tocá Crear lote.');
+    }
+  }
+
+  window.lnvAplicarItemImportado = function (idx) {
+    var item = _lnvPendientesImport[idx];
+    if (item) _aplicarPoligonoImportadoEnModal(item);
+  };
+
+  window.lnvImportarTodosMasivo = function () {
+    if (!_lnvPendientesImport.length) return;
+    var limite = typeof window.amGetLoteLimit === 'function' ? window.amGetLoteLimit() : 50;
+    var lotes = window.AM_LOTES || [];
+    var cupo = Math.max(0, limite - lotes.length);
+    if (cupo <= 0) {
+      if (typeof window.amToast === 'function') window.amToast('Límite de lotes del plan alcanzado.', 'error');
+      return;
+    }
+    var cliSel = document.getElementById('lnv-cliente-sel');
+    var cliId = cliSel ? cliSel.value : '';
+    var cliNom = (cliSel && cliSel.selectedIndex > 0 && cliId && cliId !== '__nuevo__') ? cliSel.options[cliSel.selectedIndex].text : '';
+    var cultSel = document.getElementById('lnv-cultivo');
+    var cult = cultSel ? cultSel.value : '';
+    var aCrear = _lnvPendientesImport.slice(0, cupo);
+    aCrear.forEach(function (item, idx) {
+      var nuevo = {
+        id: 'lote_' + Date.now() + '_' + idx,
+        nombre: item.nombre,
+        creadoEn: new Date().toISOString(),
+        data: {
+          coord: item.coordStr,
+          superficie: String(item.ha),
+          cultivo: cult,
+          clienteId: cliId,
+          clienteNombre: cliNom,
+          polygon: item.polygon,
+          geojson: item.geojson,
+          calcKeys: {}
+        }
+      };
+      lotes.push(nuevo);
+    });
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    window.dlCerrarModalLote();
+    if (typeof window.dlRender === 'function') window.dlRender();
+    if (typeof window.amToast === 'function') {
+      window.amToast('✅ ' + aCrear.length + ' lote(s) importados automáticamente desde archivo.', 'ok');
+    }
+  };
+
+  window.lnvImportarArchivoGeo = async function (input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    try {
+      var buf = await file.arrayBuffer();
+      var items = await window.amParseLotesArchivoGeo(buf, file.name);
+      if (!items || !items.length) {
+        if (typeof window.amToast === 'function') window.amToast('No se encontraron polígonos válidos en el archivo.', 'error');
+        return;
+      }
+      _lnvPendientesImport = items;
+      _aplicarPoligonoImportadoEnModal(items[0]);
+      var multiBox = document.getElementById('lnv-multi-import');
+      if (multiBox) {
+        if (items.length > 1) {
+          var totHa = Math.round(items.reduce(function (s, x) { return s + (x.ha || 0); }, 0) * 10) / 10;
+          multiBox.style.display = 'block';
+          multiBox.innerHTML = '<div style="padding:.6rem .75rem;border-radius:10px;background:rgba(216,177,91,.14);border:1px solid rgba(216,177,91,.4);font-size:.74rem;color:#F4EFE4">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.4rem">' +
+              '<strong>📦 ' + items.length + ' polígonos detectados (' + totHa + ' ha totales)</strong>' +
+              '<button type="button" onclick="window.lnvImportarTodosMasivo()" style="background:#1b5e35;color:#fff;border:1px solid #6DBF82;border-radius:7px;padding:.32rem .7rem;font-size:.73rem;font-weight:800;cursor:pointer">⚡ Importar los ' + items.length + ' lotes juntos</button>' +
+            '</div>' +
+            '<div style="display:flex;gap:.35rem;flex-wrap:wrap">' +
+              items.slice(0, 12).map(function (it, i) {
+                return '<button type="button" onclick="window.lnvAplicarItemImportado(' + i + ')" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#EDE0C4;border-radius:6px;padding:.2rem .48rem;font-size:.68rem;cursor:pointer">' + escAttr(it.nombre) + ' (' + it.ha + ' ha)</button>';
+              }).join('') +
+            '</div></div>';
+        } else {
+          multiBox.style.display = 'none';
+          multiBox.innerHTML = '';
+        }
+      }
+      if (typeof window.amToast === 'function') window.amToast('🗺️ ' + items.length + ' polígono(s) leído(s) de ' + file.name, 'ok');
+    } catch (e) {
+      if (typeof window.amToast === 'function') window.amToast('Error al leer archivo: ' + (e.message || e), 'error');
     }
   };
 

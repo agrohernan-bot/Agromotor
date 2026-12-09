@@ -82,6 +82,8 @@
   var _ensoProbSolicitado = false;
   var _mapaInstances = {};
   var _dlClienteFiltro = null;
+  var _dlBuscarQuery = '';
+  window._dlSetBuscar = function (q) { _dlBuscarQuery = String(q || ''); renderCards(); };
 
   var CULTIVOS_CAMPANA = {
     planfina: ['Trigo', 'Cebada', 'Colza'],
@@ -503,6 +505,13 @@
         + '<div class="dlw-meta">Detecte ' + duplicadosOcultos + ' registro similar por nombre, superficie y ubicacion. No lo borre: queda resguardado y accesible desde la tarjeta principal.</div>'
         + '</div>';
     }
+    if (lotesVisibles.length >= 2) {
+      html += '<div class="dl-search-wrap">';
+      html +=   '<span class="dl-search-ico">🔍</span>';
+      html +=   '<input id="dl-search-lotes" type="search" class="dl-search-input" placeholder="Buscar lote por nombre, cultivo o cliente..." value="' + esc(_dlBuscarQuery) + '" oninput="window._dlFiltrarTextoLive(this.value)">';
+      if (_dlBuscarQuery) html += '<button type="button" class="dl-search-clear" onclick="window._dlSetBuscar(\'\')">✕</button>';
+      html += '</div>';
+    }
     var clientesUnicos = {};
     lotesVisibles.forEach(function (l) {
       var cn = (l.data && l.data.clienteNombre) ? l.data.clienteNombre.trim() : '';
@@ -533,6 +542,14 @@
     }
 
     var lotesRender = lotesVisibles.slice();
+    if (_dlBuscarQuery && _dlBuscarQuery.trim()) {
+      var _qNorm = _dlBuscarQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      lotesRender = lotesRender.filter(function (l) {
+        var ld = (l && l.data) || {};
+        var hay = [l.nombre, ld.cultivo, ld.clienteNombre, ld['geo-lugar']].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return hay.indexOf(_qNorm) >= 0;
+      });
+    }
     var _rfFiltro = (typeof window.amRadarGetFiltro === 'function') ? window.amRadarGetFiltro() : 'todos';
     if (_radarEval && _rfFiltro && _rfFiltro !== 'todos') {
       lotesRender = lotesRender.filter(function (l) {

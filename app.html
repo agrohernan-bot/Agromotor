@@ -607,42 +607,42 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.65rem">
         <div class="fg" style="margin-bottom:0">
           <label>pH <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(H₂O)</span></label>
-          <input type="number" id="lab-ph" placeholder="ej: 6.2" min="3" max="10" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-ph" placeholder="ej: 6.2" min="3" max="10" step="0.1" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>MO <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(%)</span></label>
-          <input type="number" id="lab-mo" placeholder="ej: 3.1" min="0" max="20" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-mo" placeholder="ej: 3.1" min="0" max="20" step="0.1" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>N total <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(g/kg)</span></label>
-          <input type="number" id="lab-n" placeholder="ej: 1.8" min="0" max="10" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-n" placeholder="ej: 1.8" min="0" max="10" step="0.1" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
           <label style="display:flex;align-items:center;gap:.3rem">P disponible <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
-          <input type="number" id="lab-p" placeholder="ej: 18" min="0" max="200" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-p" placeholder="ej: 18" min="0" max="200" step="0.1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm Bray I · 0-20 cm</div>
         </div>
         <div class="fg" style="margin-bottom:0">
           <label style="display:flex;align-items:center;gap:.3rem">K intercambiable <span style="font-size:.6rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.07rem .35rem;border-radius:4px">Lab prioritario</span></label>
-          <input type="number" id="lab-k" placeholder="ej: 180" min="0" max="1000" step="1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-k" placeholder="ej: 180" min="0" max="1000" step="1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">ppm · 0-20 cm</div>
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>CEC <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(cmol/kg)</span></label>
-          <input type="number" id="lab-cec" placeholder="ej: 18.5" min="0" max="60" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-cec" placeholder="ej: 18.5" min="0" max="60" step="0.1" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>Densidad aparente <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(g/cm³)</span></label>
-          <input type="number" id="lab-da" placeholder="ej: 1.25" min="0.8" max="2.0" step="0.01" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-da" placeholder="ej: 1.25" min="0.8" max="2.0" step="0.01" oninput="sueloLabAutoguardar()">
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>Capacidad de campo <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(% vol)</span></label>
-          <input type="number" id="lab-cc" placeholder="ej: 34" min="5" max="70" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-cc" placeholder="ej: 34" min="5" max="70" step="0.1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">Curva de retención · −10/−33 kPa</div>
         </div>
         <div class="fg" style="margin-bottom:0">
           <label>PMP <span style="font-size:.62rem;color:rgba(74,46,26,.4)">(% vol)</span></label>
-          <input type="number" id="lab-pmp" placeholder="ej: 13" min="1" max="50" step="0.1" oninput="sueloLabAutoguardar()">
+          <input type="number" inputmode="decimal" id="lab-pmp" placeholder="ej: 13" min="1" max="50" step="0.1" oninput="sueloLabAutoguardar()">
           <div style="font-size:.63rem;color:rgba(74,46,26,.35);margin-top:.18rem">Punto de marchitez permanente · −1500 kPa</div>
         </div>
         <div class="fg" style="margin-bottom:0">
@@ -699,27 +699,27 @@
         <div class="grid-2">
           <div class="fg">
             <label>Rendimiento objetivo (t/ha)</label>
-            <input type="number" id="nc-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="ej: 4.5" oninput="this._touched=true;ncValidarRendimiento(this)">
+            <input type="number" inputmode="decimal" id="nc-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="ej: 4.5" oninput="this._touched=true;ncValidarRendimiento(this)">
             <div id="nc-rend-alerta" style="display:none"></div>
           </div>
           <div class="fg"><label>Precio del grano (USD/t)</label>
-            <input type="number" id="nc-precio-grano" value="300" min="50" max="1000" step="5" placeholder="USD/t"></div>
+            <input type="number" inputmode="decimal" id="nc-precio-grano" value="300" min="50" max="1000" step="5" placeholder="USD/t"></div>
         </div>
         <div class="fg">
           <label>Superficie (ha) <span id="nc-sup-badge" style="display:none;font-size:.62rem;font-weight:700;color:#2A5A8C;margin-left:.3rem"></span></label>
-          <input type="number" id="nc-sup" value="100" min="1" max="10000" oninput="this._touched=true">
+          <input type="number" inputmode="decimal" id="nc-sup" value="100" min="1" max="10000" oninput="this._touched=true">
         </div>
         <div class="divider"></div>
         <div class="sl">Precios fertilizantes (USD/t producto)</div>
         <div class="grid-2">
           <div class="fg"><label>Urea (46-0-0)</label>
-            <input type="number" id="nc-precio-n" value="380" step="5"></div>
+            <input type="number" inputmode="decimal" id="nc-precio-n" value="380" step="5"></div>
           <div class="fg"><label>MAP (11-52-0)</label>
-            <input type="number" id="nc-precio-p" value="620" step="5"></div>
+            <input type="number" inputmode="decimal" id="nc-precio-p" value="620" step="5"></div>
           <div class="fg"><label>SuMag / Azufre</label>
-            <input type="number" id="nc-precio-s" value="280" step="5"></div>
+            <input type="number" inputmode="decimal" id="nc-precio-s" value="280" step="5"></div>
           <div class="fg"><label>KCl (60% K₂O) <span style="font-size:.63rem;color:rgba(74,46,26,.4)">si hay dato lab</span></label>
-            <input type="number" id="nc-precio-k" value="480" step="5"></div>
+            <input type="number" inputmode="decimal" id="nc-precio-k" value="480" step="5"></div>
         </div>
         <div style="font-size:.67rem;color:rgba(74,46,26,.42);margin-top:.5rem;padding:.3rem .55rem;background:rgba(74,46,26,.04);border-radius:5px">💡 Precios de fertilizantes editables en USD/t según tu proveedor.</div>
         <div class="divider"></div>
@@ -894,15 +894,15 @@
         </select>
       </div>
       <div class="grid-3">
-        <div class="fg"><label>Ancho (m)</label><input type="number" id="m-ancho" value="7" step="0.5" min="3" max="36"></div>
-        <div class="fg"><label>Velocidad (km/h)</label><input type="number" id="m-vel" value="7.5" step="0.1" min="3" max="15"></div>
+        <div class="fg"><label>Ancho (m)</label><input type="number" inputmode="decimal" id="m-ancho" value="7" step="0.5" min="3" max="36"></div>
+        <div class="fg"><label>Velocidad (km/h)</label><input type="number" inputmode="decimal" id="m-vel" value="7.5" step="0.1" min="3" max="15"></div>
         <div class="fg"><label>Eficiencia</label>
           <div class="sw"><input type="range" id="m-efic" min="0.5" max="1" step="0.01" value="0.85" oninput="sv('sv-efic',Math.round(this.value*100)+'%')"><span class="sv" id="sv-efic">85%</span></div>
         </div>
       </div>
       <div class="grid-2">
-        <div class="fg"><label>Horas/jornada</label><input type="number" id="m-hs" value="9.6" step="0.1" min="4" max="20"></div>
-        <div class="fg"><label>Recarga (min)</label><input type="number" id="m-rec" value="25" min="5" max="120"></div>
+        <div class="fg"><label>Horas/jornada</label><input type="number" inputmode="decimal" id="m-hs" value="9.6" step="0.1" min="4" max="20"></div>
+        <div class="fg"><label>Recarga (min)</label><input type="number" inputmode="decimal" id="m-rec" value="25" min="5" max="120"></div>
       </div>
       <div class="divider"></div>
       <!-- Ficha técnica de la máquina -->
@@ -920,7 +920,7 @@
         <div style="font-size:.83rem;font-weight:700;color:#5A3A10;margin-bottom:.7rem">📋 Nueva máquina propia</div>
         <div class="grid-2">
           <div class="fg"><label>Nombre / Modelo</label><input type="text" id="mc-nombre" placeholder="Ej: Mi sembradora 12 m"></div>
-          <div class="fg"><label>Ancho de labor (m)</label><input type="number" id="mc-ancho" value="7" step="0.5" min="1" max="50"></div>
+          <div class="fg"><label>Ancho de labor (m)</label><input type="number" inputmode="decimal" id="mc-ancho" value="7" step="0.5" min="1" max="50"></div>
         </div>
         <div class="fg"><label>Notas técnicas (opcional)</label><textarea id="mc-ficha" rows="2" placeholder="Motor, año, equipamiento, etc." style="width:100%;font-family:inherit;font-size:.82rem;padding:.45rem .65rem;border:1px solid rgba(74,46,26,.2);border-radius:6px;resize:vertical"></textarea></div>
         <div class="sl" style="margin-top:.5rem">Tolvas</div>
@@ -934,8 +934,8 @@
       <div class="divider"></div>
       <div class="sl">Análisis de inversión (opcional)</div>
       <div class="grid-2">
-        <div class="fg"><label>Precio equipo (USD)</label><input type="number" id="m-precio" value="0" placeholder="0 = omitir"></div>
-        <div class="fg"><label>Margen neto (USD/ha)</label><input type="number" id="m-margen" value="0" placeholder="0 = omitir"></div>
+        <div class="fg"><label>Precio equipo (USD)</label><input type="number" inputmode="decimal" id="m-precio" value="0" placeholder="0 = omitir"></div>
+        <div class="fg"><label>Margen neto (USD/ha)</label><input type="number" inputmode="decimal" id="m-margen" value="0" placeholder="0 = omitir"></div>
       </div>
       <div class="divider"></div>
       <button class="btn btn-p btn-full btn-lg" onclick="calcMaq()">🚜 Calcular productividad</button>
@@ -982,11 +982,11 @@
         <div class="grid-2">
           <div class="fg">
             <label>USD/t <span class="it" title="Precio pizarra Rosario disponible hoy">?</span></label>
-            <input type="number" id="ec-precio-disp" value="290" min="50" max="800" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-precio-disp" value="290" min="50" max="800" oninput="ecCalc()">
           </div>
           <div class="fg">
             <label>Convertido USD/qq</label>
-            <input type="number" id="ec-precio-qq" readonly style="background:rgba(74,140,92,.06);font-weight:600">
+            <input type="number" inputmode="decimal" id="ec-precio-qq" readonly style="background:rgba(74,140,92,.06);font-weight:600">
           </div>
         </div>
 
@@ -999,11 +999,11 @@
             <label>USD/t
               <span class="it" title="Precio del contrato de futuro a cosecha. Etapa 2: se cargará automáticamente desde Matba-Rofex.">?</span>
             </label>
-            <input type="number" id="ec-precio-fut" value="280" min="50" max="800" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-precio-fut" value="280" min="50" max="800" oninput="ecCalc()">
           </div>
           <div class="fg">
             <label>Diferencia vs. disponible</label>
-            <input type="number" id="ec-spread" readonly style="background:rgba(74,46,26,.06);font-weight:600">
+            <input type="number" inputmode="decimal" id="ec-spread" readonly style="background:rgba(74,46,26,.06);font-weight:600">
           </div>
         </div>
         <div style="font-size:.72rem;color:rgba(74,46,26,.45);margin-top:.4rem;padding:.4rem .6rem;background:rgba(200,162,85,.08);border-radius:6px">
@@ -1017,16 +1017,16 @@
         <div class="grid-2">
           <div class="fg">
             <label>Superficie (ha)</label>
-            <input type="number" id="ec-sup" value="100" min="1" max="10000" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-sup" value="100" min="1" max="10000" oninput="ecCalc()">
           </div>
           <div class="fg">
             <label>Rendimiento esperado (t/ha)</label>
-            <input type="number" id="ec-rend" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-rend" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
           </div>
         </div>
         <div class="fg">
           <label>Rendimiento a cosecha (t/ha) <span class="it" title="Puede ser diferente al esperado si ajustás por pronóstico o condiciones del lote">?</span></label>
-          <input type="number" id="ec-rend-fut" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
+          <input type="number" inputmode="decimal" id="ec-rend-fut" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
         </div>
       </div>
 
@@ -1035,16 +1035,16 @@
         <div class="card-title">💸 Costos de producción (USD/ha)</div>
         <div class="sl" style="margin-bottom:.5rem">Labores e insumos</div>
         <div class="grid-2">
-          <div class="fg"><label>Semilla</label><input type="number" id="ec-semilla" value="65" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Fertilizantes</label><input type="number" id="ec-fertil" value="80" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Semilla</label><input type="number" inputmode="decimal" id="ec-semilla" value="65" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Fertilizantes</label><input type="number" inputmode="decimal" id="ec-fertil" value="80" min="0" oninput="ecCalc()"></div>
         </div>
         <div class="grid-2">
-          <div class="fg"><label>Herbicidas / Fungicidas</label><input type="number" id="ec-agroquim" value="55" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Siembra (labor)</label><input type="number" id="ec-siembra" value="35" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Herbicidas / Fungicidas</label><input type="number" inputmode="decimal" id="ec-agroquim" value="55" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Siembra (labor)</label><input type="number" inputmode="decimal" id="ec-siembra" value="35" min="0" oninput="ecCalc()"></div>
         </div>
         <div class="grid-2">
-          <div class="fg"><label>Cosecha (labor)</label><input type="number" id="ec-cosecha" value="45" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Seguros y otros</label><input type="number" id="ec-otros" value="15" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Cosecha (labor)</label><input type="number" inputmode="decimal" id="ec-cosecha" value="45" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Seguros y otros</label><input type="number" inputmode="decimal" id="ec-otros" value="15" min="0" oninput="ecCalc()"></div>
         </div>
 
         <div class="divider"></div>
@@ -1052,21 +1052,21 @@
         <div class="grid-2">
           <div class="fg">
             <label>Flete (km a acopio)</label>
-            <input type="number" id="ec-km" value="30" min="0" max="500" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-km" value="30" min="0" max="500" oninput="ecCalc()">
           </div>
           <div class="fg">
             <label>Tarifa flete (USD/t/100km)</label>
-            <input type="number" id="ec-flete-tar" value="8.5" step="0.5" min="1" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-flete-tar" value="8.5" step="0.5" min="1" oninput="ecCalc()">
           </div>
         </div>
         <div class="grid-2">
           <div class="fg">
             <label>Paritaria / Comisión (%)</label>
-            <input type="number" id="ec-comision" value="2.5" step="0.5" min="0" max="10" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-comision" value="2.5" step="0.5" min="0" max="10" oninput="ecCalc()">
           </div>
           <div class="fg">
             <label>Secado / Acondicionamiento</label>
-            <input type="number" id="ec-secado" value="0" min="0" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-secado" value="0" min="0" oninput="ecCalc()">
           </div>
         </div>
 
@@ -1082,7 +1082,7 @@
           </div>
           <div class="fg" id="ec-arriendo-box">
             <label>Arrendamiento (qq soja/ha)</label>
-            <input type="number" id="ec-arriendo-qq" value="10" step="0.5" min="0" max="30" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-arriendo-qq" value="10" step="0.5" min="0" max="30" oninput="ecCalc()">
           </div>
         </div>
 
@@ -1254,15 +1254,15 @@
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Cultivo</label>
           <input type="text" id="cc-cult-a" value="Soja" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Precio (USD/t)</label>
-          <input type="number" id="cc-precio-a" value="290" min="50" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-precio-a" value="290" min="50" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Rendimiento (t/ha)</label>
-          <input type="number" id="cc-rend-a" value="3.2" step="0.1" min="0.5" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-rend-a" value="3.2" step="0.1" min="0.5" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Costos directos (USD/ha)</label>
-          <input type="number" id="cc-costo-a" value="295" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-costo-a" value="295" min="0" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Flete (USD/ha)</label>
-          <input type="number" id="cc-flete-a" value="25" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-flete-a" value="25" min="0" style="font-size:.8rem"></div>
         <div class="fg"><label style="font-size:.7rem">Arrendamiento (qq/ha)</label>
-          <input type="number" id="cc-arriendo-a" value="10" step="0.5" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-arriendo-a" value="10" step="0.5" min="0" style="font-size:.8rem"></div>
       </div>
       <!-- ESCENARIO B -->
       <div style="background:rgba(74,46,26,.04);border:1px solid rgba(74,46,26,.15);border-radius:8px;padding:.75rem">
@@ -1277,15 +1277,15 @@
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Cultivo</label>
           <input type="text" id="cc-cult-b" value="Maíz" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Precio (USD/t)</label>
-          <input type="number" id="cc-precio-b" value="200" min="50" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-precio-b" value="200" min="50" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Rendimiento (t/ha)</label>
-          <input type="number" id="cc-rend-b" value="7.0" step="0.1" min="0.5" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-rend-b" value="7.0" step="0.1" min="0.5" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Costos directos (USD/ha)</label>
-          <input type="number" id="cc-costo-b" value="380" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-costo-b" value="380" min="0" style="font-size:.8rem"></div>
         <div class="fg" style="margin-bottom:.45rem"><label style="font-size:.7rem">Flete (USD/ha)</label>
-          <input type="number" id="cc-flete-b" value="30" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-flete-b" value="30" min="0" style="font-size:.8rem"></div>
         <div class="fg"><label style="font-size:.7rem">Arrendamiento (qq/ha)</label>
-          <input type="number" id="cc-arriendo-b" value="10" step="0.5" min="0" style="font-size:.8rem"></div>
+          <input type="number" inputmode="decimal" id="cc-arriendo-b" value="10" step="0.5" min="0" style="font-size:.8rem"></div>
       </div>
     </div>
     <button onclick="ccComparar()" class="btn btn-p"
@@ -1352,7 +1352,7 @@
         <div class="grid-2">
           <div class="fg">
             <label>Rendimiento objetivo (t/ha)</label>
-            <input type="number" id="bh-rend-obj" value="3.5" step="0.1" min="0.5" max="15" oninput="this._touched=true;bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-rend-obj" value="3.5" step="0.1" min="0.5" max="15" oninput="this._touched=true;bhActualizar()">
           </div>
           <div class="fg">
             <label>Tipo de suelo <span style="font-size:.65rem;color:rgba(74,46,26,.5);font-weight:normal">(Lote Activo)</span></label>
@@ -1367,11 +1367,11 @@
         <div class="grid-2">
           <div class="fg">
             <label>Agua útil actual (mm) <span class="it" title="Se puede autocompletar desde el módulo de Siembra si ya obtuviste datos de Open-Meteo">?</span></label>
-            <input type="number" id="bh-agua-perfil" value="120" min="0" max="400" oninput="this.dataset.userEdited='1';bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-agua-perfil" value="120" min="0" max="400" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
           <div class="fg">
             <label>Capacidad máx. perfil (mm)</label>
-            <input type="number" id="bh-cap-max" value="180" min="50" max="500" oninput="this.dataset.userEdited='1';bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-cap-max" value="180" min="50" max="500" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
         </div>
       </div>
@@ -1391,7 +1391,7 @@
         <div class="grid-2" style="margin-top:.6rem">
           <div class="fg">
             <label>Precipitación ciclo (mm estimado)</label>
-            <input type="number" id="bh-precip" value="550" min="100" max="1200" oninput="bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-precip" value="550" min="100" max="1200" oninput="bhActualizar()">
           </div>
           <div class="fg">
             <label>Variación vs. promedio (%)</label>
@@ -1404,7 +1404,7 @@
         <div class="sl">Precipitación histórica del lote (NASA POWER)</div>
         <div class="fg">
           <label>Precipitación media histórica ciclo (mm) <span class="it" title="Se completa automáticamente si obtuviste datos NASA POWER en el módulo de Siembra">?</span></label>
-          <input type="number" id="bh-precip-hist" value="580" min="100" max="1200" oninput="bhActualizar()">
+          <input type="number" inputmode="decimal" id="bh-precip-hist" value="580" min="100" max="1200" oninput="bhActualizar()">
         </div>
       </div>
 
@@ -1421,16 +1421,16 @@
           <div class="grid-2">
             <div class="fg">
               <label>Rendimiento objetivo con riego (t/ha)</label>
-              <input type="number" id="bh-rend-riego" value="5.0" step="0.1" min="1" max="15" oninput="bhActualizar()">
+              <input type="number" inputmode="decimal" id="bh-rend-riego" value="5.0" step="0.1" min="1" max="15" oninput="bhActualizar()">
             </div>
             <div class="fg">
               <label>Eficiencia del sistema (%)</label>
-              <input type="number" id="bh-efic-riego" value="85" min="50" max="100" oninput="bhActualizar()">
+              <input type="number" inputmode="decimal" id="bh-efic-riego" value="85" min="50" max="100" oninput="bhActualizar()">
             </div>
           </div>
           <div class="fg">
             <label>Disponibilidad máx. de agua (m³/ha)</label>
-            <input type="number" id="bh-m3-disp" value="2000" min="100" oninput="bhActualizar()">
+            <input type="number" inputmode="decimal" id="bh-m3-disp" value="2000" min="100" oninput="bhActualizar()">
           </div>
           <div style="margin-top:.8rem;padding:.8rem;border:1px solid rgba(42,90,140,.2);border-radius:10px;background:rgba(42,90,140,.04)">
             <div style="font-size:.72rem;font-weight:700;color:#2A5A8C;margin-bottom:.55rem">Riego realmente aplicado</div>
@@ -1441,7 +1441,7 @@
               </div>
               <div class="fg">
                 <label>Lámina bruta (mm)</label>
-                <input type="number" id="bh-riego-aplicado-mm" min="0.1" max="500" step="0.1" placeholder="Ej. 25">
+                <input type="number" inputmode="decimal" id="bh-riego-aplicado-mm" min="0.1" max="500" step="0.1" placeholder="Ej. 25">
               </div>
             </div>
             <button type="button" class="btn btn-p btn-full" onclick="bhRegistrarRiegoAplicado()">
@@ -1828,13 +1828,13 @@
               <option value="0.80">0.80 m</option>
               <option value="__otro__">Otro…</option>
             </select>
-            <input type="number" id="ds-surco-custom" value="" step="0.01" min="0.10" max="1.50"
+            <input type="number" inputmode="decimal" id="ds-surco-custom" value="" step="0.01" min="0.10" max="1.50"
               oninput="document.getElementById('ds-surco').value=this.value; dsRender()" placeholder="Escribí en metros" style="display:none">
             <input type="hidden" id="ds-surco" value="0.52">
           </div>
           <div class="fg">
             <label>Peso de mil semillas — PMS (g) <span class="it" title="Ingresá el PMS del bolsón. Se pre-llena con referencia según el cultivo elegido.">?</span></label>
-            <input type="number" id="ds-pms" value="38" step="1" min="5" max="500"
+            <input type="number" inputmode="decimal" id="ds-pms" value="38" step="1" min="5" max="500"
               oninput="this._userEdited=true; dsRender()" placeholder="g">
             <div id="ds-pms-ref" style="font-size:.67rem;color:var(--leaf);margin-top:.2rem">(ref. 38 g para Trigo)</div>
           </div>
@@ -2412,7 +2412,7 @@
         <div class="agua-med-bdy">
           <div style="display:flex;align-items:center;gap:.8rem;margin-bottom:.6rem">
             <div style="font-family:'DM Mono',monospace;font-size:2.8rem;font-weight:500;color:var(--earth)" id="pa-ph-num">7.5</div>
-            <input type="number" class="form-inp" id="pa-ph" value="7.5" min="4" max="10" step="0.1" style="flex:1" oninput="pulvActualizarPH(this.value)">
+            <input type="number" inputmode="decimal" class="form-inp" id="pa-ph" value="7.5" min="4" max="10" step="0.1" style="flex:1" oninput="pulvActualizarPH(this.value)">
           </div>
           <div class="ph-track"><div class="ph-thumb" id="pa-ph-thumb" style="left:50%"></div></div>
           <div style="display:flex;justify-content:space-between;font-size:.58rem;color:rgba(28,18,8,.35);font-family:'DM Mono',monospace;margin-top:.2rem"><span>4</span><span>6</span><span>7</span><span>8</span><span>10</span></div>
@@ -2585,12 +2585,12 @@
 
         <div class="fg">
           <label>Rendimiento objetivo (t/ha)</label>
-          <input type="number" id="fo-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="Ej: 4.5">
+          <input type="number" inputmode="decimal" id="fo-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="Ej: 4.5">
         </div>
 
         <div class="fg">
           <label>Precio del grano (USD/t)</label>
-          <input type="number" id="fo-precio-grano" value="300" min="50" max="1000" step="5" placeholder="USD/t">
+          <input type="number" inputmode="decimal" id="fo-precio-grano" value="300" min="50" max="1000" step="5" placeholder="USD/t">
         </div>
 
         <div class="section-divider"><span>Precios fertilizantes (USD/t producto)</span></div>
@@ -2598,16 +2598,16 @@
         <div class="grid-2">
           <div class="fg">
             <label>Urea (46-0-0)</label>
-            <input type="number" id="fo-precio-n" value="380" min="100" max="1000" step="5">
+            <input type="number" inputmode="decimal" id="fo-precio-n" value="380" min="100" max="1000" step="5">
           </div>
           <div class="fg">
             <label>MAP (11-52-0)</label>
-            <input type="number" id="fo-precio-p" value="620" min="100" max="1500" step="5">
+            <input type="number" inputmode="decimal" id="fo-precio-p" value="620" min="100" max="1500" step="5">
           </div>
         </div>
         <div class="fg">
           <label>SuMag / Azufre (USD/t)</label>
-          <input type="number" id="fo-precio-s" value="280" min="50" max="800" step="5">
+          <input type="number" inputmode="decimal" id="fo-precio-s" value="280" min="50" max="800" step="5">
         </div>
 
         <div class="alert info" style="margin:.8rem 0">
@@ -2668,11 +2668,11 @@
         <div class="grid-2">
           <div class="fg">
             <label>Rendimiento real (t/ha)</label>
-            <input type="number" id="bn-rend" value="3.5" min="0.1" max="20" step="0.1" placeholder="Ej: 3.5">
+            <input type="number" inputmode="decimal" id="bn-rend" value="3.5" min="0.1" max="20" step="0.1" placeholder="Ej: 3.5">
           </div>
           <div class="fg">
             <label>Superficie (ha)</label>
-            <input type="number" id="bn-sup" value="100" min="1" max="10000" placeholder="Ej: 100">
+            <input type="number" inputmode="decimal" id="bn-sup" value="100" min="1" max="10000" placeholder="Ej: 100">
           </div>
         </div>
 
@@ -2689,16 +2689,16 @@
         <div class="grid-2">
           <div class="fg">
             <label>Urea aplicada (kg/ha)</label>
-            <input type="number" id="bn-fert-n" value="0" min="0" max="500" placeholder="0 si no aplicó">
+            <input type="number" inputmode="decimal" id="bn-fert-n" value="0" min="0" max="500" placeholder="0 si no aplicó">
           </div>
           <div class="fg">
             <label>MAP aplicado (kg/ha)</label>
-            <input type="number" id="bn-fert-p" value="0" min="0" max="300" placeholder="0 si no aplicó">
+            <input type="number" inputmode="decimal" id="bn-fert-p" value="0" min="0" max="300" placeholder="0 si no aplicó">
           </div>
         </div>
         <div class="fg">
           <label>SuMag / Azufre (kg/ha)</label>
-          <input type="number" id="bn-fert-s" value="0" min="0" max="200" placeholder="0 si no aplicó">
+          <input type="number" inputmode="decimal" id="bn-fert-s" value="0" min="0" max="200" placeholder="0 si no aplicó">
         </div>
 
         <button onclick="bnAnalizar()" class="btn btn-p btn-full btn-lg" style="margin-top:.5rem">
@@ -2822,11 +2822,11 @@
             <div class="grid-2">
               <div class="fg">
                 <label class="fl">Superficie (ha)</label>
-                <input type="number" id="superficie" value="100" min="1" step="1" oninput="calcLive()">
+                <input type="number" inputmode="decimal" id="superficie" value="100" min="1" step="1" oninput="calcLive()">
               </div>
               <div class="fg">
                 <label class="fl">Rendimiento (qq/ha)</label>
-                <input type="number" id="rendimiento" value="35" min="1" step="0.5" oninput="calcLive()">
+                <input type="number" inputmode="decimal" id="rendimiento" value="35" min="1" step="0.5" oninput="calcLive()">
               </div>
             </div>
 
@@ -2845,7 +2845,7 @@
             <div class="fg">
               <label class="fl">Precio disponible <span id="lbl-mercado">Soja — USD/ton</span></label>
               <div style="display:flex;gap:.6rem">
-                <input type="number" id="precio-usd" style="flex:1" placeholder="USD/ton" oninput="calcLive()">
+                <input type="number" inputmode="decimal" id="precio-usd" style="flex:1" placeholder="USD/ton" oninput="calcLive()">
                 <button class="btn btn-s" onclick="window.cosFetchPrecioGrano&&window.cosFetchPrecioGrano()" title="Obtener precio FOB">🔄 API</button>
               </div>
               <div id="precio-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.3rem"></div>
@@ -2854,7 +2854,7 @@
             <div class="fg">
               <label class="fl">Tipo de cambio USD/ARS</label>
               <div style="display:flex;gap:.6rem">
-                <input type="number" id="tipo-cambio" placeholder="$/USD" oninput="calcLive()" style="flex:1">
+                <input type="number" inputmode="decimal" id="tipo-cambio" placeholder="$/USD" oninput="calcLive()" style="flex:1">
                 <button class="btn btn-s" onclick="window.cosFetchTipoCambio&&window.cosFetchTipoCambio()" title="Obtener TC oficial">🔄 API</button>
               </div>
               <div id="tc-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.3rem"></div>
@@ -2976,7 +2976,7 @@
             </div>
             <div class="fg">
               <label class="fl">Tarifa flete corto (USD/ton)</label>
-              <input type="number" id="flete-corto" value="8" step="0.5" oninput="calcLive()">
+              <input type="number" inputmode="decimal" id="flete-corto" value="8" step="0.5" oninput="calcLive()">
               <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">~0.25-0.35 USD/ton·km en zona pampeana</div>
             </div>
 
@@ -2992,7 +2992,7 @@
             </div>
             <div class="fg">
               <label class="fl">Tarifa flete largo a puerto (USD/ton)</label>
-              <input type="number" id="flete-largo" value="22" step="0.5" oninput="calcLive()">
+              <input type="number" inputmode="decimal" id="flete-largo" value="22" step="0.5" oninput="calcLive()">
               <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">~0.1-0.12 USD/ton·km largo recorrido</div>
             </div>
           </div>
@@ -3060,7 +3060,7 @@
 
             <div class="fg" style="margin-top:.8rem">
               <label class="fl">Expectativa de precio al vencimiento (USD/ton)</label>
-              <input type="number" id="precio-futuro" placeholder="Precio esperado en X meses" oninput="calcLive()">
+              <input type="number" inputmode="decimal" id="precio-futuro" placeholder="Precio esperado en X meses" oninput="calcLive()">
               <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">Podés basarte en futuros Matba-Rofex o tu propia estimación</div>
             </div>
 
@@ -3069,7 +3069,7 @@
             <div class="fg">
               <label class="fl">Tasa de referencia financiera (% mensual)</label>
               <div style="display:flex;gap:.6rem;align-items:center">
-                <input type="number" id="tasa-ref" value="3.5" step="0.1" oninput="calcLive()" style="flex:1">
+                <input type="number" inputmode="decimal" id="tasa-ref" value="3.5" step="0.1" oninput="calcLive()" style="flex:1">
                 <button class="btn btn-s" onclick="window.cosUsarTasaBCRA&&window.cosUsarTasaBCRA()" title="Usar tasa BCRA">🔄 API</button>
               </div>
               <div id="tasa-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">Plazo fijo 30 días promedio sistema</div>
@@ -3097,11 +3097,11 @@
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Costo bolsa (USD/ton)</label>
-                    <input type="number" id="sb-costo-bolsa" value="5.5" step="0.5" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="sb-costo-bolsa" value="5.5" step="0.5" oninput="calcLive()">
                   </div>
                   <div class="fg">
                     <label class="fl">Embolsado + extracción (USD/ton)</label>
-                    <input type="number" id="sb-mo" value="2.5" step="0.5" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="sb-mo" value="2.5" step="0.5" oninput="calcLive()">
                   </div>
                 </div>
                 <div class="fg">
@@ -3127,11 +3127,11 @@
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Costo fijo amortiz. (USD/ton·mes)</label>
-                    <input type="number" id="sc-amort" value="1.2" step="0.1" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="sc-amort" value="1.2" step="0.1" oninput="calcLive()">
                   </div>
                   <div class="fg">
                     <label class="fl">Seguro + mantenimiento (USD/ton·mes)</label>
-                    <input type="number" id="sc-seguro" value="0.5" step="0.1" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="sc-seguro" value="0.5" step="0.1" oninput="calcLive()">
                   </div>
                 </div>
                 <div class="fg">
@@ -3157,11 +3157,11 @@
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Almacenaje (USD/ton·mes)</label>
-                    <input type="number" id="ac-tarifa" value="2.0" step="0.1" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="ac-tarifa" value="2.0" step="0.1" oninput="calcLive()">
                   </div>
                   <div class="fg">
                     <label class="fl">Acondicionamiento / zaranda (USD/ton)</label>
-                    <input type="number" id="ac-zar" value="3.0" step="0.5" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="ac-zar" value="3.0" step="0.5" oninput="calcLive()">
                   </div>
                 </div>
               </div>
@@ -3292,9 +3292,9 @@
               <div class="fg">
                 <label class="fl">Rango de variación (%)</label>
                 <div style="display:flex;gap:.5rem;align-items:center">
-                  <input type="number" id="esc-rango-min" value="-20" style="width:70px;text-align:center">
+                  <input type="number" inputmode="decimal" id="esc-rango-min" value="-20" style="width:70px;text-align:center">
                   <span style="color:rgba(28,18,8,.4);font-size:.8rem">a</span>
-                  <input type="number" id="esc-rango-max" value="30" style="width:70px;text-align:center">
+                  <input type="number" inputmode="decimal" id="esc-rango-max" value="30" style="width:70px;text-align:center">
                   <span style="color:rgba(28,18,8,.4);font-size:.75rem">%</span>
                 </div>
               </div>
@@ -3958,11 +3958,11 @@
     <div class="as-input-bar" id="as-input-card">
       <div class="as-fg">
         <label>Latitud</label>
-        <input type="number" id="as-lat" placeholder="-33.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="as-lat" placeholder="-33.0000" step="0.0001">
       </div>
       <div class="as-fg">
         <label>Longitud</label>
-        <input type="number" id="as-lon" placeholder="-63.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="as-lon" placeholder="-63.0000" step="0.0001">
       </div>
       <div class="as-fg">
         <label>Cultivo</label>
@@ -4014,11 +4014,11 @@
       </div>
       <div class="fg">
         <label>Latitud</label>
-        <input type="number" id="fp-lat" placeholder="-33.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="fp-lat" placeholder="-33.0000" step="0.0001">
       </div>
       <div class="fg">
         <label>Longitud</label>
-        <input type="number" id="fp-lon" placeholder="-63.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="fp-lon" placeholder="-63.0000" step="0.0001">
       </div>
     </div>
     <div class="grid-2" style="margin-top:1rem">
@@ -4028,7 +4028,7 @@
       </div>
       <div class="fg">
         <label>Duración del ciclo (días)</label>
-        <input type="number" id="fp-duracion" value="150" min="60" max="280">
+        <input type="number" inputmode="decimal" id="fp-duracion" value="150" min="60" max="280">
       </div>
     </div>
     <div style="margin-top:1.2rem;display:flex;gap:.8rem;flex-wrap:wrap;align-items:center">
@@ -4067,11 +4067,11 @@
       </div>
       <div class="fg">
         <label>Latitud</label>
-        <input type="number" id="fs-lat" placeholder="-33.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="fs-lat" placeholder="-33.0000" step="0.0001">
       </div>
       <div class="fg">
         <label>Longitud</label>
-        <input type="number" id="fs-lon" placeholder="-63.0000" step="0.0001">
+        <input type="number" inputmode="decimal" id="fs-lon" placeholder="-63.0000" step="0.0001">
       </div>
     </div>
     <div class="grid-2" style="margin-top:1rem">
@@ -5253,7 +5253,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=238"></script>
+<script src="js/config.js?v=239"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
@@ -5434,5 +5434,8 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
+
+<button type="button" id="am-fab-recorrida" class="am-fab-recorrida" onclick="window.amAbrirRecorridaRapida&&window.amAbrirRecorridaRapida()" title="Registrar Recorrida Rápida en Bitácora (1 toque)">👁️<span>Recorrida</span></button>
+<script>window.amAbrirRecorridaRapida=function(){var lt=typeof window.amGetLoteActivo==="function"?window.amGetLoteActivo():null;if(typeof window.dlAbrirModulo==="function"&&lt){window.dlAbrirModulo("bitacora",lt.id);}else if(typeof window.switchMod==="function"){window.switchMod("bitacora");}setTimeout(function(){var el=document.getElementById("mod-bitacora");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},180);};</script>
 </body>
 </html>

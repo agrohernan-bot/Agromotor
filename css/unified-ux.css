@@ -1123,3 +1123,78 @@ select {
   border-color: rgba(37, 211, 102, .45);
   color: #9CF5BA;
 }
+
+/* ── Sprint B (v240): Buscador de Lotes, FAB Recorrida Rápida & Touch Mobile >= 44px ── */
+.dl-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: .75rem;
+}
+.dl-search-ico {
+  position: absolute;
+  left: .85rem;
+  font-size: .85rem;
+  pointer-events: none;
+  opacity: .65;
+}
+.dl-search-input {
+  width: 100%;
+  padding: .62rem 2.2rem .62rem 2.3rem;
+  border-radius: 11px;
+  background: rgba(14, 32, 20, .85);
+  border: 1px solid rgba(109, 191, 130, .26);
+  color: #F4EFE4;
+  font-size: .84rem;
+  font-family: inherit;
+  outline: none;
+}
+.dl-search-input:focus {
+  border-color: rgba(109, 191, 130, .65);
+  box-shadow: 0 0 0 3px rgba(109, 191, 130, .12);
+}
+.dl-search-clear {
+  position: absolute;
+  right: .6rem;
+  background: none;
+  border: none;
+  color: rgba(237, 224, 196, .6);
+  font-size: .85rem;
+  cursor: pointer;
+  padding: .25rem .4rem;
+}
+.am-fab-recorrida {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  z-index: 880;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .68rem 1rem;
+  min-height: 46px;
+  border-radius: 999px;
+  border: 1px solid rgba(109, 191, 130, .55);
+  background: linear-gradient(135deg, #1E5B36 0%, #123922 100%);
+  color: #F5F0E6;
+  font-size: .8rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .38);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.am-fab-recorrida:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .46);
+}
+@media (max-width: 768px) {
+  .fg input, .fg select, .btn, .pulv-tab, .dl-hub-accion, .am-chip {
+    min-height: 44px;
+  }
+  .am-fab-recorrida {
+    right: 14px;
+    bottom: 16px;
+    padding: .65rem .9rem;
+  }
+}
