@@ -2,8 +2,8 @@
 (function() {
   window.AM = window.AM || {};
 
-  var SOURCE_SURCO = 'Especificacion tecnica privada - Fertilizacion liquida en surco (Drive: 1in244CzHUKhC-S07SFHi8ayRxUXs6Pyv)';
-  var SOURCE_COMPAT = 'Especificacion tecnica privada - Uso y compatibilidad de productos liquidos (Drive: 1W1h6hitQ-ikbrMZ6LQi74qrUXNOq0hEf)';
+  var SOURCE_SURCO = 'Especificacion tecnica privada - Fertilizacion liquida en surco';
+  var SOURCE_COMPAT = 'Especificacion tecnica privada - Uso y compatibilidad de productos liquidos';
 
   var MASSIVE_PRODUCTS = /(urea|map|dap|fosfato|nitrogen|uan|solmix|kcl|cloruro|sumag|base|reposicion|reposici[oó]n)/i;
   var STARTER_PRODUCTS = /(starter|arranque|iniciador|in.?furrow|surco|linea de siembra|l[ií]nea de siembra)/i;
@@ -136,6 +136,7 @@
     Object.keys(resultados || {}).forEach(function(k) {
       var r = resultados[k];
       if (!r || typeof r !== 'object' || !r.fertNombre) return;
+      if (num(r.kgFert || r.dosisRec) <= 0) return;
       products.push({
         nombre: r.fertNombre,
         kgFert: r.kgFert,
@@ -154,13 +155,31 @@
 
   function renderAlerts(alerts, options) {
     options = options || {};
+    var list = alerts || [];
+    if (!list.length) return '';
+    if (options.summaryMode) {
+      var prods = [];
+      var hasBloqueo = list.some(function(a) { return a.level === 'bloqueo'; });
+      list.forEach(function(a) {
+        var nom = a && a.data && a.data.producto ? String(a.data.producto) : '';
+        if (nom && prods.indexOf(nom) < 0) prods.push(nom);
+      });
+      var clsS = hasBloqueo ? 'danger' : 'info';
+      var icoS = hasBloqueo ? '🚫' : '🛡️';
+      var titulo = hasBloqueo
+        ? 'Compatibilidad de mezcla en surco bloqueada'
+        : 'Seguridad en colocación de fertilizantes';
+      var detalle = prods.length
+        ? '<strong>' + esc(prods.join(', ')) + ':</strong> dosis de base/reposición — aplicar en banda lateral (5 cm al costado/debajo de la semilla) o voleo/V4–V6, nunca en contacto directo con la semilla para evitar fitotoxicidad salina.'
+        : 'Aplicar fertilizantes de base separados de la semilla (banda lateral o refertilización) para preservar el stand de plantas.';
+      return '<div class="alert ' + clsS + '" style="margin-top:.55rem;margin-bottom:.75rem"><span class="ai">' + icoS + '</span><div class="ac"><strong>' + titulo + ':</strong> ' + detalle + '</div></div>';
+    }
     var cls = options.compact ? ' style="margin-top:.55rem"' : '';
-    return (alerts || []).map(function(a) {
+    return list.map(function(a) {
       var type = a.level === 'bloqueo' ? 'danger' : a.level === 'advertencia' ? 'warn' : 'info';
       var ico = a.level === 'bloqueo' ? '🚫' : a.level === 'advertencia' ? '⚠️' : 'ℹ️';
       return '<div class="alert ' + type + '"' + cls + '><span class="ai">' + ico + '</span><div class="ac"><strong>' +
-        esc(a.title) + ':</strong> ' + esc(a.reason) +
-        '<div style="font-size:.66rem;color:rgba(74,46,26,.52);margin-top:.25rem">Trazabilidad: ' + esc(a.source) + ' · Regla ' + esc(a.code) + '</div></div></div>';
+        esc(a.title) + ':</strong> ' + esc(a.reason) + '</div></div>';
     }).join('');
   }
 

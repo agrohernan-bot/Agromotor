@@ -677,75 +677,98 @@
   <div class="module-title">Nutrición de <em>Cultivo</em>
     <span id="mod-lote-badge-nutricion" class="am-lote-badge" style="display:none"></span>
   </div>
-  <div class="module-subtitle">Plan de fertilización · Dosis óptima económica · Balance post-cosecha · INTA + datos reales del lote</div>
-  <div id="nc-resolucion-panel"></div>
+  <div class="module-subtitle">Plan de fertilización INTA / IPNI · Fuentes y aportes cruzados (N, P₂O₅, S, K, Zn) · Momento de aplicación y Balance post-cosecha</div>
 
-  <!-- ── PLAN DE CAMPAÑA ── -->
   <!-- Contexto del lote (auto) -->
-  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.55rem 1rem;background:rgba(109,191,130,.07);border:1px solid rgba(109,191,130,.18);border-radius:9px;margin-bottom:1.1rem;font-size:.78rem;color:rgba(237,224,196,.85)">
-    <span>🌾 Cultivo: <strong id="nc-lbl-cultivo" style="color:#6DBF82">—</strong></span>
-    <span>📍 <span id="nc-lbl-lote" style="color:rgba(237,224,196,.75)">Sin lote activo</span></span>
-    <span id="nc-lbl-fuente-badge" style="font-size:.68rem;padding:.12rem .6rem;border-radius:6px;font-weight:700;background:rgba(74,46,26,.35);color:rgba(237,224,196,.6)">Sin datos de suelo</span>
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.58rem 1rem;background:rgba(109,191,130,.08);border:1px solid rgba(109,191,130,.22);border-radius:10px;margin-bottom:1rem;font-size:.78rem;color:rgba(237,224,196,.88)">
+    <span>🌾 Cultivo: <strong id="nc-lbl-cultivo" style="color:#8EE8A8">—</strong></span>
+    <span>📍 <span id="nc-lbl-lote" style="color:rgba(237,224,196,.82)">Sin lote activo</span></span>
+    <span id="nc-lbl-fuente-badge" style="font-size:.68rem;padding:.14rem .6rem;border-radius:999px;font-weight:700;background:rgba(255,255,255,.08);color:rgba(237,224,196,.72)">Sin datos de suelo</span>
+    <span id="nc-lbl-enso-badge" style="display:none;font-size:.68rem;padding:.14rem .6rem;border-radius:999px;font-weight:700"></span>
   </div>
 
   <!-- ── TIMING OPTIMIZER (auto) ── -->
-  <div id="nc-timing-panel" style="margin-bottom:1.1rem"></div>
+  <div id="nc-timing-panel" style="margin-bottom:1rem"></div>
 
-  <div class="grid-2">
-    <!-- Parámetros -->
+  <div class="grid-2" style="align-items:start">
+    <!-- Parámetros y Fuentes Fertilizantes -->
     <div>
       <div class="card">
         <div class="sl">Parámetros de campaña</div>
         <div class="grid-2">
           <div class="fg">
             <label>Rendimiento objetivo (t/ha)</label>
-            <input type="number" inputmode="decimal" id="nc-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="ej: 4.5" oninput="this._touched=true;ncValidarRendimiento(this)">
+            <input type="number" inputmode="decimal" id="nc-rend-obj" value="4.5" min="0.5" max="20" step="0.1" placeholder="ej: 8.9" oninput="this._touched=true;ncValidarRendimiento(this)">
             <div id="nc-rend-alerta" style="display:none"></div>
           </div>
-          <div class="fg"><label>Precio del grano (USD/t)</label>
-            <input type="number" inputmode="decimal" id="nc-precio-grano" value="300" min="50" max="1000" step="5" placeholder="USD/t"></div>
+          <div class="fg">
+            <label>Precio del grano (USD/t) <span id="nc-precio-badge" style="font-size:.62rem;font-weight:600;color:#8EE8A8;text-transform:none"></span></label>
+            <input type="number" inputmode="decimal" id="nc-precio-grano" value="200" min="50" max="1500" step="5" placeholder="USD/t" oninput="this._touched=true">
+          </div>
         </div>
         <div class="fg">
-          <label>Superficie (ha) <span id="nc-sup-badge" style="display:none;font-size:.62rem;font-weight:700;color:#2A5A8C;margin-left:.3rem"></span></label>
-          <input type="number" inputmode="decimal" id="nc-sup" value="100" min="1" max="10000" oninput="this._touched=true">
+          <label>Superficie (ha) <span id="nc-sup-badge" style="display:none;font-size:.62rem;font-weight:700;color:#8EE8A8;margin-left:.3rem"></span></label>
+          <input type="number" inputmode="decimal" id="nc-sup" value="100" min="1" max="10000" step="0.1" oninput="this._touched=true">
         </div>
+
         <div class="divider"></div>
-        <div class="sl">Precios fertilizantes (USD/t producto)</div>
-        <div class="grid-2">
-          <div class="fg"><label>Urea (46-0-0)</label>
-            <input type="number" inputmode="decimal" id="nc-precio-n" value="380" step="5"></div>
-          <div class="fg"><label>MAP (11-52-0)</label>
-            <input type="number" inputmode="decimal" id="nc-precio-p" value="620" step="5"></div>
-          <div class="fg"><label>SuMag / Azufre</label>
-            <input type="number" inputmode="decimal" id="nc-precio-s" value="280" step="5"></div>
-          <div class="fg"><label>KCl (60% K₂O) <span style="font-size:.63rem;color:rgba(74,46,26,.4)">si hay dato lab</span></label>
-            <input type="number" inputmode="decimal" id="nc-precio-k" value="480" step="5"></div>
+        <div class="sl">Fuentes fertilizantes y precio (USD/t producto)</div>
+        <div class="nc-fuentes-grid">
+          <div class="nc-fuente-row">
+            <div class="nc-fuente-top"><label for="nc-fuente-n" style="margin:0">🌿 Nitrógeno (N)</label><span style="font-size:.63rem;color:rgba(237,224,196,.55)">USD/t</span></div>
+            <div class="nc-fuente-inputs">
+              <select id="nc-fuente-n" onchange="ncCambiarFuente('N', this.value)">
+                <option value="urea" selected>Urea (46-0-0)</option>
+                <option value="uan">UAN (32-0-0)</option>
+                <option value="solmix">SolMIX (28-0-0-5S)</option>
+                <option value="nitrodoble">Nitrodoble (27-0-0)</option>
+              </select>
+              <input type="number" inputmode="decimal" id="nc-precio-n" value="380" step="5" oninput="this._touched=true">
+            </div>
+          </div>
+          <div class="nc-fuente-row">
+            <div class="nc-fuente-top"><label for="nc-fuente-p" style="margin:0">⚗️ Fósforo (P)</label><span style="font-size:.63rem;color:rgba(237,224,196,.55)">USD/t</span></div>
+            <div class="nc-fuente-inputs">
+              <select id="nc-fuente-p" onchange="ncCambiarFuente('P', this.value)">
+                <option value="map" selected>MAP (11-52-0)</option>
+                <option value="dap">DAP (18-46-0)</option>
+                <option value="sps">SPS (0-20-0-12S)</option>
+                <option value="spt">SPT (0-46-0)</option>
+              </select>
+              <input type="number" inputmode="decimal" id="nc-precio-p" value="620" step="5" oninput="this._touched=true">
+            </div>
+          </div>
+          <div class="nc-fuente-row">
+            <div class="nc-fuente-top"><label for="nc-fuente-s" style="margin:0">🟡 Azufre (S)</label><span style="font-size:.63rem;color:rgba(237,224,196,.55)">USD/t</span></div>
+            <div class="nc-fuente-inputs">
+              <select id="nc-fuente-s" onchange="ncCambiarFuente('S', this.value)">
+                <option value="yeso" selected>Yeso agríc. (18% S)</option>
+                <option value="sulfato_amonio">Sulf. Amonio (21-0-0-24S)</option>
+                <option value="sumag">SuMag (22% S)</option>
+              </select>
+              <input type="number" inputmode="decimal" id="nc-precio-s" value="120" step="5" oninput="this._touched=true">
+            </div>
+          </div>
+          <div class="nc-fuente-row">
+            <div class="nc-fuente-top"><label for="nc-fuente-k" style="margin:0">🧲 Potasio (K)</label><span style="font-size:.63rem;color:rgba(237,224,196,.55)">USD/t</span></div>
+            <div class="nc-fuente-inputs">
+              <select id="nc-fuente-k" onchange="ncCambiarFuente('K', this.value)">
+                <option value="kcl" selected>KCl (60% K₂O)</option>
+              </select>
+              <input type="number" inputmode="decimal" id="nc-precio-k" value="480" step="5" oninput="this._touched=true">
+            </div>
+          </div>
         </div>
-        <div style="font-size:.67rem;color:rgba(74,46,26,.42);margin-top:.5rem;padding:.3rem .55rem;background:rgba(74,46,26,.04);border-radius:5px">💡 Precios de fertilizantes editables en USD/t según tu proveedor.</div>
+
         <div class="divider"></div>
-        <div style="font-size:.72rem;font-weight:700;color:rgba(74,46,26,.55);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.45rem">Estrategia de fertilización</div>
+        <div class="sl" style="margin-bottom:.45rem">Estrategia de fertilización</div>
         <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.55rem">
-          <button id="nc-chip-estr-productiva"
-            onclick="ncSetEstrategia('productiva')"
-            style="padding:.35rem .75rem;font-size:.76rem;border-radius:20px;cursor:pointer;font-family:inherit;transition:all .18s;background:rgba(200,162,85,.13);color:#7A5A10;border:1.5px solid rgba(200,162,85,.45);font-weight:700">🎯 Productiva</button>
-          <button id="nc-chip-estr-equilibrada"
-            onclick="ncSetEstrategia('equilibrada')"
-            style="padding:.35rem .75rem;font-size:.76rem;border-radius:20px;cursor:pointer;font-family:inherit;transition:all .18s;background:rgba(74,46,26,.04);color:rgba(74,46,26,.45);border:1.5px solid rgba(74,46,26,.12);font-weight:500">⚖️ Equilibrada</button>
-          <button id="nc-chip-estr-regenerativa"
-            onclick="ncSetEstrategia('regenerativa')"
-            style="padding:.35rem .75rem;font-size:.76rem;border-radius:20px;cursor:pointer;font-family:inherit;transition:all .18s;background:rgba(74,46,26,.04);color:rgba(74,46,26,.45);border:1.5px solid rgba(74,46,26,.12);font-weight:500">🌱 Regenerativa</button>
+          <button type="button" id="nc-chip-estr-productiva" class="nc-estr-chip active" onclick="ncSetEstrategia('productiva')">🎯 Productiva</button>
+          <button type="button" id="nc-chip-estr-equilibrada" class="nc-estr-chip" onclick="ncSetEstrategia('equilibrada')">⚖️ Equilibrada</button>
+          <button type="button" id="nc-chip-estr-regenerativa" class="nc-estr-chip" onclick="ncSetEstrategia('regenerativa')">🌱 Regenerativa</button>
         </div>
-        <div id="nc-estrategia-desc" style="font-size:.7rem;color:rgba(74,46,26,.52);margin-bottom:.8rem;padding:.38rem .65rem;background:rgba(74,46,26,.04);border-radius:6px;border:1px solid rgba(74,46,26,.1)">Aprovecha el stock del suelo y fertiliza solo el déficit real. Mínimo insumo para alcanzar el rendimiento objetivo.</div>
-        <button onclick="ncPlanCalcular()" class="btn btn-p btn-full btn-lg">🧮 Calcular plan</button>
-      </div>
-      <div class="card gap-top" style="background:rgba(42,90,140,.04);border-color:rgba(42,90,140,.15)">
-        <div class="card-title" style="color:#2A5A8C;font-size:.85rem">ℹ️ Metodología</div>
-        <div style="font-size:.76rem;color:rgba(74,46,26,.6);line-height:1.75">
-          <div>📊 <strong>Déficit</strong>: requerimiento del cultivo − disponible en suelo</div>
-          <div>📈 <strong>Dosis óptima</strong>: curva respuesta cuadrática INTA · donde costo fert = valor grano extra</div>
-          <div>✅ <strong>Recomendación</strong>: integra ambos · pondera según disponibilidad de datos</div>
-          <div style="margin-top:.5rem;font-size:.7rem;color:rgba(74,46,26,.4)">P y K utilizan tu análisis de laboratorio cuando está cargado, o estimación regional (IDECOR / OpenLandMap / INTA).</div>
-        </div>
+        <div id="nc-estrategia-desc" style="font-size:.72rem;color:rgba(237,224,196,.7);margin-bottom:.85rem;padding:.45rem .7rem;background:rgba(255,255,255,.04);border-radius:8px;border:1px solid rgba(109,191,130,.18)">Aprovecha el stock del suelo y fertiliza solo el déficit rentable. Mínimo insumo para alcanzar el rendimiento objetivo.</div>
+        <button type="button" onclick="ncPlanCalcular()" class="btn btn-p btn-full btn-lg">🧮 Calcular plan nutricional</button>
       </div>
     </div>
 
@@ -754,31 +777,34 @@
       <div class="card">
         <div class="card-title">🌍 Suelo del lote — datos efectivos</div>
         <div id="nc-suelo-panel">
-          <div style="text-align:center;padding:2.5rem 1rem;color:rgba(74,46,26,.35)">
-            <div style="font-size:2.8rem;margin-bottom:.6rem">🌱</div>
+          <div style="text-align:center;padding:2.2rem 1rem;color:rgba(237,224,196,.5)">
+            <div style="font-size:2.4rem;margin-bottom:.5rem">🌱</div>
             <div style="font-size:.8rem">Sin datos de suelo<br>Analizá el lote en el módulo Suelo o ingresá un análisis de laboratorio</div>
           </div>
         </div>
-        <div id="nc-suelo-aviso-p" style="display:none;margin-top:.8rem;padding:.5rem .8rem;background:rgba(200,162,85,.08);border:1px solid rgba(200,162,85,.25);border-radius:8px;font-size:.72rem;color:#7A4A10">
-          💡 <strong>P y K sin análisis de laboratorio</strong> — la recomendación de P se basa en curva óptima (INTA). Para incluir disponibilidad real, cargá un análisis de lab en el módulo Suelo.
+        <div id="nc-suelo-aviso-p" style="display:none;margin-top:.8rem;padding:.55rem .8rem;background:rgba(232,184,75,.1);border:1px solid rgba(232,184,75,.32);border-radius:9px;font-size:.73rem;color:#F7DF9F">
+          💡 <strong>P y K estimados (sin análisis de laboratorio)</strong> — Para calibrar P Bray I y Zn DTPA exactos del lote, cargá el análisis de lab en el módulo Suelo.
         </div>
       </div>
     </div>
   </div>
 
   <!-- Resultado del plan -->
-  <div id="nc-plan-placeholder" style="text-align:center;padding:3rem 1rem;color:rgba(74,46,26,.35);margin-top:1rem">
-    <div style="font-size:4rem;margin-bottom:1rem">🧮</div>
-    <div style="font-size:.92rem;font-weight:600;margin-bottom:.4rem">Plan de fertilización integrado</div>
-    <div style="font-size:.8rem">Completá los parámetros y hacé clic en Calcular</div>
+  <div id="nc-plan-placeholder" style="text-align:center;padding:2.5rem 1rem;color:rgba(237,224,196,.55);margin-top:1rem">
+    <div style="font-size:3rem;margin-bottom:.7rem">🧮</div>
+    <div style="font-size:.92rem;font-weight:700;margin-bottom:.3rem">Plan de fertilización integrado</div>
+    <div style="font-size:.8rem">Confirmá fuentes y rendimiento objetivo y tocá <strong>Calcular plan nutricional</strong></div>
   </div>
   <div id="nc-plan-resultado" style="display:none;margin-top:1rem"></div>
 
+  <!-- Cierre operativo (ubicado debajo del plan calculado, en tema Dark Executive) -->
+  <div id="nc-resolucion-panel" style="margin-top:1rem"></div>
+
   <!-- ══ BALANCE POST-COSECHA (integrado, automático) ══ -->
-  <div id="nc-balance-section" style="margin-top:2.2rem">
-    <div style="border-top:2px solid rgba(42,90,140,.2);padding-top:1.5rem;margin-bottom:1.1rem">
-      <div style="font-weight:700;font-size:.92rem;color:rgba(237,224,196,.9);margin-bottom:.2rem">⚖️ Balance post-cosecha</div>
-      <div style="font-size:.72rem;color:rgba(237,224,196,.45)">Se calcula automáticamente con los datos del plan · se actualiza al recalcular</div>
+  <div id="nc-balance-section" style="margin-top:2rem">
+    <div style="border-top:1px solid rgba(109,191,130,.22);padding-top:1.3rem;margin-bottom:1rem">
+      <div style="font-weight:700;font-size:.94rem;color:#F4EFE4;margin-bottom:.2rem">⚖️ Balance post-cosecha</div>
+      <div style="font-size:.73rem;color:rgba(237,224,196,.58)">Se actualiza automáticamente con tu plan de fertilización y los datos reales de extracción INTA</div>
     </div>
     <div class="card" style="margin-bottom:1rem">
       <div class="fg">
@@ -788,169 +814,26 @@
           <option value="extraido">Se extrajo / quemó</option>
         </select>
       </div>
-      <div id="nc-balance-plan-info" style="display:none;margin-top:.75rem;padding:.55rem .75rem;background:rgba(42,90,140,.07);border:1px solid rgba(42,90,140,.15);border-radius:7px;font-size:.72rem;color:rgba(237,224,196,.6);line-height:1.75"></div>
+      <div id="nc-balance-plan-info" style="display:none;margin-top:.75rem;padding:.55rem .75rem;background:rgba(109,191,130,.08);border:1px solid rgba(109,191,130,.22);border-radius:8px;font-size:.74rem;color:rgba(237,224,196,.82);line-height:1.7"></div>
     </div>
-    <div id="nc-balance-placeholder" style="text-align:center;padding:2.5rem 1rem;color:rgba(237,224,196,.45);background:rgba(15,31,20,.35);border:1.5px dashed rgba(109,191,130,.2);border-radius:12px">
-      <div style="font-size:2.8rem;margin-bottom:.6rem">⚖️</div>
-      <div style="font-size:.85rem;font-weight:600;margin-bottom:.3rem">Calculá el plan para ver el balance</div>
-      <div style="font-size:.76rem">El balance se actualiza automáticamente con cada cálculo</div>
+    <div id="nc-balance-placeholder" style="text-align:center;padding:2rem 1rem;color:rgba(237,224,196,.52);background:rgba(15,31,20,.35);border:1.5px dashed rgba(109,191,130,.22);border-radius:12px">
+      <div style="font-size:2.3rem;margin-bottom:.5rem">⚖️</div>
+      <div style="font-size:.84rem;font-weight:700;margin-bottom:.2rem">Calculá el plan para ver el balance</div>
+      <div style="font-size:.75rem">El balance compara extracción real del grano contra aportes del fertilizante</div>
     </div>
     <div id="nc-balance-resultado" class="hidden"></div>
   </div>
-</div>
 
-<!-- (mod-fertilizacion, mod-fertoptima, mod-balancenut migrados a mod-nutricion) -->
-<div id="mod-fertilizacion" style="display:none"></div>
-
-<!-- ══ MÓDULO ROTACIÓN DE CULTIVOS ══ -->
-<div id="mod-rotacion" class="module-panel">
-  <div class="module-title">Planificador de <em>Rotación</em>
-    <span id="mod-lote-badge-rotacion" class="am-lote-badge" style="display:none"></span>
-  </div>
-  <div class="module-subtitle">Planificación y sustentabilidad de suelos a 5 años · Balance de Nitrógeno y alertas sanitarias pampeanas</div>
-
-  <div class="grid-2">
-    <!-- Configuración Secuencia -->
-    <div>
-      <div class="card">
-        <div class="card-title">🚜 Secuencia de Cultivos</div>
-        <div style="display:flex;flex-direction:column;gap:0.75rem;">
-          <div class="tr" style="padding:.5rem 0;border-bottom:1px solid rgba(74,46,26,.08)">
-            <label style="font-weight:700;color:#5A3A10" id="rot-anio-lbl-0">Año 1</label>
-            <select id="rot-cult-0" onchange="rotActualizar()"></select>
-          </div>
-          <div class="tr" style="padding:.5rem 0;border-bottom:1px solid rgba(74,46,26,.08)">
-            <label style="font-weight:700;color:#5A3A10" id="rot-anio-lbl-1">Año 2</label>
-            <select id="rot-cult-1" onchange="rotActualizar()"></select>
-          </div>
-          <div class="tr" style="padding:.5rem 0;border-bottom:1px solid rgba(74,46,26,.08)">
-            <label style="font-weight:700;color:#5A3A10" id="rot-anio-lbl-2">Año 3</label>
-            <select id="rot-cult-2" onchange="rotActualizar()"></select>
-          </div>
-          <div class="tr" style="padding:.5rem 0;border-bottom:1px solid rgba(74,46,26,.08)">
-            <label style="font-weight:700;color:#5A3A10" id="rot-anio-lbl-3">Año 4</label>
-            <select id="rot-cult-3" onchange="rotActualizar()"></select>
-          </div>
-          <div class="tr" style="padding:.5rem 0;border-bottom:1px solid rgba(74,46,26,.08)">
-            <label style="font-weight:700;color:#5A3A10" id="rot-anio-lbl-4">Año 5</label>
-            <select id="rot-cult-4" onchange="rotActualizar()"></select>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Score e Impacto -->
-      <div class="card gap-top">
-        <div class="card-title">📊 Score de Rotación Pampeana</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">
-          <span id="rot-score-lbl" style="font-weight:700;font-size:1.1rem;">Aceptable</span>
-          <span id="rot-score-val" style="font-family:'DM Mono',monospace;font-weight:700;font-size:1.2rem;">60/100</span>
-        </div>
-        <div style="width:100%;height:10px;background:rgba(0,0,0,.08);border-radius:5px;overflow:hidden">
-          <div id="rot-score-bar" style="width:60%;height:100%;background:#e65100;transition:all 0.3s"></div>
-        </div>
-      </div>
+  <!-- Metodología colapsable al pie (cero huecos vacíos) -->
+  <details class="nc-met-details">
+    <summary>ℹ️ Metodología y referencias técnicas (INTA Balcarce · IPNI · Echeverría &amp; García)</summary>
+    <div style="margin-top:.6rem;line-height:1.7">
+      <div>📊 <strong>Unidades exactas:</strong> 1 kg P elemental = 2.29 kg P₂O₅ (MAP 11-52-0 aporta 22.7% P elemental + 11% N). El N aportado por el arrancador fosfatado o por Sulfato de Amonio se descuenta automáticamente de la fuente nitrogenada.</div>
+      <div>📈 <strong>Dosis óptima económica:</strong> curva de respuesta cuadrática INTA donde el costo marginal del nutriente iguala el valor marginal del grano extra.</div>
+      <div>⚡ <strong>Micronutrientes:</strong> se evalúa Zinc (Zn DTPA) con umbral crítico 1.0–1.2 ppm en Maíz, Trigo y Soja.</div>
+      <div>🌍 <strong>Fuentes de suelo:</strong> prioridad Laboratorio &gt; IDECOR/OpenLandMap &gt; SoilGrids calibrado 0–20 cm.</div>
     </div>
-
-    <!-- Gráfico y Diagnósticos -->
-    <div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem">
-          <div class="card-title" style="margin:0">⚖️ Balance de Nitrógeno Proyectado</div>
-          <button class="btn btn-s" onclick="rotExportar()">⬇️ PNG</button>
-        </div>
-        <div style="position:relative;width:100%;height:220px;">
-          <canvas id="rot-chart"></canvas>
-        </div>
-      </div>
-
-      <!-- Alertas y Recomendaciones -->
-      <div class="card gap-top">
-        <div class="card-title">⚠️ Diagnóstico de Sustentabilidad y Malezas</div>
-        <div id="rot-obs" style="display:flex;flex-direction:column;gap:0.35rem"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Detalle del Plan de Rotaciones -->
-  <div class="card gap-top">
-    <div class="card-title">📋 Matriz Técnica de Rotaciones</div>
-    <div id="rot-tabla" style="overflow-x:auto"></div>
-  </div>
-</div>
-
-<!-- ══ MÓDULO 3 ══ -->
-<div id="mod-maquinaria" class="module-panel">
-  <div class="module-title">Productividad de <em>Maquinaria</em></div>
-  <div class="module-subtitle">Autonomía por tolva, jornada real, optimización de cargas y retorno de inversión</div>
-  <div class="grid-2">
-    <div><div class="card">
-      <div class="sl">Máquina y parámetros operativos</div>
-      <div class="fg"><label>Modelo de máquina</label>
-        <select id="m-maq" onchange="loadMaq()">
-          <option value="custom" selected>Promedio nacional / personalizada 7 m</option>
-          <option value="mixia">Crucianelli Mixia 13.5 m</option>
-          <option value="plantor">Crucianelli Plantor 9 m</option>
-          <option value="drilor">Crucianelli Drilor GF 7.5 m</option>
-        </select>
-      </div>
-      <div class="grid-3">
-        <div class="fg"><label>Ancho (m)</label><input type="number" inputmode="decimal" id="m-ancho" value="7" step="0.5" min="3" max="36"></div>
-        <div class="fg"><label>Velocidad (km/h)</label><input type="number" inputmode="decimal" id="m-vel" value="7.5" step="0.1" min="3" max="15"></div>
-        <div class="fg"><label>Eficiencia</label>
-          <div class="sw"><input type="range" id="m-efic" min="0.5" max="1" step="0.01" value="0.85" oninput="sv('sv-efic',Math.round(this.value*100)+'%')"><span class="sv" id="sv-efic">85%</span></div>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="fg"><label>Horas/jornada</label><input type="number" inputmode="decimal" id="m-hs" value="9.6" step="0.1" min="4" max="20"></div>
-        <div class="fg"><label>Recarga (min)</label><input type="number" inputmode="decimal" id="m-rec" value="25" min="5" max="120"></div>
-      </div>
-      <div class="divider"></div>
-      <!-- Ficha técnica de la máquina -->
-      <div class="alert info" id="m-ficha" style="margin-bottom:.5rem"></div>
-      <div class="divider"></div>
-      <div style="display:flex;gap:.5rem;margin-bottom:.6rem;flex-wrap:wrap">
-        <div class="sl" style="flex:1;margin:0;align-self:center">Configuración de tolvas</div>
-        <button class="btn btn-s" onclick="maqNuevaPropia()" style="font-size:.72rem;padding:.25rem .65rem">➕ Cargar máquina propia</button>
-        <button class="btn btn-s" onclick="maqEliminarPropia()" style="font-size:.72rem;padding:.25rem .65rem;color:rgba(198,40,40,.8)">✖ Quitar propia</button>
-      </div>
-      <div id="m-tolvas"></div>
-
-      <!-- Panel para cargar máquina propia -->
-      <div id="m-custom-panel" class="hidden" style="margin-top:.8rem;padding:.85rem;border:1.5px solid rgba(200,162,85,.4);border-radius:8px;background:#fffdf6">
-        <div style="font-size:.83rem;font-weight:700;color:#5A3A10;margin-bottom:.7rem">📋 Nueva máquina propia</div>
-        <div class="grid-2">
-          <div class="fg"><label>Nombre / Modelo</label><input type="text" id="mc-nombre" placeholder="Ej: Mi sembradora 12 m"></div>
-          <div class="fg"><label>Ancho de labor (m)</label><input type="number" inputmode="decimal" id="mc-ancho" value="7" step="0.5" min="1" max="50"></div>
-        </div>
-        <div class="fg"><label>Notas técnicas (opcional)</label><textarea id="mc-ficha" rows="2" placeholder="Motor, año, equipamiento, etc." style="width:100%;font-family:inherit;font-size:.82rem;padding:.45rem .65rem;border:1px solid rgba(74,46,26,.2);border-radius:6px;resize:vertical"></textarea></div>
-        <div class="sl" style="margin-top:.5rem">Tolvas</div>
-        <div id="mc-tolvas"></div>
-        <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
-          <button class="btn btn-s" onclick="maqAgregarTolva()" style="flex:1">+ Agregar tolva</button>
-          <button class="btn btn-p" onclick="maqGuardarPropia()" style="flex:2">💾 Guardar en mi nómina</button>
-          <button class="btn btn-s" onclick="maqCancelarPropia()">Cancelar</button>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div class="sl">Análisis de inversión (opcional)</div>
-      <div class="grid-2">
-        <div class="fg"><label>Precio equipo (USD)</label><input type="number" inputmode="decimal" id="m-precio" value="0" placeholder="0 = omitir"></div>
-        <div class="fg"><label>Margen neto (USD/ha)</label><input type="number" inputmode="decimal" id="m-margen" value="0" placeholder="0 = omitir"></div>
-      </div>
-      <div class="divider"></div>
-      <button class="btn btn-p btn-full btn-lg" onclick="calcMaq()">🚜 Calcular productividad</button>
-    </div></div>
-    <div><div class="card">
-      <div class="card-title">🚜 Resultados operativos</div>
-      <div id="m-ph" style="text-align:center;padding:3rem 1rem;color:rgba(74,46,26,.4)"><div style="font-size:3rem;margin-bottom:1rem">⚙️</div><div style="font-size:.88rem">Configurá la máquina y presioná<br><strong>Calcular productividad</strong></div></div>
-      <div id="m-res" class="hidden">
-        <div class="rg" id="m-kpis"></div>
-        <div style="margin-top:1.1rem"><div class="sl">Autonomía por tolva</div><div id="m-aut"></div></div>
-        <div style="margin-top:.9rem"><div class="sl">Resumen de jornada</div><div id="m-jorn"></div></div>
-        <div id="m-roi" class="hidden" style="margin-top:.9rem"><div class="sl">Retorno de inversión</div><div id="m-roi-c"></div></div>
-      </div>
-    </div></div>
-  </div>
+  </details>
 </div>
 
 <!-- ══ MÓDULO ECONOMÍA ══ -->
@@ -5235,7 +5118,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=241"></script>
+<script src="js/config.js?v=242"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

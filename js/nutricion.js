@@ -10,156 +10,193 @@
   window.AM.nutricion = {};
 
 // ════════════════════════════════════════════════════════
-// CULTIVO_DB — datos unificados por cultivo
-// Integra: DB.npk + FO_CURVAS + BN_EXTRACCION (3 fuentes → 1)
+// CULTIVO_DB — datos unificados por cultivo (INTA Balcarce · IPNI · Echeverría & García)
+// Todas las extracciones (ext) y requerimientos (req) están expresados en kg / tonelada de grano
 // ════════════════════════════════════════════════════════
+var FACTOR_P_A_P2O5 = 2.291;
+var FACTOR_K_A_K2O  = 1.205;
+
 var CULTIVO_DB = {
   Maiz: {
-    nombre: 'Maíz', rendR: [4, 15], esFBN: false,
-    req:  { N: 25, P: 4, K: 3 },           // kg nutriente / t grano (requerimiento)
-    ext:  {                                  // extracción real (kg / t grano)
-      N:    { grano: 120, rastrojo: 30 },
-      P2O5: { grano: 22,  rastrojo: 8  },
-      K2O:  { grano: 15,  rastrojo: 65 },
-      S:    { grano: 8,   rastrojo: 4  },
+    nombre: 'Maíz', rendR: [4, 15], esFBN: false, precioRef: 195,
+    req:  { N: 22, P: 4.0, K: 19, S: 3.8 },      // kg nutriente elemental / t grano
+    ext:  {                                        // extracción real (kg / t grano)
+      N:    { grano: 15,  rastrojo: 7   },
+      P2O5: { grano: 7.5, rastrojo: 2.3 },
+      K2O:  { grano: 4.8, rastrojo: 14  },
+      S:    { grano: 1.5, rastrojo: 1.5 },
     },
-    curvas: {                                // Y = Yb + b·X + c·X²  (INTA Marcos Juárez)
-      N: { Yb: 6500, b: 35.0, c: -0.115, EFF: 0.65, rango: [0, 200] },
-      P: { Yb: 6500, b: 18.0, c: -0.080, EFF: 0.30, rango: [0, 80]  },
-      S: { Yb: 6500, b:  6.0, c: -0.030, EFF: 0.50, rango: [0, 40]  },
+    curvas: {                                      // Y = Yb + b·X + c·X²  (X en kg nutriente elemental/ha)
+      N: { Yb: 6500, b: 32.0, c: -0.105, EFF: 0.65, rango: [0, 200] },
+      P: { Yb: 6500, b: 42.0, c: -0.82,  EFF: 0.35, rango: [0, 45]  },
+      S: { Yb: 6500, b: 22.0, c: -0.58,  EFF: 0.55, rango: [0, 28]  },
     },
   },
   Soja: {
-    nombre: 'Soja', rendR: [1.5, 5], esFBN: true,
-    req:  { N: 0, P: 2, K: 1.5 },
+    nombre: 'Soja', rendR: [1.5, 5.5], esFBN: true, precioRef: 295,
+    req:  { N: 0, P: 7.0, K: 33, S: 6.5 },
     ext:  {
-      N:    { grano: 75, rastrojo: 12 },
-      P2O5: { grano: 18, rastrojo: 4  },
-      K2O:  { grano: 20, rastrojo: 30 },
-      S:    { grano: 5,  rastrojo: 2  },
+      N:    { grano: 60,   rastrojo: 15  },
+      P2O5: { grano: 13.7, rastrojo: 2.8 },
+      K2O:  { grano: 22,   rastrojo: 12  },
+      S:    { grano: 4.0,  rastrojo: 2.0 },
     },
     curvas: {
-      N: { Yb: 3200, b:  4.0, c: -0.025, EFF: 0.50, rango: [0, 50] },
-      P: { Yb: 3200, b: 14.0, c: -0.070, EFF: 0.30, rango: [0, 80] },
-      S: { Yb: 3200, b:  8.0, c: -0.045, EFF: 0.50, rango: [0, 30] },
+      N: { Yb: 3200, b:  4.0, c: -0.04,  EFF: 0.50, rango: [0, 35] },
+      P: { Yb: 3200, b: 28.0, c: -0.62,  EFF: 0.35, rango: [0, 40] },
+      S: { Yb: 3200, b: 18.0, c: -0.55,  EFF: 0.55, rango: [0, 22] },
     },
   },
   Trigo: {
-    nombre: 'Trigo', rendR: [2, 8], esFBN: false,
-    req:  { N: 28, P: 5, K: 4 },
+    nombre: 'Trigo', rendR: [2, 8], esFBN: false, precioRef: 210,
+    req:  { N: 30, P: 5.0, K: 19, S: 4.5 },
     ext:  {
-      N:    { grano: 30, rastrojo: 12 },
-      P2O5: { grano: 10, rastrojo: 4  },
-      K2O:  { grano: 7,  rastrojo: 18 },
-      S:    { grano: 4,  rastrojo: 2  },
+      N:    { grano: 21,  rastrojo: 9   },
+      P2O5: { grano: 9.2, rastrojo: 2.3 },
+      K2O:  { grano: 5.5, rastrojo: 14  },
+      S:    { grano: 2.0, rastrojo: 2.0 },
     },
     curvas: {
-      N: { Yb: 3500, b: 22.0, c: -0.080, EFF: 0.60, rango: [0, 160] },
-      P: { Yb: 3500, b: 10.0, c: -0.055, EFF: 0.28, rango: [0, 60]  },
-      S: { Yb: 3500, b:  5.5, c: -0.030, EFF: 0.50, rango: [0, 30]  },
+      N: { Yb: 3500, b: 24.0, c: -0.09,  EFF: 0.60, rango: [0, 160] },
+      P: { Yb: 3500, b: 30.0, c: -0.70,  EFF: 0.32, rango: [0, 38]  },
+      S: { Yb: 3500, b: 15.0, c: -0.48,  EFF: 0.55, rango: [0, 22]  },
     },
   },
   Girasol: {
-    nombre: 'Girasol', rendR: [1.5, 4], esFBN: false,
-    req:  { N: 18, P: 3, K: 2.5 },
+    nombre: 'Girasol', rendR: [1.5, 4.2], esFBN: false, precioRef: 345,
+    req:  { N: 40, P: 7.5, K: 29, S: 5.0 },
     ext:  {
-      N:    { grano: 50,  rastrojo: 20  },
-      P2O5: { grano: 20,  rastrojo: 8   },
-      K2O:  { grano: 15,  rastrojo: 105 },
-      S:    { grano: 6,   rastrojo: 3   },
+      N:    { grano: 25,   rastrojo: 15  },
+      P2O5: { grano: 12.6, rastrojo: 4.6 },
+      K2O:  { grano: 10,   rastrojo: 35  },
+      S:    { grano: 2.2,  rastrojo: 2.5 },
     },
     curvas: {
-      N: { Yb: 2200, b: 14.0, c: -0.055, EFF: 0.55, rango: [0, 120] },
-      P: { Yb: 2200, b:  8.0, c: -0.040, EFF: 0.28, rango: [0, 60]  },
-      S: { Yb: 2200, b:  6.0, c: -0.035, EFF: 0.50, rango: [0, 30]  },
+      N: { Yb: 2200, b: 16.0, c: -0.075, EFF: 0.55, rango: [0, 110] },
+      P: { Yb: 2200, b: 22.0, c: -0.58,  EFF: 0.32, rango: [0, 32]  },
+      S: { Yb: 2200, b: 14.0, c: -0.45,  EFF: 0.55, rango: [0, 20]  },
     },
   },
   Sorgo: {
-    nombre: 'Sorgo', rendR: [3, 10], esFBN: false,
-    req:  { N: 22, P: 4, K: 3 },
+    nombre: 'Sorgo', rendR: [3, 10], esFBN: false, precioRef: 175,
+    req:  { N: 28, P: 4.5, K: 22, S: 4.0 },
     ext:  {
-      N:    { grano: 55, rastrojo: 20 },
-      P2O5: { grano: 15, rastrojo: 6  },
-      K2O:  { grano: 15, rastrojo: 50 },
-      S:    { grano: 4,  rastrojo: 2  },
+      N:    { grano: 16,  rastrojo: 12  },
+      P2O5: { grano: 7.8, rastrojo: 2.5 },
+      K2O:  { grano: 4.8, rastrojo: 16  },
+      S:    { grano: 1.6, rastrojo: 1.8 },
     },
     curvas: {
-      N: { Yb: 5000, b: 25.0, c: -0.090, EFF: 0.60, rango: [0, 160] },
-      P: { Yb: 5000, b: 12.0, c: -0.060, EFF: 0.28, rango: [0, 60]  },
-      S: { Yb: 5000, b:  5.0, c: -0.025, EFF: 0.50, rango: [0, 30]  },
+      N: { Yb: 5000, b: 25.0, c: -0.095, EFF: 0.60, rango: [0, 150] },
+      P: { Yb: 5000, b: 28.0, c: -0.68,  EFF: 0.32, rango: [0, 35]  },
+      S: { Yb: 5000, b: 14.0, c: -0.45,  EFF: 0.55, rango: [0, 20]  },
     },
   },
   Cebada: {
-    nombre: 'Cebada', rendR: [2, 7], esFBN: false,
-    req:  { N: 23, P: 4, K: 3.5 },
+    nombre: 'Cebada', rendR: [2, 7.5], esFBN: false, precioRef: 205,
+    req:  { N: 26, P: 4.5, K: 18, S: 4.0 },
     ext:  {
-      N:    { grano: 28, rastrojo: 10 },
-      P2O5: { grano: 10, rastrojo: 4  },
-      K2O:  { grano: 6,  rastrojo: 16 },
-      S:    { grano: 3,  rastrojo: 2  },
+      N:    { grano: 19,  rastrojo: 7   },
+      P2O5: { grano: 8.5, rastrojo: 2.0 },
+      K2O:  { grano: 5.5, rastrojo: 13  },
+      S:    { grano: 1.8, rastrojo: 1.6 },
     },
     curvas: {
-      N: { Yb: 3000, b: 20.0, c: -0.075, EFF: 0.60, rango: [0, 140] },
-      P: { Yb: 3000, b:  9.0, c: -0.050, EFF: 0.28, rango: [0, 60]  },
-      S: { Yb: 3000, b:  5.0, c: -0.028, EFF: 0.50, rango: [0, 30]  },
+      N: { Yb: 3000, b: 22.0, c: -0.085, EFF: 0.60, rango: [0, 140] },
+      P: { Yb: 3000, b: 26.0, c: -0.64,  EFF: 0.32, rango: [0, 35]  },
+      S: { Yb: 3000, b: 14.0, c: -0.46,  EFF: 0.55, rango: [0, 20]  },
     },
   },
   Colza: {
-    nombre: 'Colza', rendR: [1.5, 4.5], esFBN: false,
-    req:  { N: 35, P: 7, K: 6 },
+    nombre: 'Colza', rendR: [1.5, 4.5], esFBN: false, precioRef: 420,
+    req:  { N: 55, P: 9.0, K: 42, S: 12.0 },
     ext:  {
-      N:    { grano: 40, rastrojo: 18 },
-      P2O5: { grano: 20, rastrojo: 8  },
-      K2O:  { grano: 15, rastrojo: 60 },
-      S:    { grano: 10, rastrojo: 5  },
+      N:    { grano: 35,   rastrojo: 20  },
+      P2O5: { grano: 18.3, rastrojo: 5.0 },
+      K2O:  { grano: 11,   rastrojo: 32  },
+      S:    { grano: 6.5,  rastrojo: 5.0 },
     },
     curvas: {
-      N: { Yb: 2000, b: 18.0, c: -0.065, EFF: 0.55, rango: [0, 160] },
-      P: { Yb: 2000, b:  8.0, c: -0.042, EFF: 0.28, rango: [0, 60]  },
-      S: { Yb: 2000, b:  8.0, c: -0.045, EFF: 0.50, rango: [0, 40]  },
+      N: { Yb: 2000, b: 18.0, c: -0.070, EFF: 0.55, rango: [0, 160] },
+      P: { Yb: 2000, b: 24.0, c: -0.58,  EFF: 0.32, rango: [0, 35]  },
+      S: { Yb: 2000, b: 22.0, c: -0.45,  EFF: 0.55, rango: [0, 35]  },
     },
   },
 };
 
-// Fertilizantes de referencia (única definición compartida)
-var NC_FERTS = {
-  N: { nombre: 'Urea (46-0-0)',   fraccion: 0.46, idPrecio: 'nc-precio-n', precioRef: 380 },
-  P: { nombre: 'MAP (11-52-0)',   fraccion: 0.52, idPrecio: 'nc-precio-p', precioRef: 620 },
-  S: { nombre: 'SuMag (22% S)',   fraccion: 0.22, idPrecio: 'nc-precio-s', precioRef: 280 },
-  K: { nombre: 'KCl (60% K₂O)',  fraccion: 0.60, idPrecio: 'nc-precio-k', precioRef: 480 },
+// Catálogo de fuentes fertilizantes reales en Argentina (con aportes cruzados N/P/S)
+var NC_FUENTES = {
+  N: {
+    urea:       { id:'urea',       nombre:'Urea (46-0-0)',           fraccion:0.46, fracN:0.46, fracP:0, fracS:0,    precioRef:380 },
+    uan:        { id:'uan',        nombre:'UAN (32-0-0)',            fraccion:0.32, fracN:0.32, fracP:0, fracS:0,    precioRef:310 },
+    solmix:     { id:'solmix',     nombre:'SolMIX (28-0-0-5S)',      fraccion:0.28, fracN:0.28, fracP:0, fracS:0.05, precioRef:340 },
+    nitrodoble: { id:'nitrodoble', nombre:'Nitrodoble (27-0-0)',     fraccion:0.27, fracN:0.27, fracP:0, fracS:0,    precioRef:330 },
+  },
+  P: {
+    map: { id:'map', nombre:'MAP (11-52-0)',       fraccion:0.52 / FACTOR_P_A_P2O5, fracP2O5:0.52, fracN:0.11, fracS:0,    precioRef:620 },
+    dap: { id:'dap', nombre:'DAP (18-46-0)',       fraccion:0.46 / FACTOR_P_A_P2O5, fracP2O5:0.46, fracN:0.18, fracS:0,    precioRef:640 },
+    sps: { id:'sps', nombre:'SPS (0-20-0-12S)',    fraccion:0.20 / FACTOR_P_A_P2O5, fracP2O5:0.20, fracN:0,    fracS:0.12, precioRef:320 },
+    spt: { id:'spt', nombre:'SPT (0-46-0)',        fraccion:0.46 / FACTOR_P_A_P2O5, fracP2O5:0.46, fracN:0,    fracS:0,    precioRef:560 },
+  },
+  S: {
+    yeso:           { id:'yeso',           nombre:'Yeso agrícola (18% S)',       fraccion:0.18, fracN:0,    fracS:0.18, precioRef:120 },
+    sulfato_amonio: { id:'sulfato_amonio', nombre:'Sulf. Amonio (21-0-0-24S)',   fraccion:0.24, fracN:0.21, fracS:0.24, precioRef:310 },
+    sumag:          { id:'sumag',          nombre:'SuMag (22% S)',               fraccion:0.22, fracN:0,    fracS:0.22, precioRef:280 },
+  },
+  K: {
+    kcl: { id:'kcl', nombre:'KCl (60% K₂O)', fraccion:0.60 / FACTOR_K_A_K2O, fracK2O:0.60, fracN:0, fracS:0, precioRef:480 },
+  }
 };
 
-// Eficiencias de absorción (fracción del nutriente fertilizante aprovechada por el cultivo)
-var NC_EFIC = { N: 0.65, P: 0.25, K: 0.40, S: 0.50 };
+// Fertilizantes de referencia (compatibilidad global — sincronizado con fuente seleccionada)
+var NC_FERTS = {
+  N: Object.assign({ idPrecio: 'nc-precio-n', idFuente: 'nc-fuente-n' }, NC_FUENTES.N.urea),
+  P: Object.assign({ idPrecio: 'nc-precio-p', idFuente: 'nc-fuente-p' }, NC_FUENTES.P.map),
+  S: Object.assign({ idPrecio: 'nc-precio-s', idFuente: 'nc-fuente-s' }, NC_FUENTES.S.yeso),
+  K: Object.assign({ idPrecio: 'nc-precio-k', idFuente: 'nc-fuente-k' }, NC_FUENTES.K.kcl),
+};
 
-// Niveles objetivo en suelo (kg/ha) para estrategia regenerativa
-var NC_NIVEL_OBJ = { N: 80, P: 40, K: 200, S: 20 };
+function ncGetFuenteActiva(nut) {
+  var sel = document.getElementById('nc-fuente-' + nut.toLowerCase());
+  var id = sel ? sel.value : '';
+  var cat = NC_FUENTES[nut] || {};
+  var chosen = (id && cat[id]) ? cat[id] : NC_FERTS[nut];
+  return Object.assign({ idPrecio: 'nc-precio-' + nut.toLowerCase() }, chosen);
+}
+
+window.ncCambiarFuente = function(nut, fuenteId) {
+  var cat = NC_FUENTES[nut];
+  if (!cat || !cat[fuenteId]) return;
+  var f = cat[fuenteId];
+  NC_FERTS[nut] = Object.assign({ idPrecio: 'nc-precio-' + nut.toLowerCase(), idFuente: 'nc-fuente-' + nut.toLowerCase() }, f);
+  var pEl = document.getElementById('nc-precio-' + nut.toLowerCase());
+  if (pEl && !pEl._touched) pEl.value = f.precioRef;
+  if (window._ncPlanResultados && typeof window.ncPlanCalcular === 'function') {
+    window.ncPlanCalcular();
+  }
+};
+
+// Eficiencias de absorción
+var NC_EFIC = { N: 0.65, P: 0.35, K: 0.50, S: 0.55 };
+
+// Niveles objetivo en suelo (kg elemental/ha) para estrategia regenerativa
+var NC_NIVEL_OBJ = { N: 80, P: 45, K: 220, S: 22 };
 
 // ── ESTRATEGIAS ──────────────────────────────────────────
 window._ncEstrategia = 'productiva';
 
 var _NC_ESTR_DESC = {
-  productiva:   'Aprovecha el stock del suelo y fertiliza solo el déficit real. Mínimo insumo para alcanzar el rendimiento objetivo.',
-  equilibrada:  'Repone exactamente lo que el grano exporta. Mantiene el nivel de nutrientes del suelo estable campaña a campaña.',
-  regenerativa: 'Aporta un excedente calculado para recuperar el suelo gradualmente. Indica en cuántas campañas se alcanza el nivel objetivo.'
+  productiva:   'Aprovecha el stock del suelo y fertiliza solo el déficit rentable. Mínimo insumo para alcanzar el rendimiento objetivo.',
+  equilibrada:  'Repone exactamente lo que el grano exporta (kg a kg en P y K, ajustado por eficiencia en N y S). Mantiene la fertilidad del suelo.',
+  regenerativa: 'Aporta un excedente gradual para reconstruir reservas de suelo (P/MO) y estima cuántas campañas lleva alcanzar el nivel objetivo.'
 };
 
 window.ncSetEstrategia = function(s) {
   window._ncEstrategia = s;
-  var colores = {
-    productiva:   { bg: 'rgba(200,162,85,.13)',    txt: '#7A5A10', bdr: 'rgba(200,162,85,.45)'  },
-    equilibrada:  { bg: 'rgba(42,90,140,.12)',     txt: '#2A5A8C', bdr: 'rgba(42,90,140,.35)'  },
-    regenerativa: { bg: 'rgba(74,140,92,.13)',     txt: '#1b5e35', bdr: 'rgba(74,140,92,.4)'   },
-  };
   ['productiva', 'equilibrada', 'regenerativa'].forEach(function(k) {
     var btn = document.getElementById('nc-chip-estr-' + k);
     if (!btn) return;
-    var activo = k === s;
-    var c = colores[k];
-    btn.style.background  = activo ? c.bg   : 'rgba(74,46,26,.04)';
-    btn.style.color       = activo ? c.txt  : 'rgba(74,46,26,.45)';
-    btn.style.border      = activo ? '1.5px solid ' + c.bdr : '1.5px solid rgba(74,46,26,.12)';
-    btn.style.fontWeight  = activo ? '700'  : '500';
+    btn.classList.toggle('active', k === s);
   });
   var desc = document.getElementById('nc-estrategia-desc');
   if (desc) desc.textContent = _NC_ESTR_DESC[s] || '';
@@ -381,17 +418,16 @@ function ncSueloAkg(sd) {
   var da  = (sd.da && sd.da.valor) ? sd.da.valor : 1.25;   // g/cm³
   var res = {};
 
-  // N mineralizable (prioridad: lab N > MO método INTA > N total SoilGrids con tasa mineralización)
+  // N mineralizable (prioridad: lab N > MO lab > SoilGrids calibrado 0-20cm para evitar sobreestimación 0-5cm)
   if (sd.n && sd.n.fuente === 'laboratorio') {
-    // N total de laboratorio (g/kg) → mineralizable (N × DA × 3000 kg/ha × 1.5%/año)
     res.N = { valor: Math.round(sd.n.valor * da * 45), fuente: 'laboratorio' };
   } else if (sd.mo && sd.mo.valor != null) {
-    // MO (%) → N mineralizable ≈ 20 kg N/% MO/año (metodología INTA para Pampa)
-    var fuenteMO = sd.mo.fuente === 'laboratorio' ? 'lab·MO' : 'estimado';
-    res.N = { valor: Math.round(sd.mo.valor * 20), fuente: fuenteMO };
+    var esLabMO = sd.mo.fuente === 'laboratorio';
+    var moEff = esLabMO ? sd.mo.valor : Math.min(sd.mo.valor, 4.5);
+    var fuenteMO = esLabMO ? 'lab·MO' : (sd.mo.valor > 4.5 ? 'estimado·cal' : 'estimado');
+    res.N = { valor: Math.round(moEff * 20), fuente: fuenteMO };
   } else if (sd.n && sd.n.valor != null) {
-    // N total SoilGrids (g/kg) → mineralizable: N × DA × 3000 kg/ha × 1.5%/año = N × DA × 45
-    res.N = { valor: Math.round(sd.n.valor * da * 45), fuente: sd.n.fuente };
+    res.N = { valor: Math.min(95, Math.round(sd.n.valor * da * 38)), fuente: sd.n.fuente };
   }
 
   // P disponible (ppm Bray) → kg/ha en 0-20cm: P_ppm × DA × 0.20m × 0.1 × 10 = P × DA × 2
@@ -552,48 +588,88 @@ function ncRenderResolucionNutricion() {
   var lote = ncLoteActivo();
   var ultima = lote && lote.data ? lote.data.ultimaResolucionNutricion : null;
   if (!plan) {
-    box.innerHTML = '<div class="card" style="margin-bottom:1rem;border:1px solid rgba(200,162,85,.24);background:rgba(200,162,85,.07)">'
-      + '<div style="font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7A5A10;margin-bottom:.25rem">Decisión nutricional pendiente</div>'
-      + '<div style="font-size:.86rem;color:rgba(237,224,196,.78);line-height:1.45">Calculá el plan para registrar si se aplica, posterga, ajusta dosis o se pide análisis.</div>'
-      + '</div>';
+    box.innerHTML = '';
     return;
   }
   var resumen = ncResumenPlan(plan);
   var ultTxt = ultima && ultima.resolucionNutricion
-    ? 'Última resolución: ' + ultima.resolucionNutricion.label + (ultima.fecha ? ' - ' + ultima.fecha : '')
+    ? 'Última resolución: ' + ultima.resolucionNutricion.label + (ultima.fecha ? ' · ' + ultima.fecha : '')
     : 'Sin resolución registrada para este plan.';
-  box.innerHTML = '<div class="card" style="margin-bottom:1rem;border:1.5px solid rgba(109,191,130,.22);background:rgba(109,191,130,.08)">'
+  box.innerHTML = '<div class="card" style="border:1.5px solid rgba(109,191,130,.32);background:linear-gradient(155deg,rgba(19,45,29,.92),rgba(11,26,17,.96))">'
     + '<div style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap">'
-    + '<div><div style="font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#6DBF82;margin-bottom:.2rem">Cierre operativo de nutrición</div>'
-    + '<div style="font-size:1rem;font-weight:800;color:rgba(237,224,196,.92)">' + ncEsc(resumen.texto) + '</div>'
-    + '<div style="font-size:.74rem;color:rgba(237,224,196,.58);margin-top:.25rem">' + ncEsc(ultTxt) + (resumen.costo ? ' · ' + ncEsc(resumen.costo) : '') + '</div></div>'
+    + '<div><div style="font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8EE8A8;margin-bottom:.2rem">Cierre operativo de nutrición</div>'
+    + '<div style="font-size:.96rem;font-weight:800;color:#F4EFE4">' + ncEsc(resumen.texto) + '</div>'
+    + '<div style="font-size:.73rem;color:rgba(237,224,196,.66);margin-top:.22rem">' + ncEsc(ultTxt) + (resumen.costo ? ' · ' + ncEsc(resumen.costo) : '') + '</div></div>'
     + '</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.5rem;margin-top:.9rem">'
-    + '<button type="button" class="btn" style="padding:.55rem .7rem;background:linear-gradient(135deg,#1E4D2B,#2A6D4E);color:#fff;border:none;font-weight:700" onclick="window.ncEmitirOTFert&&window.ncEmitirOTFert()">📋 Emitir OT de Fertilización</button>'
-    + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'aplicar\')">Aplicar plan</button>'
-    + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'postergar\')">Postergar</button>'
-    + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'ajustar\')">Ajustar dosis</button>'
-    + '<button type="button" class="btn" style="padding:.55rem .7rem" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'analisis\')">Pedir análisis</button>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem;margin-top:.85rem">'
+    + '<button type="button" class="nc-res-btn primary" onclick="window.ncEmitirOTFert&&window.ncEmitirOTFert()">📋 Emitir OT de Fertilización</button>'
+    + '<button type="button" class="nc-res-btn" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'aplicar\')">✅ Aplicar plan</button>'
+    + '<button type="button" class="nc-res-btn" onclick="window.ncSincronizarEconomia&&window.ncSincronizarEconomia()">💰 Enviar a Economía</button>'
+    + '<button type="button" class="nc-res-btn" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'ajustar\')">✏️ Ajustar dosis</button>'
+    + '<button type="button" class="nc-res-btn" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'analisis\')">🔬 Pedir análisis</button>'
+    + '<button type="button" class="nc-res-btn" onclick="window.ncRegistrarResolucion&&window.ncRegistrarResolucion(\'postergar\')">⏸ Postergar</button>'
     + '</div></div>';
 }
+
+window.ncSincronizarEconomia = function() {
+  var plan = ncPlanVigente();
+  if (!plan || !plan.costoTotal) {
+    if (typeof window.amToast === 'function') window.amToast('Calculá primero el plan para enviar el costo a Economía', 'warn');
+    return;
+  }
+  var ecFert = document.getElementById('ec-fert');
+  if (ecFert) {
+    ecFert.value = Math.round(plan.costoTotal);
+    ecFert._touched = false;
+  }
+  if (typeof window.amToast === 'function') {
+    window.amToast('💰 Costo de fertilización (USD ' + Math.round(plan.costoTotal) + '/ha) sincronizado con Presupuesto / Economía', 'ok');
+  }
+};
 
 window.ncEmitirOTFert = function() {
   var lote = ncLoteActivo();
   var plan = ncPlanVigente();
-  if (!plan || !Array.isArray(plan.resultados) || !plan.resultados.length) {
-    if (typeof window.amToast === 'function') window.amToast('Calculá primero el plan nutricional para emitir la OT', 'warn');
+  var rawRes = plan && plan.resultados ? plan.resultados : null;
+  var items = [];
+  if (Array.isArray(rawRes)) {
+    items = rawRes.map(function(r) {
+      return {
+        nutriente: r.nutriente || '',
+        nombre: r.producto || r.fuente || r.fertNombre || 'Fertilizante',
+        dosis: parseFloat(r.dosisProd || r.kgHa || r.kgFert || 0) || 0,
+        unidad: r.unidad || 'kg/ha'
+      };
+    });
+  } else if (rawRes && typeof rawRes === 'object') {
+    Object.keys(rawRes).forEach(function(k) {
+      if (k === '__cultivo') return;
+      var r = rawRes[k];
+      if (!r || typeof r !== 'object') return;
+      var d = parseFloat(r.kgFert || r.dosisProd || 0) || 0;
+      if (d <= 0) return;
+      items.push({
+        nutriente: k,
+        nombre: r.fertNombre || ('Fertilizante ' + k),
+        dosis: d,
+        unidad: r.unidadProd || 'kg/ha'
+      });
+    });
+  }
+  if (!plan || !items.length) {
+    if (typeof window.amToast === 'function') window.amToast('Calculá primero el plan nutricional con dosis activas para emitir la OT', 'warn');
     return;
   }
   var ha = parseFloat((lote && lote.data && lote.data.superficie) || plan.superficie || 0) || 0;
-  var productos = plan.resultados.filter(function(r) { return r && (parseFloat(r.dosisProd || r.kgHa || 0) > 0); }).map(function(r) {
-    var dosis = Math.round(parseFloat(r.dosisProd || r.kgHa || 0) * 10) / 10;
-    var totalKg = ha > 0 ? Math.round(dosis * ha) + ' kg' : '';
+  var productos = items.filter(function(r) { return r.dosis > 0; }).map(function(r) {
+    var dosis = Math.round(r.dosis * 10) / 10;
+    var totalTxt = ha > 0 ? (Math.round(dosis * ha).toLocaleString('es-AR') + (r.unidad === 'L/ha' ? ' L' : ' kg')) : '';
     return {
-      nombre: r.producto || r.fuente || ('Fertilizante ' + (r.nutriente || '')),
-      sigla: r.nutriente || '',
+      nombre: r.nombre,
+      sigla: r.nutriente,
       dosis: dosis,
-      unidad: 'kg/ha',
-      total: totalKg
+      unidad: r.unidad,
+      total: totalTxt
     };
   });
   if (typeof window.amOTAbrirModal === 'function') {
@@ -602,7 +678,7 @@ window.ncEmitirOTFert = function() {
       cultivo: plan.cultivo || ncCultStr(),
       superficieHa: ha,
       productos: productos,
-      notas: 'Plan nutricional ' + (plan.cultivo || '') + ' (objetivo ' + (plan.rendimiento || '—') + ' t/ha).'
+      notas: 'Plan nutricional ' + (plan.cultivo || '') + ' (objetivo ' + (plan.rendimiento || '—') + ' t/ha · costo est. USD ' + Math.round(plan.costoTotal || 0) + '/ha).'
     });
   }
 };
@@ -712,9 +788,49 @@ window.ncActualizar = function() {
     }
   }
 
+  var cultKeyAct = ncCultivoKey(cultivo);
+  if (ncRend && ncRend._cultivo && ncRend._cultivo !== cultKeyAct) ncRend._touched = false;
+  if (ncRend) ncRend._cultivo = cultKeyAct;
   if (ctxNut && ctxNut.rendimientoObjetivo && ncRend && !ncRend._touched) ncRend.value = ctxNut.rendimientoObjetivo;
   else if (bhRend && bhRend.value && ncRend && !ncRend._touched) ncRend.value = bhRend.value;
-  if (ecPrecio && ecPrecio.value && ncPrecio && !ncPrecio._touched) ncPrecio.value = ecPrecio.value;
+
+  // Precio del grano propio del cultivo activo (nunca arrastrar precio de Soja a Maíz!)
+  if (ncPrecio) {
+    if (ncPrecio._cultivo && ncPrecio._cultivo !== cultKeyAct) ncPrecio._touched = false;
+    ncPrecio._cultivo = cultKeyAct;
+    if (!ncPrecio._touched) {
+      var pCrop = null, pSrc = '';
+      if (typeof window.amGetPrecioGranoSync === 'function') {
+        var pgObj = window.amGetPrecioGranoSync(cultivo);
+        if (pgObj && pgObj.disponible > 0) { pCrop = Math.round(pgObj.disponible); pSrc = pgObj.fuente || 'ref.'; }
+      }
+      if (!pCrop) {
+        var dbC = CULTIVO_DB[cultKeyAct];
+        pCrop = (dbC && dbC.precioRef) ? dbC.precioRef : 250;
+        pSrc = 'ref. ' + cultivo;
+      }
+      ncPrecio.value = pCrop;
+      var pBadge = document.getElementById('nc-precio-badge');
+      if (pBadge) pBadge.textContent = '← ' + cultivo + (pSrc ? ' (' + pSrc + ')' : '');
+    }
+  }
+
+  // Chip ENSO vivo en encabezado de Nutrición
+  var ensoBadge = document.getElementById('nc-lbl-enso-badge');
+  if (ensoBadge && typeof window.amEnsoGetOutlookCampania === 'function') {
+    var fechaRef = (ctxNut && ctxNut.fechaSiembra) || (lote && lote.data && lote.data.fechaSiembra) || '';
+    var ensoOut = window.amEnsoGetOutlookCampania(cultivo, fechaRef);
+    if (ensoOut && ensoOut.fase) {
+      ensoBadge.style.display = '';
+      var eCol = ensoOut.fase === 'nino' ? 'background:rgba(224,108,66,.18);color:#FBC2AD;border:1px solid rgba(224,108,66,.4)'
+        : ensoOut.fase === 'nina' ? 'background:rgba(74,138,196,.18);color:#B6DCFC;border:1px solid rgba(122,186,238,.4)'
+        : 'background:rgba(109,191,130,.15);color:#A8E6BB;border:1px solid rgba(109,191,130,.35)';
+      ensoBadge.style.cssText = 'font-size:.68rem;padding:.14rem .6rem;border-radius:999px;font-weight:700;' + eCol;
+      ensoBadge.textContent = (ensoOut.fase === 'nino' ? '🌧️ ' : ensoOut.fase === 'nina' ? '☀️ ' : '⚖️ ') + (ensoOut.label || ensoOut.fase) + (ensoOut.probabilidad ? ' ' + ensoOut.probabilidad + '%' : '');
+    } else {
+      ensoBadge.style.display = 'none';
+    }
+  }
 
   // Rendimiento objetivo desde panel de planificación — prioridad máxima, ejecuta último
   if (!ctxNut && lote && lote.data && lote.data.rendimientoObjetivo && ncRend && !ncRend._touched) {
@@ -849,7 +965,6 @@ window.ncPlanCalcular = async function() {
   var cultStr = ncCultStr();
   var cultKey = ncCultivoKey(cultStr);
 
-  // Si el cultivo cambió respecto al plan anterior, limpiar antes de recalcular
   if (window._ncPlanResultados && window._ncPlanResultados.__cultivo &&
       window._ncPlanResultados.__cultivo !== cultKey) {
     window._ncPlanResultados = null;
@@ -857,68 +972,79 @@ window.ncPlanCalcular = async function() {
     if (_ncRend) _ncRend._touched = false;
   }
 
-  var db      = CULTIVO_DB[cultKey];
-  if (!db) { alert('Cultivo no encontrado: ' + cultStr + '\nVerificá el cultivo seleccionado en el Dashboard.'); return; }
+  var db = CULTIVO_DB[cultKey];
+  if (!db) { alert('Cultivo no encontrado: ' + cultStr + '\nVerificá el cultivo seleccionado.'); return; }
 
-  var rendObj   = ncGf('nc-rend-obj') || ((db.rendR[0] + db.rendR[1]) / 2);
-  var precioG   = ncGf('nc-precio-grano') || 300;
-  var sup       = ncGf('nc-sup') || 100;
-  var Pg_kg     = precioG / 1000;
+  var rendObj = ncGf('nc-rend-obj') || ((db.rendR[0] + db.rendR[1]) / 2);
+  var precioG = ncGf('nc-precio-grano') || db.precioRef || 220;
+  var sup     = ncGf('nc-sup') || 100;
+  var Pg_kg   = precioG / 1000;
 
+  var fuentes = {
+    N: ncGetFuenteActiva('N'),
+    P: ncGetFuenteActiva('P'),
+    S: ncGetFuenteActiva('S'),
+    K: ncGetFuenteActiva('K'),
+  };
   var precios = {};
-  Object.keys(NC_FERTS).forEach(function(n) {
-    precios[n] = ncGf(NC_FERTS[n].idPrecio) || NC_FERTS[n].precioRef;
+  ['N', 'P', 'S', 'K'].forEach(function(n) {
+    precios[n] = ncGf(fuentes[n].idPrecio) || fuentes[n].precioRef;
   });
 
   ncRestaurarSgDatos();
   await ncHidratarPKZ();
   if (!ncTieneDatos(window._sueloDatos) && ncTieneDatos(window._sgDatos) && typeof sueloFusionar === 'function') sueloFusionar();
-  var sd        = window._sueloDatos || {};
-  var sueloKg   = ncSueloAkg(sd);
-  var mo        = sd.mo && sd.mo.valor != null ? sd.mo.valor : null;
-  var tienePLab = !!(sueloKg.P && sueloKg.P.valor != null);
-  var tieneKLab = !!(sueloKg.K && sueloKg.K.valor != null);
-  var fuenteP   = sueloKg.P ? (sueloKg.P.fuente || null) : (sd.p ? (sd.p.fuente || null) : null);
+  var sd         = window._sueloDatos || {};
+  var sueloKg    = ncSueloAkg(sd);
+  var mo         = sd.mo && sd.mo.valor != null ? sd.mo.valor : null;
+  var moEff      = mo != null ? (sd.mo.fuente === 'laboratorio' ? mo : Math.min(mo, 4.5)) : null;
+  var tienePLab  = !!(sueloKg.P && sueloKg.P.fuente === 'laboratorio');
+  var tieneKLab  = !!(sueloKg.K && sueloKg.K.fuente === 'laboratorio');
+  var fuenteP    = sueloKg.P ? (sueloKg.P.fuente || null) : (sd.p ? (sd.p.fuente || null) : null);
   var estrategia = window._ncEstrategia || 'productiva';
   var repCosecha = typeof window.ncGetReposicionUltimaCosecha === 'function' ? window.ncGetReposicionUltimaCosecha() : null;
   var creditoN_Antecesor = (!db.esFBN && repCosecha && repCosecha.creditoN_kgHa > 0) ? repCosecha.creditoN_kgHa : 0;
 
-  var nutList = ['N', 'P', 'S'];
-  if (sueloKg.K) nutList.push('K');
+  // Orden agronómico real: P → S → N → K → Zn (para descontar aportes cruzados de N del MAP/Sulf. Amonio y S del SPS!)
+  var nutOrder = ['P', 'S', 'N'];
+  if (sueloKg.K) nutOrder.push('K');
 
   var resultados = {};
   var costoTotal = 0;
+  var nAportadoCruzado = 0;
+  var nCruzadoDetalle = [];
+  var sAportadoPorP = 0;
 
-  nutList.forEach(function(nut) {
-    var fert = NC_FERTS[nut];
+  nutOrder.forEach(function(nut) {
+    var fert = fuentes[nut];
     if (!fert) return;
 
     var disponible = sueloKg[nut] ? sueloKg[nut].valor : null;
     var fuenteDisp = sueloKg[nut] ? sueloKg[nut].fuente : null;
     var efic = NC_EFIC[nut];
 
-    // Extracción real con el grano (kg nutriente/ha)
+    // Extracción real con el grano en kg nutriente ELEMENTAL / ha (consistente con reqBase y disponible)
     var extGrano = 0;
-    if      (nut === 'N') extGrano = db.ext.N    ? db.ext.N.grano    * rendObj : 0;
-    else if (nut === 'P') extGrano = db.ext.P2O5 ? db.ext.P2O5.grano * rendObj : 0;
-    else if (nut === 'K') extGrano = db.ext.K2O  ? db.ext.K2O.grano  * rendObj : 0;
-    else if (nut === 'S') extGrano = db.ext.S    ? db.ext.S.grano    * rendObj : 0;
+    if      (nut === 'N') extGrano = db.ext.N    ? db.ext.N.grano * rendObj : 0;
+    else if (nut === 'P') extGrano = db.ext.P2O5 ? (db.ext.P2O5.grano / FACTOR_P_A_P2O5) * rendObj : 0;
+    else if (nut === 'K') extGrano = db.ext.K2O  ? (db.ext.K2O.grano / FACTOR_K_A_K2O) * rendObj : 0;
+    else if (nut === 'S') extGrano = db.ext.S    ? db.ext.S.grano * rendObj : 0;
 
-    // Aportes naturales (mineralización / deposición)
+    // Aportes naturales (mineralización calibrada + crédito biológico antecesor)
     var aporteNat = 0;
-    if (nut === 'N') aporteNat = (mo ? mo * 20 : 40) + creditoN_Antecesor;
+    if (nut === 'N') aporteNat = (moEff != null ? moEff * 20 : 40) + creditoN_Antecesor;
     if (nut === 'S') aporteNat = 8;
 
-    // Requerimiento del cultivo (kg nutriente/ha)
-    var reqBase;
-    if      (nut === 'N') reqBase = (db.req.N || 0) * rendObj;
-    else if (nut === 'P') reqBase = (db.req.P || 0) * rendObj;
-    else if (nut === 'K') reqBase = (db.req.K || 0) * rendObj;
-    else if (nut === 'S') reqBase = extGrano;
+    // Requerimiento total del cultivo en kg nutriente ELEMENTAL / ha
+    var reqBase = (db.req[nut] || 0) * rendObj;
+    // Disponible efectivo incluye crédito biológico de antecesor en N y aportes cruzados previos
+    var dispEfectivo = disponible != null ? disponible : null;
+    if (nut === 'N' && dispEfectivo != null && creditoN_Antecesor > 0) dispEfectivo += creditoN_Antecesor;
 
-    var deficit = disponible != null ? Math.max(0, reqBase - disponible) : reqBase;
+    var deficit = dispEfectivo != null ? Math.max(0, reqBase - dispEfectivo) : reqBase;
+    if (nut === 'S' && sAportadoPorP > 0) deficit = Math.max(0, deficit - sAportadoPorP);
 
-    // Dosis óptima económica INTA (curvas cuadráticas)
+    // Dosis óptima económica INTA (curvas cuadráticas en kg nutriente elemental/ha)
     var dosisCurva = null, bcOpt = null;
     if (nut !== 'K' && db.curvas && db.curvas[nut]) {
       var Pf_kg = precios[nut] / 1000 / fert.fraccion;
@@ -927,107 +1053,194 @@ window.ncPlanCalcular = async function() {
       bcOpt      = opt.bc;
     }
 
-    // ── Cálculo de dosis según estrategia ───────────────
-    var dosisRec, suploExtra = null, campRecupera = null;
+    var dosisRec = 0, suploExtra = null, campRecupera = null, notaCruzada = '';
 
     if (estrategia === 'productiva') {
-      // Mínimo insumo: blend déficit + curva INTA
       if (nut === 'K') {
         dosisRec = deficit;
       } else if (dosisCurva !== null) {
         if (db.esFBN && nut === 'N') {
-          dosisRec = Math.min(deficit * 0.6, dosisCurva * 0.5, 40);
-        } else if (!tienePLab && nut === 'P') {
-          dosisRec = dosisCurva;
+          dosisRec = Math.min(deficit * 0.4, dosisCurva * 0.4, 20);
+        } else if (nut === 'P') {
+          // Si P de suelo está por debajo del umbral crítico (~20 ppm ≈ 50 kg/ha), ponderar déficit + curva óptima
+          var pPpm = sd.p && sd.p.valor != null ? sd.p.valor : null;
+          if (!tienePLab && pPpm == null) {
+            dosisRec = dosisCurva;
+          } else if (pPpm != null && pPpm >= 25) {
+            dosisRec = Math.min(dosisCurva * 0.5, extGrano * 0.6); // solo arrancador en suelos ricos
+          } else {
+            var pondP = tienePLab ? 0.5 : 0.35;
+            dosisRec = Math.max(extGrano * 0.5, pondP * deficit + (1 - pondP) * dosisCurva);
+          }
+        } else if (nut === 'S') {
+          // Respetar rentabilidad: nunca recomendar dosis masiva si B/C < 1.0
+          if (dosisCurva === 0 && (bcOpt == null || bcOpt < 1.0)) {
+            dosisRec = deficit > 10 ? Math.min(12, Math.round(deficit * 0.5)) : 0;
+          } else {
+            dosisRec = Math.min(Math.max(dosisCurva, Math.min(deficit, 18)), 25);
+          }
+          if (sAportadoPorP > 0) {
+            dosisRec = Math.max(0, dosisRec - sAportadoPorP);
+            notaCruzada = 'Descontados −' + sAportadoPorP + ' kg S/ha aportados por ' + fuentes.P.nombre;
+          }
         } else {
-          var pond = disponible != null ? 0.55 : 0.35;
-          dosisRec = pond * deficit + (1 - pond) * dosisCurva;
-          dosisRec = Math.max(deficit * 0.8, Math.min(dosisCurva * 1.2, dosisRec));
+          // N en gramíneas/oleaginosas no FBN
+          var pondN = dispEfectivo != null ? 0.55 : 0.35;
+          dosisRec = pondN * deficit + (1 - pondN) * dosisCurva;
+          dosisRec = Math.max(deficit * 0.75, Math.min(dosisCurva * 1.25, dosisRec));
         }
       } else {
         dosisRec = deficit;
       }
-
     } else if (estrategia === 'equilibrada') {
-      // Reponer lo que el grano exporta: balance neto ≈ 0
       if (db.esFBN && nut === 'N') {
-        dosisRec = Math.min(25, deficit * 0.4);
+        dosisRec = Math.min(15, deficit * 0.3);
       } else if (nut === 'P') {
-        // P no se pierde del sistema: reponer kg a kg lo exportado en grano (y última cosecha si se activó reposición)
-        var pisoP = (window._ncReposicionCosechaActiva && repCosecha && repCosecha.P2O5_kgHa > 0) ? Math.max(extGrano, repCosecha.P2O5_kgHa) : extGrano;
-        dosisRec = tienePLab ? Math.max(deficit, pisoP) : Math.max(dosisCurva || 0, pisoP);
+        var pisoP_elem = (window._ncReposicionCosechaActiva && repCosecha && repCosecha.P_kgHa > 0)
+          ? Math.max(extGrano, repCosecha.P_kgHa)
+          : extGrano;
+        dosisRec = Math.max(deficit, pisoP_elem);
       } else if (nut === 'K') {
         dosisRec = Math.max(deficit, extGrano);
+      } else if (nut === 'S') {
+        dosisRec = Math.max(0, extGrano / efic - sAportadoPorP);
+        if (sAportadoPorP > 0) notaCruzada = 'Descontados −' + sAportadoPorP + ' kg S/ha aportados por ' + fuentes.P.nombre;
       } else {
-        // N (no FBN) y S: considerar aportes naturales y eficiencia de aprovechamiento
-        var neceso = Math.max(0, extGrano - aporteNat);
-        dosisRec = neceso / efic;
-        if (disponible != null) dosisRec = Math.max(dosisRec, deficit);
+        // N reposición ajustada por eficiencia y crédito antecesor
+        var neceso = Math.max(0, reqBase - (dispEfectivo != null ? dispEfectivo : aporteNat));
+        dosisRec = Math.max(extGrano, neceso);
       }
-
     } else if (estrategia === 'regenerativa') {
-      // Excedente sobre equilibrio para recuperar el suelo gradualmente
-      var factorRegen = 1.3;
-      if (mo != null) {
-        if      (mo < 1.5) factorRegen = 1.55;
-        else if (mo < 2.5) factorRegen = 1.35;
-        else if (mo < 3.5) factorRegen = 1.20;
-        else               factorRegen = 1.10;
+      var factorRegen = 1.25;
+      if (moEff != null) {
+        if      (moEff < 1.8) factorRegen = 1.45;
+        else if (moEff < 2.8) factorRegen = 1.30;
+        else if (moEff < 3.8) factorRegen = 1.18;
+        else                  factorRegen = 1.10;
       }
-
-      // Base = equilibrada
       var baseEquil;
       if (db.esFBN && nut === 'N') {
-        baseEquil = Math.min(25, deficit * 0.4);
+        baseEquil = Math.min(15, deficit * 0.3);
       } else if (nut === 'P') {
-        baseEquil = tienePLab ? Math.max(deficit, extGrano) : (dosisCurva || extGrano);
+        baseEquil = Math.max(deficit, extGrano);
       } else if (nut === 'K') {
         baseEquil = Math.max(deficit, extGrano);
+      } else if (nut === 'S') {
+        baseEquil = Math.max(0, extGrano / efic - sAportadoPorP);
       } else {
-        var neces2 = Math.max(0, extGrano - aporteNat);
-        baseEquil = neces2 / efic;
-        if (disponible != null) baseEquil = Math.max(baseEquil, deficit);
+        baseEquil = Math.max(extGrano, Math.max(0, reqBase - (dispEfectivo != null ? dispEfectivo : aporteNat)));
       }
-
       suploExtra = Math.round(baseEquil * (factorRegen - 1));
       dosisRec   = baseEquil + suploExtra;
-
-      // Estimar campañas para alcanzar nivel objetivo
       if (disponible != null && NC_NIVEL_OBJ[nut]) {
         var sueloDef = Math.max(0, NC_NIVEL_OBJ[nut] - disponible);
         if (sueloDef > 0 && suploExtra > 0) {
-          // N/S: parte del excedente se pierde; P/K: queda todo en suelo
           var deposAnual = (nut === 'P' || nut === 'K') ? suploExtra : Math.round(suploExtra * (1 - efic));
           if (deposAnual > 0) {
             campRecupera = Math.ceil(sueloDef / deposAnual);
-            if (campRecupera > 25) campRecupera = null; // plazo demasiado largo
+            if (campRecupera > 25) campRecupera = null;
           }
         }
       }
     }
 
+    // Descontar en N el aporte cruzado de MAP/DAP/Sulfato de Amonio
+    if (nut === 'N' && nAportadoCruzado > 0 && dosisRec > 0) {
+      dosisRec = Math.max(0, dosisRec - nAportadoCruzado);
+      notaCruzada = 'Descontados −' + nAportadoCruzado + ' kg N/ha aportados por ' + nCruzadoDetalle.join(' + ');
+    }
+
     dosisRec = Math.max(0, Math.round(dosisRec || 0));
-    var kgFert = Math.round(dosisRec / fert.fraccion);
+    var kgFert = dosisRec > 0 ? Math.round(dosisRec / fert.fraccion) : 0;
     var costo  = (kgFert / 1000) * precios[nut];
     costoTotal += costo;
 
+    // Registrar aportes cruzados reales hacia los nutrientes siguientes
+    if (nut === 'P' && kgFert > 0) {
+      if (fert.fracN > 0) {
+        var nP = Math.round(kgFert * fert.fracN);
+        if (nP > 0) { nAportadoCruzado += nP; nCruzadoDetalle.push(fert.nombre.split(' ')[0] + ' (' + nP + ' kg N)'); }
+      }
+      if (fert.fracS > 0) sAportadoPorP += Math.round(kgFert * fert.fracS);
+    }
+    if (nut === 'S' && kgFert > 0 && fert.fracN > 0) {
+      var nS = Math.round(kgFert * fert.fracN);
+      if (nS > 0) { nAportadoCruzado += nS; nCruzadoDetalle.push(fert.nombre.split(' ')[0] + ' (' + nS + ' kg N)'); }
+    }
+
     resultados[nut] = {
-      disponible: disponible, fuenteDisp: fuenteDisp,
+      disponible: dispEfectivo != null ? Math.round(dispEfectivo) : null,
+      fuenteDisp: fuenteDisp,
       reqBase: Math.round(reqBase),
       extGrano: Math.round(extGrano),
       aporteNat: Math.round(aporteNat),
       deficit: Math.round(deficit),
-      dosisCurva: dosisCurva, bcOpt: bcOpt,
-      dosisRec: dosisRec, kgFert: kgFert, costo: costo,
+      dosisCurva: dosisCurva,
+      bcOpt: bcOpt,
+      dosisRec: dosisRec,
+      dosisP2O5: nut === 'P' ? Math.round(dosisRec * FACTOR_P_A_P2O5) : null,
+      kgFert: kgFert,
+      unidadProd: 'kg/ha',
+      costo: costo,
       fertNombre: fert.nombre,
-      suploExtra: suploExtra, campRecupera: campRecupera,
+      notaCruzada: notaCruzada,
+      suploExtra: suploExtra,
+      campRecupera: campRecupera,
     };
   });
 
-  window._ncPlanResultados = resultados;
-  window._ncPlanResultados.__cultivo = ncCultivoKey(cultStr);
-  ncRenderPlan(resultados, { cultStr, rendObj, precioG, sup, costoTotal, esFBN: db.esFBN, tienePLab, tieneKLab, fuenteP, estrategia, repCosecha: repCosecha, creditoN_Antecesor: creditoN_Antecesor, reposicionActiva: !!window._ncReposicionCosechaActiva });
+  // Evaluación automática de Zinc (Zn DTPA umbral crítico <= 1.2 ppm en Maíz / Trigo / Soja / Sorgo / Cebada)
+  var znVal = sd.zn && sd.zn.valor != null ? parseFloat(sd.zn.valor) : null;
+  if (znVal != null && isFinite(znVal) && znVal <= 1.2 && ['Maiz','Trigo','Soja','Sorgo','Cebada'].indexOf(cultKey) >= 0) {
+    var esCritZn = znVal <= 1.0;
+    var dosisZnProd = esCritZn ? 2.0 : 1.2; // L/ha de Quelato / Óxido Zn líquido (o mezcla arrancador)
+    var costoZn = esCritZn ? 14 : 9;
+    costoTotal += costoZn;
+    resultados.Zn = {
+      disponible: znVal,
+      fuenteDisp: sd.zn.fuente || 'estimado',
+      reqBase: 1.2,
+      extGrano: 0.4,
+      aporteNat: 0,
+      deficit: +(Math.max(0, 1.2 - znVal)).toFixed(2),
+      dosisCurva: null,
+      bcOpt: cultKey === 'Maiz' ? 4.2 : 2.6,
+      dosisRec: esCritZn ? 0.8 : 0.5,
+      kgFert: dosisZnProd,
+      unidadProd: 'L/ha',
+      costo: costoZn,
+      fertNombre: 'Zinc Quelatado / Óxido (foliar o semilla)',
+      notaCruzada: 'Umbral crítico DTPA ≤ 1.0–1.2 ppm en ' + cultStr + ' (respuesta esperada 5–8% en Maíz)',
+    };
+  }
+
+  // Reordenar claves para mostrar N, P, S, K, Zn prolijamente
+  var ordenado = {};
+  ['N', 'P', 'S', 'K', 'Zn'].forEach(function(k) { if (resultados[k]) ordenado[k] = resultados[k]; });
+  ordenado.__cultivo = cultKey;
+  window._ncPlanResultados = ordenado;
+
+  ncRenderPlan(ordenado, {
+    cultStr: cultStr, cultKey: cultKey, rendObj: rendObj, precioG: precioG, sup: sup,
+    costoTotal: costoTotal, esFBN: db.esFBN, tienePLab: tienePLab, tieneKLab: tieneKLab,
+    fuenteP: fuenteP, estrategia: estrategia, repCosecha: repCosecha,
+    creditoN_Antecesor: creditoN_Antecesor, reposicionActiva: !!window._ncReposicionCosechaActiva,
+    moCruda: mo, moCalibrada: mo != null && sd.mo && sd.mo.fuente !== 'laboratorio' && mo > 4.5
+  });
 };
+
+function ncFmtTotalProd(dosisHa, sup, unidad) {
+  var total = dosisHa * sup;
+  if (unidad === 'L/ha') return Math.round(total).toLocaleString('es-AR') + ' L';
+  if (total < 1000) return Math.round(total).toLocaleString('es-AR') + ' kg (' + (total / 1000).toFixed(2) + ' t)';
+  return (total / 1000).toFixed(1) + ' t (' + Math.round(total).toLocaleString('es-AR') + ' kg)';
+}
+
+function ncFmtCostoCampania(costoHa, sup) {
+  var tot = Math.round(costoHa * sup);
+  if (tot < 10000) return 'USD ' + tot.toLocaleString('es-AR');
+  return 'USD ' + (tot / 1000).toFixed(1) + 'k';
+}
 
 // ── RENDER PLAN ──────────────────────────────────────────
 function ncRenderPlan(res, ctx) {
@@ -1053,16 +1266,15 @@ function ncRenderPlan(res, ctx) {
       if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
     }
   } catch(_) {}
+
   var ph  = document.getElementById('nc-plan-placeholder');
   var out = document.getElementById('nc-plan-resultado');
   if (!out) return;
   if (ph) ph.style.display = 'none';
   out.style.display = '';
 
-  var nutColor = { N:'#3A7A4A', P:'#C8A255', S:'#8b6f47', K:'#2A5A8C' };
-  var nutEmoji = { N:'🌿', P:'⚗️', S:'🟡', K:'🧲' };
-
-  // Encabezado
+  var nutColor = { N:'#7EE09B', P:'#E8C56E', S:'#F2C96B', K:'#7ABAEE', Zn:'#C39DF5' };
+  var nutEmoji = { N:'🌿', P:'⚗️', S:'🟡', K:'🧲', Zn:'⚡' };
   var estrInfo = {
     productiva:   { ico: '🎯', lbl: 'PRODUCTIVA',   color: '#E8B84B' },
     equilibrada:  { ico: '⚖️', lbl: 'EQUILIBRADA',  color: '#7ABAEE' },
@@ -1070,156 +1282,140 @@ function ncRenderPlan(res, ctx) {
   };
   var ei = estrInfo[ctx.estrategia] || estrInfo.productiva;
 
-  var html = '<div style="background:linear-gradient(135deg,#0E2016,#1A3A25);border-radius:14px;padding:1.1rem 1.4rem;margin-bottom:1.1rem;border:1px solid rgba(109,191,130,.2)">';
+  // Encabezado ejecutivo con totales precisos (sin redondear a USD 2k en lotes chicos)
+  var html = '<div style="background:linear-gradient(135deg,#0E2016,#1A3A25);border-radius:14px;padding:1.1rem 1.4rem;margin-bottom:1rem;border:1px solid rgba(109,191,130,.28)">';
   html += '<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem">';
-  html += '<div style="font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(237,224,196,.75)">';
+  html += '<div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(237,224,196,.82)">';
   html += '📋 PLAN · ' + ctx.cultStr.toUpperCase() + ' · ' + ctx.rendObj + ' t/ha · USD ' + Math.round(ctx.precioG) + '/t grano</div>';
   html += '<span style="font-size:.64rem;font-weight:700;padding:.15rem .55rem;border-radius:20px;background:rgba(255,255,255,.1);color:' + ei.color + ';letter-spacing:.06em">' + ei.ico + ' ' + ei.lbl + '</span>';
   html += '</div>';
-  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem">';
-  html += '<div style="text-align:center;background:rgba(255,255,255,.09);padding:.7rem;border-radius:9px"><div style="font-size:1.3rem;font-weight:700;color:#6DBF82">USD ' + Math.round(ctx.costoTotal) + '/ha</div><div style="font-size:.62rem;color:rgba(237,224,196,.65);text-transform:uppercase;margin-top:.15rem">Costo total fertilización</div></div>';
-  html += '<div style="text-align:center;background:rgba(255,255,255,.09);padding:.7rem;border-radius:9px"><div style="font-size:1.3rem;font-weight:700;color:#E8B84B">USD ' + Math.round(ctx.costoTotal * ctx.sup / 1000) + 'k</div><div style="font-size:.62rem;color:rgba(237,224,196,.65);text-transform:uppercase;margin-top:.15rem">Campaña total (' + ctx.sup + ' ha)</div></div>';
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.65rem">';
+  html += '<div style="text-align:center;background:rgba(255,255,255,.08);padding:.72rem;border-radius:10px"><div style="font-size:1.35rem;font-weight:800;color:#7EE09B;font-family:\'DM Mono\',monospace">USD ' + Math.round(ctx.costoTotal) + '/ha</div><div style="font-size:.62rem;color:rgba(237,224,196,.68);text-transform:uppercase;margin-top:.15rem">Costo total fertilización</div></div>';
+  html += '<div style="text-align:center;background:rgba(255,255,255,.08);padding:.72rem;border-radius:10px"><div style="font-size:1.35rem;font-weight:800;color:#E8C56E;font-family:\'DM Mono\',monospace">' + ncFmtCostoCampania(ctx.costoTotal, ctx.sup) + '</div><div style="font-size:.62rem;color:rgba(237,224,196,.68);text-transform:uppercase;margin-top:.15rem">Inversión lote (' + ctx.sup + ' ha)</div></div>';
+  var eqGranoKg = ctx.precioG > 0 ? Math.round((ctx.costoTotal / ctx.precioG) * 1000) : 0;
+  html += '<div style="text-align:center;background:rgba(255,255,255,.08);padding:.72rem;border-radius:10px"><div style="font-size:1.35rem;font-weight:800;color:#9ED0F8;font-family:\'DM Mono\',monospace">' + eqGranoKg + ' kg/ha</div><div style="font-size:.62rem;color:rgba(237,224,196,.68);text-transform:uppercase;margin-top:.15rem">Equivalente en grano</div></div>';
   html += '</div></div>';
 
   if (ctx.repCosecha && (ctx.reposicionActiva || ctx.creditoN_Antecesor > 0)) {
     var _repPartes = [];
-    if (ctx.reposicionActiva && ctx.repCosecha.P2O5_kgHa > 0) _repPartes.push('reposición de P mínima <strong>' + ctx.repCosecha.P2O5_kgHa + ' kg P₂O₅/ha</strong> según extracción real de ' + ctx.repCosecha.cultivo + ' (' + ctx.repCosecha.rindeTha.toFixed(1) + ' t/ha)');
+    if (ctx.reposicionActiva && ctx.repCosecha.P2O5_kgHa > 0) _repPartes.push('reposición mínima de P <strong>' + ctx.repCosecha.P_kgHa + ' kg P/ha (' + ctx.repCosecha.P2O5_kgHa + ' kg P₂O₅)</strong> según cosecha de ' + ctx.repCosecha.cultivo);
     if (ctx.creditoN_Antecesor > 0) _repPartes.push('crédito biológico de <strong>+' + ctx.creditoN_Antecesor + ' kg N/ha</strong> por antecesor ' + ctx.repCosecha.cultivo);
-    html += '<div class="alert info" style="margin-bottom:.9rem"><span class="ai">🏁</span><div class="ac"><strong>Integración con última cosecha:</strong> Se incorporó ' + _repPartes.join(' y ') + '.</div></div>';
+    html += '<div class="alert info" style="margin-bottom:.75rem"><span class="ai">🏁</span><div class="ac"><strong>Integración con última cosecha:</strong> Se incorporó ' + _repPartes.join(' y ') + '.</div></div>';
   }
-
+  if (ctx.moCalibrada) {
+    html += '<div class="alert info" style="margin-bottom:.75rem"><span class="ai">🧪</span><div class="ac"><strong>Calibración MO SoilGrids:</strong> El satélite estima MO ' + ctx.moCruda.toFixed(1) + '% en superficie (0–5 cm); se acotó a 4.5% (90 kg N/ha) para no subestimar la necesidad de N en 0–20 cm.</div></div>';
+  }
   if (ctx.esFBN) {
-    html += '<div class="alert info" style="margin-bottom:.9rem"><span class="ai">💡</span><div class="ac"><strong>Soja — Fijación Biológica de N (FBN):</strong> Con inoculación de <em>Bradyrhizobium</em>, la soja cubre hasta el 80% de sus necesidades de N. La dosis de N indicada es para arranque o ambientes de alto potencial.</div></div>';
+    html += '<div class="alert info" style="margin-bottom:.75rem"><span class="ai">💡</span><div class="ac"><strong>Soja — Fijación Biológica de N (FBN):</strong> Con buena inoculación de <em>Bradyrhizobium</em> cubre ~70–80% del N; la dosis indicada es solo arranque si corresponde.</div></div>';
   }
 
+  // Plan Operativo de Momento y Forma de Aplicación (ENSO-aware)
+  var pasoSiembra = [];
+  var pasoRef = [];
+  if (res.P && res.P.kgFert > 0) pasoSiembra.push('<strong>' + res.P.fertNombre + ':</strong> ' + res.P.kgFert + ' kg/ha');
+  if (res.S && res.S.kgFert > 0) pasoSiembra.push('<strong>' + res.S.fertNombre + ':</strong> ' + res.S.kgFert + ' kg/ha');
+  if (res.K && res.K.kgFert > 0) pasoSiembra.push('<strong>' + res.K.fertNombre + ':</strong> ' + res.K.kgFert + ' kg/ha');
+  if (res.Zn && res.Zn.kgFert > 0) pasoSiembra.push('<strong>Zinc:</strong> ' + res.Zn.kgFert + ' L/ha (tratamiento semilla o foliar V3–V4)');
+  if (res.N && res.N.kgFert > 0) pasoRef.push('<strong>' + res.N.fertNombre + ':</strong> ' + res.N.kgFert + ' kg/ha');
+
+  if (pasoSiembra.length || pasoRef.length) {
+    var ensoOut = typeof window.amEnsoGetOutlookCampania === 'function' ? window.amEnsoGetOutlookCampania(ctx.cultStr, '') : null;
+    var tipEnsoN = (ensoOut && ensoOut.fase === 'nino')
+      ? '🌧️ En escenario <strong>El Niño</strong> conviene fraccionar el N (o aplicarlo en V5–V6) para minimizar pérdidas por lavado.'
+      : (ensoOut && ensoOut.fase === 'nina')
+        ? '☀️ En escenario <strong>La Niña</strong> asegurar incorporación temprana de N antes de lluvias previstas para evitar volatilización.'
+        : 'Aplicar incorporado o pre-lluvia (10–20 mm) para maximizar eficiencia de uso de N.';
+    var momentoN = ctx.cultKey === 'Trigo' || ctx.cultKey === 'Cebada' ? 'Macollaje (Z2.2–Z3.0)' : 'Refertilización V4–V6';
+    html += '<div class="nc-momentos-grid">';
+    html += '<div class="nc-momento-card"><div class="nc-momento-step">1️⃣ A la siembra · Banda lateral (5 cm al costado)</div>'
+      + '<div style="font-size:.78rem;color:#F4EFE4;line-height:1.5">' + (pasoSiembra.length ? pasoSiembra.join('<br>') : 'Sin fertilización de arranque requerida.') + '</div></div>';
+    html += '<div class="nc-momento-card"><div class="nc-momento-step">2️⃣ ' + momentoN + ' · Voleo / Incorporado</div>'
+      + '<div style="font-size:.78rem;color:#F4EFE4;line-height:1.5">' + (pasoRef.length ? pasoRef.join('<br>') + '<div style="font-size:.71rem;color:rgba(237,224,196,.68);margin-top:.35rem">' + tipEnsoN + '</div>' : 'Sin refertilización nitrogenada requerida.') + '</div></div>';
+    html += '</div>';
+  }
+
+  // Un solo aviso compacto de seguridad en siembra (reemplaza los 9 carteles amarillos repetitivos!)
   if (surcoEval && surcoEval.alerts && surcoEval.alerts.length && window.AM && window.AM.surcoGuardrails) {
-    html += window.AM.surcoGuardrails.renderAlerts(surcoEval.alerts, { compact: true });
+    html += window.AM.surcoGuardrails.renderAlerts(surcoEval.alerts, { compact: true, summaryMode: true });
   }
 
-  // Tarjetas por nutriente
-  html += '<div style="display:flex;flex-direction:column;gap:.65rem">';
-  ['N', 'P', 'S', 'K'].forEach(function(nut) {
+  // Tarjetas por nutriente (N, P, S, K, Zn)
+  html += '<div style="display:flex;flex-direction:column;gap:.7rem">';
+  ['N', 'P', 'S', 'K', 'Zn'].forEach(function(nut) {
     if (!res[nut]) return;
-    var r       = res[nut];
-    var color   = nutColor[nut] || '#C8A255';
-    var emoji   = nutEmoji[nut] || '🔹';
+    var r = res[nut];
+    var color = nutColor[nut] || '#E8C56E';
+    var emoji = nutEmoji[nut] || '🔹';
     var rentable = r.bcOpt != null && r.bcOpt >= 1.2;
-    var bc       = r.bcOpt != null ? r.bcOpt.toFixed(1) + ':1' : '—';
+    var bc = r.bcOpt != null ? r.bcOpt.toFixed(1) + ':1' : '—';
+    var uProd = r.unidadProd || 'kg/ha';
+    var fuenteBadge = r.fuenteDisp === 'laboratorio' ? ' 🔬' : (r.fuenteDisp ? ' 🌍' : '');
 
-    // Badge de fuente (lab, OpenLandMap, IDECOR, DB, SoilGrids)
-    var fuenteBadge = '';
-    var fd = r.fuenteDisp;
-    if (fd === 'laboratorio') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(74,140,92,.15);color:#1b5e35;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">🔬</span>';
-    } else if (fd === 'openlandmap' || fd === 'idecor+olm') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(42,110,58,.12);color:#2A6E3A;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">🌍 OLM</span>';
-    } else if (fd === 'idecor') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(26,90,140,.1);color:#1A5A8C;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">📍 IDECOR</span>';
-    } else if (fd === 'db-prov') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(90,122,58,.1);color:#5A7A3A;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">📍 Prov.</span>';
-    } else if (fd === 'db') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(122,92,58,.1);color:#7a5c3a;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">📚 DB</span>';
-    } else if (fd && fd !== 'estimado') {
-      fuenteBadge = '<span style="font-size:.58rem;font-weight:700;background:rgba(42,90,140,.1);color:#2A5A8C;padding:.04rem .28rem;border-radius:3px;margin-left:.25rem">🛰️</span>';
-    } else if (r.disponible != null) {
-      fuenteBadge = '<span style="font-size:.58rem;color:rgba(74,46,26,.35);margin-left:.25rem">~</span>';
-    }
-
-    var bdrColor = r.dosisRec === 0 ? 'rgba(74,140,92,.3)' : (rentable ? 'rgba(74,140,92,.18)' : 'rgba(200,162,85,.3)');
-    html += '<div class="nc-nut-card" style="background:#fff;border-radius:12px;padding:.9rem 1rem;border:1.5px solid ' + bdrColor + '">';
-    html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem">';
-    html += '<div style="font-weight:700;font-size:.9rem;color:' + color + '">' + emoji + ' ' + nut + ' — ' + r.fertNombre + '</div>';
-    if (r.dosisRec === 0) {
-      html += '<span style="font-size:.7rem;font-weight:700;background:rgba(74,140,92,.1);color:#1b5e35;padding:.18rem .55rem;border-radius:20px">✅ Sin déficit</span>';
+    html += '<div class="nc-nut-card" style="background:#fff;border-radius:12px;padding:.92rem 1.05rem;border:1.5px solid rgba(109,191,130,.28)">';
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.65rem">';
+    html += '<div style="font-weight:800;font-size:.93rem;color:' + color + '">' + emoji + ' ' + nut + ' — ' + r.fertNombre + '</div>';
+    if (r.dosisRec === 0 && r.kgFert === 0) {
+      html += '<span style="font-size:.7rem;font-weight:700;background:rgba(74,140,92,.18);color:#8EE8A8;padding:.18rem .58rem;border-radius:20px">✅ Sin déficit</span>';
     } else if (r.bcOpt != null) {
-      html += '<span style="font-size:.7rem;font-weight:700;background:' + (rentable ? 'rgba(74,140,92,.1)' : 'rgba(212,82,42,.1)') + ';color:' + (rentable ? '#1b5e35' : '#C0392B') + ';padding:.18rem .55rem;border-radius:20px">' + (rentable ? '✅ Rentable' : '⚠️ Sin margen') + '</span>';
+      html += '<span style="font-size:.7rem;font-weight:700;background:' + (rentable ? 'rgba(74,140,92,.2)' : 'rgba(212,82,42,.2)') + ';color:' + (rentable ? '#8EE8A8' : '#F6A08C') + ';padding:.18rem .58rem;border-radius:20px">' + (rentable ? '✅ Rentable' : '⚠️ Margen ajustado') + '</span>';
     }
     html += '</div>';
 
-    // KPIs — varían según estrategia
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:.42rem;margin-bottom:.5rem">';
-    var kpis;
-    if (ctx.estrategia === 'equilibrada') {
-      kpis = [
-        { lbl:'Disponible suelo',  val: r.disponible != null ? r.disponible + ' kg/ha' : '—', xtra: fuenteBadge },
-        { lbl:'Extracción grano',  val: r.extGrano + ' kg/ha',   clr: '#C0392B' },
-        { lbl:'Aporte natural',    val: r.aporteNat > 0 ? '+' + r.aporteNat + ' kg/ha' : '—', clr: '#1b5e35' },
-        { lbl:'Déficit actual',    val: r.deficit + ' kg/ha',    clr: r.deficit > 0 ? '#C0392B' : '#1b5e35' },
-        { lbl:'Dosis equilibrio',  val: r.dosisRec + ' kg/ha',   clr: color, bold: true },
-        { lbl:'Producto',          val: r.kgFert + ' kg/ha' },
-        { lbl:'Relación B/C',      val: bc,                      clr: r.bcOpt != null && r.bcOpt >= 1.2 ? '#1b5e35' : r.bcOpt != null && r.bcOpt < 1 ? '#C0392B' : '#C8A255' },
-        { lbl:'Costo',             val: 'USD ' + r.costo.toFixed(0) + '/ha' },
-      ];
-    } else if (ctx.estrategia === 'regenerativa') {
-      kpis = [
-        { lbl:'Disponible suelo',  val: r.disponible != null ? r.disponible + ' kg/ha' : '—', xtra: fuenteBadge },
-        { lbl:'Extracción grano',  val: r.extGrano + ' kg/ha',   clr: '#C0392B' },
-        { lbl:'Déficit actual',    val: r.deficit + ' kg/ha',    clr: r.deficit > 0 ? '#C0392B' : '#1b5e35' },
-        { lbl:'Base equilibrio',   val: (r.dosisRec - (r.suploExtra || 0)) + ' kg/ha' },
-        { lbl:'Extra recuperación',val: r.suploExtra != null ? '+' + r.suploExtra + ' kg/ha' : '—', clr: '#2A6E3A' },
-        { lbl:'Dosis total',       val: r.dosisRec + ' kg/ha',   clr: color, bold: true },
-        { lbl:'Producto',          val: r.kgFert + ' kg/ha' },
-        { lbl:'Costo',             val: 'USD ' + r.costo.toFixed(0) + '/ha' },
-      ];
-    } else {
-      kpis = [
-        { lbl:'Disponible suelo',  val: r.disponible != null ? r.disponible + ' kg/ha' : '—', xtra: fuenteBadge },
-        { lbl:'Requerimiento',     val: r.reqBase + ' kg/ha' },
-        { lbl:'Déficit real',      val: r.deficit + ' kg/ha',    clr: r.deficit > 0 ? '#C0392B' : '#1b5e35' },
-        { lbl:'Dosis óptima INTA', val: r.dosisCurva != null ? r.dosisCurva + ' kg/ha' : '—' },
-        { lbl:'Recomendación',     val: r.dosisRec + ' kg/ha',   clr: color, bold: true },
-        { lbl:'Producto',          val: r.kgFert + ' kg/ha' },
-        { lbl:'Relación B/C',      val: bc,                      clr: r.bcOpt != null && r.bcOpt >= 1.2 ? '#1b5e35' : r.bcOpt != null && r.bcOpt < 1 ? '#C0392B' : '#C8A255' },
-        { lbl:'Costo',             val: 'USD ' + r.costo.toFixed(0) + '/ha' },
-      ];
-    }
+    var recValTxt = nut === 'P'
+      ? (r.dosisRec + ' kg P (' + r.dosisP2O5 + ' P₂O₅)')
+      : nut === 'Zn'
+        ? (r.dosisRec + ' kg Zn/ha')
+        : (r.dosisRec + ' kg/ha');
+
+    var kpis = nut === 'Zn'
+      ? [
+          { lbl:'Zn suelo DTPA', val: r.disponible + ' ppm' + fuenteBadge, clr:'#F5D27E' },
+          { lbl:'Umbral crítico', val: '1.0–1.2 ppm' },
+          { lbl:'Recomendación', val: recValTxt, clr: color, bold: true },
+          { lbl:'Producto', val: r.kgFert + ' ' + uProd, bold: true },
+          { lbl:'Relación B/C est.', val: bc, clr:'#8EE8A8' },
+          { lbl:'Costo estimado', val: 'USD ' + Math.round(r.costo) + '/ha' }
+        ]
+      : [
+          { lbl:'Disponible suelo', val: r.disponible != null ? r.disponible + ' kg/ha' + fuenteBadge : '—' },
+          { lbl: ctx.estrategia === 'productiva' ? 'Requerimiento' : 'Extracción grano', val: (ctx.estrategia === 'productiva' ? r.reqBase : r.extGrano) + ' kg/ha' },
+          { lbl:'Déficit real', val: r.deficit + ' kg/ha', clr: r.deficit > 0 ? '#F58B7A' : '#8EE8A8' },
+          { lbl:'Óptima INTA', val: r.dosisCurva != null ? r.dosisCurva + ' kg/ha' : '—' },
+          { lbl:'Recomendación', val: recValTxt, clr: color, bold: true },
+          { lbl:'Producto', val: r.kgFert + ' ' + uProd, bold: true },
+          { lbl:'Relación B/C', val: bc, clr: r.bcOpt != null && r.bcOpt >= 1.2 ? '#8EE8A8' : r.bcOpt != null && r.bcOpt < 1 ? '#F58B7A' : '#E8C56E' },
+          { lbl:'Costo', val: 'USD ' + Math.round(r.costo) + '/ha' }
+        ];
+
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:.42rem;margin-bottom:.5rem">';
     kpis.forEach(function(kpi) {
-      html += '<div class="nc-kpi-cell" style="background:#f9f7f2;border-radius:7px;padding:.42rem .6rem;border:1px solid rgba(74,46,26,.09)">';
-      html += '<div class="nc-kpi-lbl" style="font-size:.63rem;text-transform:uppercase;letter-spacing:.04em;color:rgba(74,46,26,.52);margin-bottom:.12rem">' + kpi.lbl + (kpi.xtra || '') + '</div>';
-      html += '<div class="nc-kpi-val" style="font-size:.86rem;font-weight:' + (kpi.bold ? '700' : '600') + ';color:' + (kpi.clr || '#1A2A1A') + ';font-family:\'DM Mono\',monospace">' + kpi.val + '</div>';
+      html += '<div class="nc-kpi-cell" style="background:#f9f7f2;border-radius:8px;padding:.45rem .6rem;border:1px solid rgba(74,46,26,.09)">';
+      html += '<div class="nc-kpi-lbl" style="font-size:.61rem;text-transform:uppercase;letter-spacing:.04em;color:rgba(74,46,26,.52);margin-bottom:.12rem">' + kpi.lbl + '</div>';
+      html += '<div class="nc-kpi-val" style="font-size:.84rem;font-weight:' + (kpi.bold ? '800' : '600') + ';color:' + (kpi.clr || '#F4EFE4') + ';font-family:\'DM Mono\',monospace">' + kpi.val + '</div>';
       html += '</div>';
     });
     html += '</div>';
 
-    // Recuperación de suelo (solo regenerativa, si hay dato)
+    if (r.notaCruzada) {
+      html += '<div style="font-size:.71rem;color:#9CF2B5;padding:.34rem .6rem;background:rgba(42,122,74,.14);border:1px solid rgba(109,191,130,.3);border-radius:7px;margin-bottom:.42rem">✓ ' + r.notaCruzada + '</div>';
+    }
     if (ctx.estrategia === 'regenerativa' && r.suploExtra != null) {
       var recupTxt = r.campRecupera
         ? 'Con este excedente el suelo alcanza el nivel objetivo en ≈ <strong>' + r.campRecupera + ' campañas</strong>'
-        : (r.disponible != null ? 'El suelo ya está cerca del nivel objetivo' : 'Cargá análisis de suelo para estimar el plazo de recuperación');
-      html += '<div style="font-size:.7rem;color:#1b5e35;padding:.38rem .65rem;background:rgba(74,140,92,.06);border:1px solid rgba(74,140,92,.2);border-radius:7px;margin-bottom:.4rem">🌱 ' + recupTxt + '</div>';
+        : 'El suelo ya está próximo al nivel objetivo';
+      html += '<div style="font-size:.7rem;color:#9CF2B5;padding:.34rem .6rem;background:rgba(42,122,74,.12);border:1px solid rgba(109,191,130,.25);border-radius:7px;margin-bottom:.42rem">🌱 ' + recupTxt + '</div>';
     }
-
-    if (r.dosisRec > 0 && ctx.sup > 0) {
-      html += '<div class="nc-nut-foot" style="font-size:.71rem;color:rgba(74,46,26,.38);border-top:1px solid rgba(74,46,26,.07);padding-top:.38rem">';
-      html += 'Campaña (' + Math.round(ctx.sup) + ' ha): ' + Math.round(r.kgFert * ctx.sup / 1000) + ' t ' + r.fertNombre.split(' ')[0] + ' · USD ' + Math.round(r.costo * ctx.sup).toLocaleString('es-AR');
+    if (r.kgFert > 0 && ctx.sup > 0) {
+      html += '<div class="nc-nut-foot" style="font-size:.73rem;color:rgba(237,224,196,.72);border-top:1px solid rgba(237,224,196,.1);padding-top:.4rem">';
+      html += 'Lote (' + ctx.sup + ' ha): <strong>' + ncFmtTotalProd(r.kgFert, ctx.sup, uProd) + '</strong> de ' + r.fertNombre.split(' ')[0] + ' · <strong>USD ' + Math.round(r.costo * ctx.sup).toLocaleString('es-AR') + '</strong>';
       html += '</div>';
     }
-    html += '</div>'; // cierra tarjeta nutriente
+    html += '</div>';
   });
-  html += '</div>'; // cierra columna tarjetas
-
-  var fp = ctx.fuenteP;
-  if (!fp) {
-    html += '<div class="alert info" style="margin-top:.9rem"><span class="ai">💡</span><div class="ac"><strong>P sin datos de suelo:</strong> La recomendación de P se basó en la curva óptima económica (INTA). Ingresá el P disponible (ppm Bray I) en el módulo Suelo → Análisis de laboratorio para mayor precisión.</div></div>';
-  } else if (fp !== 'laboratorio') {
-    var nomFP = fp === 'openlandmap' ? 'OpenLandMap 250m' : fp === 'idecor' ? 'IDECOR Córdoba 90m' : fp === 'idecor+olm' ? 'IDECOR 90m + OLM 250m' : fp === 'db' ? 'DB regional (Fertilizar/INTA)' : fp;
-    html += '<div class="alert info" style="margin-top:.9rem"><span class="ai">🌍</span><div class="ac"><strong>P estimado — ' + nomFP + ':</strong> Precisión orientativa (±30-40% vs Bray local). Se usó el dato disponible de mayor resolución. Para fertilización de precisión, ingresá el P Bray I real en el panel de laboratorio.</div></div>';
-  }
-
-  var metodos = {
-    productiva:   'Déficit = requerimiento cultivo − disponible en suelo. Dosis óptima = curva respuesta cuadrática INTA. Recomendación pondera ambos enfoques. Calibrar con análisis local.',
-    equilibrada:  'Dosis equilibrio = extracción en grano − aportes naturales (mineralización/deposición). El exceso de P/K no se pierde del sistema: queda en suelo. Objetivo: balance neto ≈ 0 campaña a campaña.',
-    regenerativa: 'Base = dosis equilibrio. Excedente calculado según calidad del suelo (MO) para recuperar reservas en forma gradual. Plazo de recuperación estimado por acumulación anual neta en suelo.',
-  };
-  html += '<div class="nc-met-box" style="margin-top:.9rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">';
-  html += '📊 <strong>Metodología ' + (ctx.estrategia || 'productiva') + ':</strong> ' + (metodos[ctx.estrategia] || metodos.productiva);
   html += '</div>';
 
   out.innerHTML = html;
-  out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   ncRenderResolucionNutricion();
-
-  // Auto-actualizar el balance con los datos del plan recién calculado
   if (typeof window.ncBalanceCalcular === 'function') window.ncBalanceCalcular();
 }
 
@@ -1238,26 +1434,27 @@ window.ncBalanceCalcular = function() {
   var rastrojo = ncGv('nc-bn-rastrojo') || 'campo';
 
   var pr   = window._ncPlanResultados || {};
+  var fN = ncGetFuenteActiva('N');
+  var fP = ncGetFuenteActiva('P');
+  var fS = ncGetFuenteActiva('S');
   var fertN = pr.N ? (pr.N.kgFert || 0) : 0;
   var fertP = pr.P ? (pr.P.kgFert || 0) : 0;
   var fertS = pr.S ? (pr.S.kgFert || 0) : 0;
 
-  // Actualizar chip informativo con datos heredados del plan
   var infoEl = document.getElementById('nc-balance-plan-info');
   if (infoEl) {
     var partes = ['📐 Rend. objetivo: <strong>' + rend + ' t/ha</strong>'];
-    if (fertN > 0) partes.push('🌿 Urea: <strong>' + Math.round(fertN) + ' kg/ha</strong>');
-    if (fertP > 0) partes.push('⚗️ MAP: <strong>' + Math.round(fertP) + ' kg/ha</strong>');
-    if (fertS > 0) partes.push('🟡 SuMag: <strong>' + Math.round(fertS) + ' kg/ha</strong>');
+    if (fertN > 0) partes.push('🌿 ' + fN.nombre.split(' ')[0] + ': <strong>' + Math.round(fertN) + ' kg/ha</strong>');
+    if (fertP > 0) partes.push('⚗️ ' + fP.nombre.split(' ')[0] + ': <strong>' + Math.round(fertP) + ' kg/ha</strong>');
+    if (fertS > 0) partes.push('🟡 ' + fS.nombre.split(' ')[0] + ': <strong>' + Math.round(fertS) + ' kg/ha</strong>');
     infoEl.innerHTML = 'Datos del plan: ' + partes.join(' · ');
     infoEl.style.display = partes.length ? '' : 'none';
   }
 
-  // MO del suelo (para N mineralizable)
   var sd = window._sueloDatos || {};
   var mo = null;
-  if      (sd.mo && sd.mo.valor != null) mo = sd.mo.valor;
-  else if (window._sgDatos && window._sgDatos.soc) mo = window._sgDatos.soc * 1.724 / 10;
+  if      (sd.mo && sd.mo.valor != null) mo = sd.mo.fuente === 'laboratorio' ? sd.mo.valor : Math.min(sd.mo.valor, 4.5);
+  else if (window._sgDatos && window._sgDatos.soc) mo = Math.min(window._sgDatos.soc * 1.724 / 10, 4.5);
 
   var rastrojoQueda = rastrojo === 'campo';
   var ext = db.ext;
@@ -1267,16 +1464,15 @@ window.ncBalanceCalcular = function() {
   nutList.forEach(function(nut) {
     var datos = ext[nut];
     if (!datos) return;
-    var extrGrano     = datos.grano    * rend;
-    var extrRastrojo  = rastrojoQueda ? 0 : datos.rastrojo * rend;
-    var extrTotal     = extrGrano + extrRastrojo;
-    var efic          = nut === 'N' ? 0.65 : nut === 'P2O5' ? 0.25 : nut === 'K2O' ? 0.40 : 0.50;
-    var aporteFert    = 0;
-    if (nut === 'N')    aporteFert = fertN * NC_FERTS.N.fraccion * efic;
-    if (nut === 'P2O5') aporteFert = fertP * NC_FERTS.P.fraccion * efic;
-    if (nut === 'S')    aporteFert = fertS * NC_FERTS.S.fraccion * efic;
-    var aporteNat     = 0;
-    if (nut === 'N') aporteNat = mo ? mo * 20 : 40;
+    var extrGrano    = datos.grano * rend;
+    var extrRastrojo = rastrojoQueda ? 0 : datos.rastrojo * rend;
+    var extrTotal    = extrGrano + extrRastrojo;
+    var aporteFert   = 0;
+    if (nut === 'N')    aporteFert = (fertN * (fN.fracN || fN.fraccion) + fertP * (fP.fracN || 0) + fertS * (fS.fracN || 0)) * 0.65;
+    if (nut === 'P2O5') aporteFert = fertP * (fP.fracP2O5 || 0.52); // P no se lixivia: balance neto de masa en suelo
+    if (nut === 'S')    aporteFert = (fertS * (fS.fracS || fS.fraccion) + fertP * (fP.fracS || 0) + fertN * (fN.fracS || 0)) * 0.70;
+    var aporteNat    = 0;
+    if (nut === 'N') aporteNat = db.esFBN ? extrGrano * 0.70 : (mo ? mo * 20 : 40);
     if (nut === 'S') aporteNat = 8;
     var balNeto = aporteFert + aporteNat - extrTotal;
 
@@ -1422,5 +1618,7 @@ function ncRenderBalance(balance, recs, ctx) {
   window.ncActualizar       = ncActualizar;
   window.ncRenderSueloPanel = ncRenderSueloPanel;
   window.ncHidratarPKZ      = ncHidratarPKZ;
+  window.NC_FUENTES         = NC_FUENTES;
+  window.ncGetFuenteActiva  = ncGetFuenteActiva;
 
 })();

@@ -2025,3 +2025,115 @@ body.dl-en-modulo #mod-cultivares canvas {
     grid-template-columns: 1fr;
   }
 }
+
+/* ════════════════════════════════════════════════════════
+   Nutrición v2 (v243): Fuentes · Momentos · Cierre Dark Executive
+   ════════════════════════════════════════════════════════ */
+.nc-fuentes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.nc-fuente-row {
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(109, 191, 130, .18);
+  border-radius: 10px;
+  padding: .55rem .65rem;
+}
+.nc-fuente-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-bottom: .38rem;
+}
+.nc-fuente-inputs {
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  gap: .4rem;
+  align-items: center;
+}
+.nc-estr-chip {
+  padding: .38rem .78rem;
+  font-size: .76rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+  background: rgba(255, 255, 255, .055);
+  color: rgba(237, 224, 196, .78);
+  border: 1px solid rgba(237, 224, 196, .18);
+  transition: all .15s ease;
+}
+.nc-estr-chip:hover {
+  background: rgba(109, 191, 130, .14);
+  color: #FFF;
+}
+.nc-estr-chip.active {
+  background: rgba(42, 122, 74, .28);
+  border-color: #6DBF82;
+  color: #B4F2C6;
+  font-weight: 800;
+}
+.nc-momentos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+  margin: .85rem 0 1rem;
+}
+.nc-momento-card {
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(109, 191, 130, .24);
+  border-radius: 12px;
+  padding: .8rem .95rem;
+}
+.nc-momento-step {
+  font-size: .62rem;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: #8EE8A8;
+  font-weight: 800;
+  margin-bottom: .25rem;
+}
+.nc-res-btn {
+  padding: .58rem .8rem;
+  border-radius: 10px;
+  font-size: .78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .07);
+  color: #F4EFE4;
+  border: 1px solid rgba(237, 224, 196, .2);
+  transition: all .15s ease;
+}
+.nc-res-btn:hover {
+  background: rgba(109, 191, 130, .18);
+  border-color: rgba(109, 191, 130, .48);
+}
+.nc-res-btn.primary {
+  background: linear-gradient(135deg, #1E5B36, #2E7D4A);
+  border-color: rgba(109, 191, 130, .55);
+  color: #FFF;
+}
+.nc-met-details {
+  margin-top: 1.4rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(237, 224, 196, .14);
+  padding: .75rem 1rem;
+  font-size: .75rem;
+  color: rgba(237, 224, 196, .72);
+}
+.nc-met-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #A8E6BB;
+  user-select: none;
+}
+@media (max-width: 720px) {
+  .nc-fuentes-grid,
+  .nc-momentos-grid {
+    grid-template-columns: 1fr;
+  }
+}

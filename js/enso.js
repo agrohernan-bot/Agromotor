@@ -215,7 +215,20 @@ function ensoSeleccionarTemporada(fechaIso, offsetMeses) {
   if (isNaN(base.getTime())) base = new Date();
   base.setMonth(base.getMonth() + (offsetMeses || 0));
   var rows = prob.rows.slice().sort(function(a,b) { return monthDiff(a, base) - monthDiff(b, base); });
-  return rows[0] || prob.rows[0];
+  var best = rows[0] || prob.rows[0];
+  // Si la fecha objetivo cae fuera del horizonte NOAA (> 2 meses), emparejar por mes calendario del período crítico
+  if (best && monthDiff(best, base) > 2) {
+    var targetMonth = base.getMonth() + 1;
+    var calDist = function(m) {
+      var d = Math.abs(m - targetMonth);
+      return Math.min(d, 12 - d);
+    };
+    var byCal = prob.rows.slice().sort(function(a, b) {
+      return calDist(a.centralMonth || 1) - calDist(b.centralMonth || 1);
+    });
+    if (byCal[0] && calDist(byCal[0].centralMonth || 1) <= 1) return byCal[0];
+  }
+  return best;
 }
 
 function ensoPeriodoCriticoOffset(cultivo) {

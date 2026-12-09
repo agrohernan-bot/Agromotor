@@ -1713,3 +1713,107 @@ test('Cultivares v2 (v242): Decision Engine sin NaN, Match ENSO/Agua/Malezas, Mi
   assert.ok(cssSrc.includes('body.dl-en-modulo #mod-cultivares') && cssSrc.includes('.cv-rank-grid'));
   assert.ok(saved >= 3);
 });
+
+test('Nutricion v2 (v243): tablas INTA kg/t, P2O5/P exacto, descuento N del MAP, Zinc automatico, sin Drive ID y ENSO critico', async () => {
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', style: {}, dataset: {},
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, toggle(c,f){ if(f)this._s.add(c); else this._s.delete(c); }, contains(c){return this._s.has(c);} },
+        scrollIntoView() {}, focus() {}, select() {}
+      };
+    }
+    return els[id];
+  };
+
+  const lote = {
+    id: 'coco-nut',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      planificacionSiembra: { verano: { cultivo: 'Maíz', rendimientoObjetivo: 8.9 } },
+      ultimaCosecha: { cultivo: 'Soja', rindeTha: 4.2, extraccionNpk: { P_kgHa: 25.2, N_kgHa: 84, S_kgHa: 16.8, K_kgHa: 76 } }
+    }
+  };
+  let otPayload = null;
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite, Promise,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => {},
+    amGetPrecioGranoSync: (c) => ({ disponible: c === 'Maíz' ? 195 : 295, fuente: 'MAGyP' }),
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 90, temporada: 'Dic-Ene-Feb' }),
+    amOTAbrirModal: (p) => { otPayload = p; },
+    amToast: () => {},
+    _sueloDatos: {
+      ph: { valor: 5.6, fuente: 'soilgrids' },
+      mo: { valor: 7.26, fuente: 'soilgrids' },
+      da: { valor: 1.37, fuente: 'soilgrids' },
+      p:  { valor: 18.0, fuente: 'db' },
+      k:  { valor: 195.0, fuente: 'db' },
+      zn: { valor: 1.0, fuente: 'db' },
+    },
+    document: { getElementById: getEl, querySelectorAll: () => [] },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/surco-guardrails.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/nutricion.js'), 'utf8'), ctx);
+
+  // 1. Tablas reales kg/t (no 120/22/8 por hectárea)
+  assert.equal(ctx.CULTIVO_DB.Maiz.ext.N.grano, 15);
+  assert.equal(ctx.CULTIVO_DB.Maiz.ext.P2O5.grano, 7.5);
+  assert.equal(ctx.CULTIVO_DB.Maiz.ext.S.grano, 1.5);
+
+  // 2. Precio heredado propio del cultivo activo (Maíz = 195, NO 290 de Soja)
+  getEl('nc-fuente-n').value = 'urea';
+  getEl('nc-fuente-p').value = 'map';
+  getEl('nc-fuente-s').value = 'yeso';
+  getEl('nc-fuente-k').value = 'kcl';
+  ctx.ncActualizar();
+  assert.equal(Number(getEl('nc-precio-grano').value), 195);
+
+  // 3. Ejecutar plan completo en escenario El Coco (11.1 ha, Maíz 8.9 t/ha)
+  getEl('nc-rend-obj').value = '8.9';
+  getEl('nc-sup').value = '11.1';
+  await ctx.ncPlanCalcular();
+
+  const res = ctx._ncPlanResultados;
+  assert.ok(res && res.P && res.N && res.S && res.Zn, 'Debe calcular N, P, S y activar Zn con Zn=1.0 ppm');
+  // P elemental -> MAP usa 22.7% P (52% P2O5), nunca 52% P
+  assert.ok(Math.abs(res.P.kgFert - Math.round(res.P.dosisP2O5 / 0.52)) <= 2, 'MAP debe calcularse con P2O5/0.52');
+  // Descuento automático del 11% N aportado por MAP
+  assert.ok(res.N.notaCruzada.includes('MAP'), 'N debe descontar el aporte cruzado de N del MAP');
+  // Azufre razonable (nunca 191 kg/ha de SuMag)
+  assert.ok(res.S.dosisRec <= 25, 'Dosis de S en Maíz 8.9 t/ha debe ser agronómicamente realista');
+  // HTML renderizado sin Drive ID, sin "0 t", sin "USD 2k" y con 1 solo bloque de seguridad
+  const htmlPlan = getEl('nc-plan-resultado').innerHTML;
+  assert.ok(!htmlPlan.includes('Drive:'), 'Nunca exponer ID privado de Google Drive');
+  assert.ok(!htmlPlan.includes('0 t MAP'), 'Lotes chicos deben mostrar kg reales, no 0 t');
+  assert.ok(htmlPlan.includes('1️⃣ A la siembra') && htmlPlan.includes('2️⃣ Refertilización'));
+  // OT de fertilización funciona con resultados en formato Objeto
+  ctx.ncEmitirOTFert();
+  assert.ok(otPayload && otPayload.productos.length >= 3, 'ncEmitirOTFert debe abrir OT con los productos del plan');
+
+  // 4. ENSO crítico para Maíz sembrado oct 2027 no cae en Jun-Jul-Ago
+  const enso = require(path.join(ROOT, 'js/enso.js'));
+  const oldLs = global.localStorage;
+  global.localStorage = makeStorage();
+  global.localStorage.setItem('am_enso_probabilidades_v1', JSON.stringify({
+    ts: Date.now(), issued: 'Sep 2026',
+    rows: [
+      { season:'OND', label:'Oct-Nov-Dic', year:2026, centralMonth:11, nina:0, neutro:0, nino:100, dominante:'nino', confianza:100 },
+      { season:'DJF', label:'Dic-Ene-Feb', year:2027, centralMonth:1,  nina:0, neutro:0, nino:100, dominante:'nino', confianza:100 },
+      { season:'MJJ', label:'May-Jun-Jul', year:2027, centralMonth:6,  nina:20, neutro:61, nino:19, dominante:'neutro', confianza:61 },
+    ]
+  }));
+  try {
+    const outEnso = enso.ensoGetOutlookCampania ? enso.ensoGetOutlookCampania('Maíz', '2027-10-08') : null;
+    if (outEnso) assert.equal(outEnso.season, 'DJF', 'Período crítico de Maíz oct 2027 debe emparejar Dic-Ene-Feb, no invierno');
+  } finally {
+    global.localStorage = oldLs;
+  }
+});
