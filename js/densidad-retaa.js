@@ -182,22 +182,34 @@
     var srData = tend.map(function (t) { return t.subregion; });
     var dashed = resultado.densidad.fuente !== '◉';
     if (_chartInst) { _chartInst.destroy(); _chartInst = null; }
+    var darkExec = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
+    var tickClr = darkExec ? 'rgba(237,224,196,.74)' : '#555';
+    var gridClr = darkExec ? 'rgba(109,191,130,.12)' : 'rgba(0,0,0,.05)';
     _chartInst = new Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
         labels: labels,
         datasets: [
-          { label: 'Nacional', data: nacData, borderColor: '#c0762e', backgroundColor: 'rgba(192,118,46,.12)', borderWidth: 2, pointRadius: 3, tension: .3 },
-          { label: resultado.subregion.nombre, data: srData, borderColor: '#1b5e35', backgroundColor: 'rgba(27,94,53,.12)', borderWidth: 2, pointRadius: 3, tension: .3, borderDash: dashed ? [5, 3] : [] }
+          { label: 'Nacional', data: nacData, borderColor: '#E8B84B', backgroundColor: 'rgba(232,184,75,.14)', borderWidth: 2, pointRadius: 3, tension: .3 },
+          { label: resultado.subregion.nombre, data: srData, borderColor: darkExec ? '#6DBF82' : '#1b5e35', backgroundColor: darkExec ? 'rgba(109,191,130,.16)' : 'rgba(27,94,53,.12)', borderWidth: 2.2, pointRadius: 3.5, tension: .3, borderDash: dashed ? [5, 3] : [] }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { position: 'top', labels: { font: { size: 10 }, boxWidth: 14 } },
-          tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + (c.raw != null ? c.raw : '—') + ' ' + resultado.unidad; } } } },
+        plugins: {
+          legend: { position: 'top', labels: { font: { size: 10 }, boxWidth: 14, color: tickClr } },
+          tooltip: {
+            backgroundColor: darkExec ? 'rgba(11,25,17,.96)' : 'rgba(255,255,255,.96)',
+            titleColor: darkExec ? '#F4EFE4' : '#1c1208',
+            bodyColor: darkExec ? 'rgba(237,224,196,.88)' : '#333',
+            borderColor: darkExec ? 'rgba(109,191,130,.32)' : 'rgba(0,0,0,.1)',
+            borderWidth: 1,
+            callbacks: { label: function (c) { return c.dataset.label + ': ' + (c.raw != null ? c.raw : '—') + ' ' + resultado.unidad; } }
+          }
+        },
         scales: {
-          x: { grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 9 } } },
-          y: { grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 9 } }, title: { display: true, text: resultado.unidad, font: { size: 9 } } }
+          x: { grid: { color: gridClr }, ticks: { font: { size: 9 }, color: tickClr } },
+          y: { grid: { color: gridClr }, ticks: { font: { size: 9 }, color: tickClr }, title: { display: true, text: resultado.unidad, font: { size: 9 }, color: tickClr } }
         }
       }
     });

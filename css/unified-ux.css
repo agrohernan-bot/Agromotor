@@ -122,6 +122,7 @@ body.dl-en-modulo main {
 body.dl-en-modulo .module-panel.active:not(#mod-lotes) {
   margin: .65rem 1.25rem 1.5rem;
   padding: 1.35rem 1.4rem 1.8rem;
+  scroll-margin-top: 76px;
   background: linear-gradient(180deg, rgba(16, 36, 24, .74) 0%, rgba(12, 27, 18, .86) 100%);
   border: 1px solid rgba(109, 191, 130, .2);
   border-radius: 18px;
@@ -1491,4 +1492,536 @@ body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulveriz
 }
 body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :not(button)[style*="color:#C0392B"] {
   color: #F58B7A !important;
+}
+
+/* ════════════════════════════════════════════════════════
+   Cultivares v2 (v242): Decision Engine Dark Executive
+   ════════════════════════════════════════════════════════ */
+body.dl-en-modulo #mod-cultivares {
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-cultivares .card {
+  background: var(--am-exec-card) !important;
+  border: 1px solid var(--am-exec-border) !important;
+  color: var(--am-exec-ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+body.dl-en-modulo #mod-cultivares .card-title {
+  color: var(--am-exec-ink) !important;
+}
+body.dl-en-modulo #mod-cultivares label {
+  color: var(--am-exec-muted);
+}
+body.dl-en-modulo #mod-cultivares :is(select, input[type="number"], input[type="text"], input[type="date"], textarea) {
+  background-color: rgba(8, 20, 13, .92) !important;
+  color: var(--am-exec-ink) !important;
+  border-color: rgba(109, 191, 130, .3) !important;
+  color-scheme: dark;
+}
+body.dl-en-modulo #mod-cultivares select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23A8E6BB' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+}
+body.dl-en-modulo #mod-cultivares .alert.ok {
+  background: rgba(42, 122, 74, .18);
+  border-color: #6DBF82;
+  color: #C4F0D0;
+}
+body.dl-en-modulo #mod-cultivares .alert.warn {
+  background: rgba(184, 122, 32, .18);
+  border-color: #E8B84B;
+  color: #F7DF9F;
+}
+body.dl-en-modulo #mod-cultivares .alert.info {
+  background: rgba(58, 122, 184, .16);
+  border-color: #6EAEE6;
+  color: #C4E2FC;
+}
+body.dl-en-modulo #mod-cultivares canvas {
+  background: rgba(7, 17, 11, .58);
+  border-radius: 10px;
+}
+
+/* Franja de contexto superior full-width */
+.cv-ctx-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(155px, 190px) 1fr;
+  gap: .85rem;
+  align-items: end;
+}
+.cv-ctx-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  align-items: center;
+}
+.cv-ctx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  padding: .44rem .72rem;
+  border-radius: 10px;
+  font-size: .76rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(109, 191, 130, .24);
+  color: #F4EFE4;
+  line-height: 1.25;
+}
+.cv-ctx-pill-sub {
+  display: block;
+  font-size: .65rem;
+  font-weight: 500;
+  color: rgba(237, 224, 196, .62);
+}
+.cv-ctx-pill.is-warn {
+  background: rgba(212, 132, 42, .16);
+  border-color: rgba(232, 184, 75, .45);
+  color: #F7DF9F;
+}
+.cv-ctx-pill.is-enso-nino {
+  background: rgba(224, 108, 66, .16);
+  border-color: rgba(224, 108, 66, .45);
+  color: #FBC2AD;
+}
+.cv-ctx-pill.is-enso-nina {
+  background: rgba(74, 138, 196, .18);
+  border-color: rgba(122, 186, 238, .45);
+  color: #B6DCFC;
+}
+.cv-ctx-pill.is-enso-neutro {
+  background: rgba(109, 191, 130, .14);
+  border-color: rgba(109, 191, 130, .38);
+  color: #B4ECC4;
+}
+
+/* Fila 2: GM + Ventana a la izquierda, Estrategia activa a la derecha */
+.cv-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.cv-gm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .28rem .72rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(109, 191, 130, .28);
+  color: #EDE0C4;
+}
+.cv-gm-chip.is-opt {
+  background: linear-gradient(135deg, #1F6037, #2E7D4A);
+  border-color: #6DBF82;
+  color: #FFF;
+}
+.cv-win-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem;
+  margin-top: .7rem;
+}
+.cv-win-box {
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(109, 191, 130, .2);
+  border-radius: 10px;
+  padding: .62rem .78rem;
+}
+.cv-win-lbl {
+  font-size: .62rem;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: rgba(237, 224, 196, .58);
+  font-weight: 700;
+}
+.cv-win-val {
+  font-size: .92rem;
+  font-weight: 700;
+  color: #F4EFE4;
+  margin-top: .16rem;
+}
+.cv-win-sub {
+  font-size: .69rem;
+  color: rgba(237, 224, 196, .66);
+  margin-top: .12rem;
+}
+
+/* Estrategia activa (1 o 2 cultivares en Mix) */
+.cv-strat-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .6rem .75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(109, 191, 130, .24);
+  margin-bottom: .5rem;
+}
+.cv-strat-slot.is-primary {
+  background: rgba(42, 122, 74, .16);
+  border-color: rgba(109, 191, 130, .46);
+}
+.cv-strat-pct {
+  font-family: 'DM Mono', monospace;
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .18rem .5rem;
+  border-radius: 999px;
+  background: rgba(109, 191, 130, .2);
+  color: #9EE8B4;
+}
+
+/* Barra de filtros interactiva del Ranking */
+.cv-filters-bar {
+  display: flex;
+  flex-direction: column;
+  gap: .62rem;
+  padding: .75rem .9rem;
+  border-radius: 12px;
+  background: rgba(8, 20, 13, .62);
+  border: 1px solid rgba(109, 191, 130, .2);
+  margin-bottom: .95rem;
+}
+.cv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.cv-filter-lbl {
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(237, 224, 196, .52);
+  min-width: 68px;
+}
+.cv-chip {
+  padding: .3rem .68rem;
+  border-radius: 999px;
+  font-size: .73rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .055);
+  color: rgba(237, 224, 196, .82);
+  border: 1px solid rgba(237, 224, 196, .16);
+  transition: all .15s ease;
+}
+.cv-chip:hover {
+  background: rgba(109, 191, 130, .14);
+  border-color: rgba(109, 191, 130, .4);
+  color: #FFF;
+}
+.cv-chip.active {
+  background: rgba(42, 122, 74, .28);
+  border-color: #6DBF82;
+  color: #B4F2C6;
+}
+.cv-search-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(160px, 210px) auto;
+  gap: .55rem;
+  align-items: center;
+}
+.cv-toggle-gm {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  font-size: .74rem;
+  color: rgba(237, 224, 196, .78);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Grid de tarjetas de cultivares */
+.cv-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+}
+.cv-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 14px;
+  padding: .95rem 1.05rem;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(109, 191, 130, .2);
+  transition: border-color .16s ease, transform .16s ease, background .16s ease;
+}
+.cv-card:hover {
+  border-color: rgba(109, 191, 130, .45);
+  background: rgba(255, 255, 255, .058);
+}
+.cv-card.is-dest {
+  border-color: rgba(232, 197, 110, .42);
+  background: linear-gradient(160deg, rgba(232, 197, 110, .065) 0%, rgba(255, 255, 255, .035) 100%);
+}
+.cv-card.is-elegido {
+  border: 1.5px solid #6DBF82;
+  background: linear-gradient(160deg, rgba(42, 122, 74, .2) 0%, rgba(16, 36, 24, .82) 100%);
+}
+.cv-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-bottom: .5rem;
+}
+.cv-card-name {
+  font-weight: 800;
+  font-size: .96rem;
+  color: #F4EFE4;
+  line-height: 1.2;
+}
+.cv-card-meta {
+  font-size: .73rem;
+  color: rgba(237, 224, 196, .68);
+  margin-top: .16rem;
+}
+.cv-score-box {
+  text-align: right;
+  flex-shrink: 0;
+}
+.cv-match-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .18rem .52rem;
+  border-radius: 999px;
+  font-family: 'DM Mono', monospace;
+  font-size: .74rem;
+  font-weight: 800;
+  background: rgba(109, 191, 130, .18);
+  border: 1px solid rgba(109, 191, 130, .44);
+  color: #8EE8A8;
+}
+.cv-match-pill.mid {
+  background: rgba(232, 184, 75, .16);
+  border-color: rgba(232, 184, 75, .42);
+  color: #F5D27E;
+}
+.cv-rinde-est {
+  font-family: 'DM Mono', monospace;
+  font-size: .82rem;
+  font-weight: 700;
+  color: #F4EFE4;
+  margin-top: .22rem;
+}
+.cv-rinde-sub {
+  font-size: .64rem;
+  color: rgba(237, 224, 196, .55);
+}
+.cv-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .09);
+  overflow: hidden;
+  margin: .38rem 0 .55rem;
+}
+.cv-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2D7A4A, #6DBF82);
+}
+.cv-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-bottom: .45rem;
+  font-size: .7rem;
+}
+.cv-tag {
+  padding: .14rem .48rem;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(237, 224, 196, .12);
+  color: rgba(237, 224, 196, .84);
+  font-weight: 600;
+}
+.cv-tag.is-weed {
+  background: rgba(42, 122, 74, .22);
+  border-color: rgba(109, 191, 130, .48);
+  color: #9CF2B5;
+}
+.cv-tag.is-spiro {
+  background: rgba(122, 186, 238, .16);
+  border-color: rgba(122, 186, 238, .42);
+  color: #A8D6FA;
+}
+.cv-tag.is-gc {
+  background: rgba(232, 197, 110, .16);
+  border-color: rgba(232, 197, 110, .42);
+  color: #F4D694;
+}
+.cv-card-nota {
+  font-size: .74rem;
+  color: rgba(237, 224, 196, .7);
+  line-height: 1.42;
+  margin-bottom: .6rem;
+}
+.cv-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding-top: .55rem;
+  border-top: 1px solid rgba(237, 224, 196, .1);
+}
+.cv-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .36rem .72rem;
+  border-radius: 8px;
+  font-size: .73rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(237, 224, 196, .18);
+  background: rgba(255, 255, 255, .06);
+  color: #EDE0C4;
+  transition: all .14s ease;
+}
+.cv-act-btn:hover {
+  background: rgba(255, 255, 255, .12);
+}
+.cv-act-btn.primary {
+  background: linear-gradient(135deg, #2A6D4E, #1E4D2B);
+  border-color: rgba(109, 191, 130, .5);
+  color: #FFF;
+}
+.cv-act-btn.primary.active {
+  background: #14532d;
+  border-color: #6DBF82;
+}
+.cv-act-btn.comp.active {
+  background: rgba(58, 122, 184, .34);
+  border-color: #7ABAEE;
+  color: #FFF;
+}
+
+/* Planificador Único de Densidad, Sembradora y Bolsas */
+.cv-seed-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+.cv-seed-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+  margin-bottom: .8rem;
+}
+.cv-seed-kpi {
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(109, 191, 130, .2);
+  border-radius: 10px;
+  padding: .58rem .65rem;
+  text-align: center;
+}
+.cv-seed-kpi.accent {
+  background: rgba(42, 122, 74, .16);
+  border-color: rgba(109, 191, 130, .42);
+}
+.cv-seed-kpi-lbl {
+  font-size: .6rem;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: rgba(237, 224, 196, .58);
+  font-weight: 700;
+}
+.cv-seed-kpi-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #F4EFE4;
+  line-height: 1.15;
+  margin-top: .14rem;
+}
+.cv-seed-kpi.accent .cv-seed-kpi-val {
+  color: #8EE8A8;
+}
+.cv-seed-kpi-sub {
+  font-size: .64rem;
+  color: rgba(237, 224, 196, .62);
+  margin-top: .12rem;
+}
+.cv-seed-inputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+  margin: .75rem 0;
+}
+.cv-seed-outputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+  margin-top: .65rem;
+}
+.cv-seed-out {
+  background: rgba(8, 20, 13, .72);
+  border: 1px solid rgba(109, 191, 130, .26);
+  border-radius: 10px;
+  padding: .62rem .72rem;
+}
+.cv-seed-out.gold {
+  border-color: rgba(232, 197, 110, .4);
+  background: rgba(232, 197, 110, .08);
+}
+
+/* Comparador 2-3x Dark Executive */
+.cv-comp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .8rem;
+}
+.cv-comp-tbl th {
+  padding: .55rem .7rem;
+  font-size: .66rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #A8E6BB;
+  background: rgba(109, 191, 130, .1);
+  border-bottom: 1px solid rgba(109, 191, 130, .24);
+}
+.cv-comp-tbl td {
+  padding: .56rem .7rem;
+  border-bottom: 1px solid rgba(237, 224, 196, .09);
+  color: #F4EFE4;
+}
+.cv-comp-best {
+  background: rgba(42, 122, 74, .2);
+  color: #9CF2B5 !important;
+  font-weight: 800;
+}
+
+@media (max-width: 960px) {
+  .cv-ctx-grid,
+  .cv-summary-grid,
+  .cv-rank-grid,
+  .cv-seed-layout {
+    grid-template-columns: 1fr;
+  }
+  .cv-search-row {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .cv-seed-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cv-seed-outputs,
+  .cv-seed-kpis,
+  .cv-win-grid {
+    grid-template-columns: 1fr;
+  }
 }

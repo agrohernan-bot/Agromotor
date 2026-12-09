@@ -1565,263 +1565,224 @@
   <div class="module-title">Recomendador de <em>Cultivares</em>
     <span id="cv-lote-badge" class="am-lote-badge" style="display:none"></span>
   </div>
-  <div class="module-subtitle">Grupos de madurez · Ventana óptima de siembra · Ranking RECSO/INTA 2024-25 · Filtros por zona, tecnología y empresa</div>
+  <div class="module-subtitle">Decision Engine RECSO/RET-INASE 2025/26 · Match por lote, ENSO, agua útil y malezas · Planificador único de semilla y bolsas</div>
 
   <!-- Alerta si no hay lote cargado -->
   <div id="cv-sin-lote" class="alert warn" style="display:none;margin-bottom:1rem">
     <span class="ai">📍</span>
-    <div class="ac">Para recomendaciones automáticas, <strong>cargá un lote con coordenadas en el Dashboard</strong>. La zona y calidad de suelo se detectarán automáticamente.</div>
+    <div class="ac">Para recomendaciones automáticas, <strong>cargá un lote con coordenadas</strong>. La zona, calidad de ambiente, ENSO y agua útil se detectarán automáticamente.</div>
   </div>
 
-  <div class="grid-2">
-    <!-- COLUMNA IZQUIERDA: FILTROS -->
-    <div>
-      <div class="card">
-        <div class="card-title">🎯 Parámetros del lote</div>
-
-        <div class="fg">
-          <label>Cultivo</label>
-          <select id="cv-cultivo" onchange="cvActualizar()">
-            <option value="Soja">Soja</option>
-            <option value="Maíz">Maíz</option>
-            <option value="Trigo">Trigo</option>
-            <option value="Girasol">Girasol</option>
-            <option value="Cebada">Cebada</option>
-            <option value="Sorgo">Sorgo</option>
-          </select>
+  <!-- FILA 1: FRANJA DE CONTEXTO INTELIGENTE (FULL WIDTH) -->
+  <div class="card">
+    <div class="cv-ctx-grid">
+      <div class="fg" style="margin-bottom:0">
+        <label>Cultivo</label>
+        <select id="cv-cultivo" onchange="cvActualizar()">
+          <option value="Soja">Soja</option>
+          <option value="Maíz">Maíz</option>
+          <option value="Trigo">Trigo</option>
+          <option value="Girasol">Girasol</option>
+          <option value="Cebada">Cebada</option>
+          <option value="Sorgo">Sorgo</option>
+        </select>
+      </div>
+      <div class="fg" style="margin-bottom:0">
+        <label>Fecha de siembra planificada</label>
+        <input type="date" id="cv-fecha" onchange="cvActualizar()">
+      </div>
+      <div class="cv-ctx-badges">
+        <div id="cv-zona-display" class="cv-ctx-pill" title="Zona agroecológica detectada del lote">
+          <span>📍</span>
+          <span><strong id="cv-zona-label">— cargando lote —</strong></span>
         </div>
-
-        <div class="fg">
-          <label>Fecha de siembra planificada</label>
-          <input type="date" id="cv-fecha" onchange="cvActualizar()">
+        <div id="cv-tipo-display" class="cv-ctx-pill">
+          <span>📅</span>
+          <span id="cv-tipo-label">— ingresar fecha —</span>
         </div>
-
-        <!-- ZONA — auto-detectada desde coordenadas del lote -->
-        <div style="margin-bottom:.75rem">
-          <div style="font-size:.72rem;font-weight:600;color:rgba(74,46,26,.55);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem">
-            Zona agroecológica <span style="font-size:.65rem;font-weight:500;color:var(--leaf);text-transform:none;letter-spacing:0">· detectada del lote</span>
-          </div>
-          <div id="cv-zona-display" style="background:rgba(74,140,92,.08);border:1px solid rgba(74,140,92,.25);border-radius:8px;padding:.55rem .8rem;font-size:.85rem;font-weight:600;color:var(--canopy);display:flex;align-items:center;gap:.5rem">
-            <span style="font-size:1rem">📍</span>
-            <span id="cv-zona-label">— cargando lote —</span>
-          </div>
-          <!-- Hidden select: mantiene compatibilidad interna -->
-          <select id="cv-zona" style="display:none">
-            <option value="pampeana_norte">Pampeana Norte</option>
-            <option value="pampeana_sur">Pampeana Sur</option>
-            <option value="nea">NEA</option>
-            <option value="noa">NOA</option>
-            <option value="semiarida">Semiárida</option>
-          </select>
+        <div id="cv-ambiente-display" class="cv-ctx-pill">
+          <span id="cv-amb-icono">⚪</span>
+          <span>
+            <strong id="cv-amb-label">— sin datos de suelo —</strong>
+            <span id="cv-amb-razon" class="cv-ctx-pill-sub"></span>
+          </span>
         </div>
+        <div id="cv-enso-chip" class="cv-ctx-pill" style="display:none"></div>
+      </div>
+    </div>
+    <!-- Hidden selects de compatibilidad interna -->
+    <select id="cv-zona" style="display:none">
+      <option value="pampeana_norte">Pampeana Norte</option>
+      <option value="pampeana_sur">Pampeana Sur</option>
+      <option value="nea">NEA</option>
+      <option value="noa">NOA</option>
+      <option value="semiarida">Semiárida</option>
+    </select>
+    <select id="cv-ambiente" style="display:none">
+      <option value="alto">Alto</option>
+      <option value="medio" selected>Medio</option>
+      <option value="bajo">Bajo</option>
+    </select>
+  </div>
 
-        <!-- TIPO DE SIEMBRA — inferido de fecha + zona + cultivo -->
-        <div style="margin-bottom:.75rem">
-          <div style="font-size:.72rem;font-weight:600;color:rgba(74,46,26,.55);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem">
-            Posición de siembra <span style="font-size:.65rem;font-weight:500;color:var(--leaf);text-transform:none;letter-spacing:0">· calculada de la fecha</span>
-          </div>
-          <div id="cv-tipo-display" style="background:rgba(74,46,26,.05);border:1px solid var(--border);border-radius:8px;padding:.55rem .8rem;font-size:.85rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:.5rem">
-            <span style="font-size:1rem">📅</span>
-            <span id="cv-tipo-label">— ingresar fecha —</span>
-          </div>
-        </div>
-
-        <!-- CALIDAD DE AMBIENTE — calculada de SoilGrids -->
-        <div style="margin-bottom:.75rem">
-          <div style="font-size:.72rem;font-weight:600;color:rgba(74,46,26,.55);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem">
-            Calidad de ambiente <span style="font-size:.65rem;font-weight:500;color:var(--leaf);text-transform:none;letter-spacing:0">· calculada de SoilGrids</span>
-          </div>
-          <div id="cv-ambiente-display" style="background:rgba(74,46,26,.05);border:1px solid var(--border);border-radius:8px;padding:.55rem .8rem">
-            <div style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;font-weight:600;color:var(--ink)">
-              <span id="cv-amb-icono">⚪</span>
-              <span id="cv-amb-label">— sin datos de suelo —</span>
-            </div>
-            <div id="cv-amb-razon" style="font-size:.7rem;color:rgba(74,46,26,.5);margin-top:.25rem"></div>
-          </div>
-          <!-- Hidden select: mantiene lógica existente -->
-          <select id="cv-ambiente" style="display:none">
-            <option value="alto">Alto</option>
-            <option value="medio" selected>Medio</option>
-            <option value="bajo">Bajo</option>
-          </select>
-        </div>
-
-        <!-- Filtros adicionales ocultos para simplificar la interfaz -->
-        <div style="display:none">
-        <div class="divider"></div>
-        <div class="sl">Filtros adicionales</div>
-
-        <div class="fg">
-          <label>Tecnología</label>
-          <select id="cv-tecnologia" onchange="cvActualizar()">
-            <option value="todas">Todas</option>
-            <option value="RR">RR (Roundup Ready)</option>
-            <option value="STS">STS (Sulfonylurea tolerant)</option>
-            <option value="Enlist">Enlist (2,4-D tolerante)</option>
-            <option value="IPRO">IPRO / Intacta</option>
-            <option value="HB4">HB4 (tolerancia a sequía)</option>
-          </select>
-        </div>
-
-        <div class="fg">
-          <label>Empresa semillera</label>
-          <select id="cv-empresa" onchange="cvActualizar()">
-            <option value="todas">Todas las empresas</option>
-            <option value="Don Mario">Don Mario</option>
-            <option value="Nidera/BASF">Nidera / BASF</option>
-            <option value="ACA">ACA</option>
-            <option value="Brevant">Brevant / Pioneer</option>
-            <option value="Stine">Stine</option>
-            <option value="Syngenta">Syngenta / NK</option>
-            <option value="Buck">Buck (trigo)</option>
-            <option value="Klein">Klein (trigo)</option>
-            <option value="Baguette">Baguette (trigo)</option>
-          </select>
-        </div>
-
-        <div class="fg">
-          <label>Prioridad de selección</label>
-          <select id="cv-prioridad" onchange="cvActualizar()">
-            <option value="rendimiento">Máximo rendimiento</option>
-            <option value="estabilidad">Estabilidad entre ambientes</option>
-            <option value="sanidad">Mejor comportamiento sanitario</option>
-            <option value="precoz">Mayor precocidad (escape a estreses)</option>
-          </select>
-        </div>
+  <!-- FILA 2: GMs + VENTANA (IZQ) | ESTRATEGIA ACTIVA DEL LOTE (DER) -->
+  <div class="cv-summary-grid">
+    <div class="card" id="cv-zona-card">
+      <div class="card-title">📍 Grupos de Madurez y Ventana Óptima</div>
+      <div id="cv-zona-info">
+        <div style="text-align:center;padding:1.2rem;color:rgba(237,224,196,.5);font-size:.82rem">
+          Seleccioná cultivo y fecha para calcular GMs recomendados y ventana.
         </div>
       </div>
-
-      <!-- Info metodológica -->
-      <div class="card" style="margin-top:1rem;background:#fbfaf6;border:1px solid var(--border)">
-        <div class="card-title" style="font-size:.82rem">📚 Fuentes de datos</div>
-        <div style="font-size:.74rem;color:rgba(74,46,26,.6);line-height:1.7">
-          <div>🌾 <strong>RECSO (INTA Oliveros)</strong> — Red de Ensayos Comparativos de Soja · 370 ensayos · 62 localidades · Campaña 2024/25</div>
-          <div>🌾 <strong>RET-INASE</strong> — Red de Ensayos de Trigo · Todas las subregiones · Campaña 2024/25</div>
-          <div>🌽 <strong>INTA Marcos Juárez / Pergamino</strong> — Ensayos comparativos de maíz</div>
-          <div>🏛️ <strong>INASE RNC</strong> — Registro Nacional de Cultivares (variedades habilitadas)</div>
-          <div style="margin-top:.4rem;color:rgba(74,46,26,.4)">Datos actualizados campaña 2024/25 · Próxima actualización: campaña 2025/26</div>
-        </div>
+      <div id="cv-ventana-card" class="hidden" style="margin-top:.55rem">
+        <div id="cv-ventana-info"></div>
       </div>
     </div>
 
-    <!-- COLUMNA DERECHA: RESULTADOS -->
-    <div>
-      <!-- Panel de zona y GM recomendados -->
-      <div class="card" id="cv-zona-card">
-        <div class="card-title">📍 Zona y Grupos de Madurez recomendados</div>
-        <div id="cv-zona-info">
-          <div style="text-align:center;padding:2rem;color:rgba(74,46,26,.35);font-size:.85rem">
-            Seleccioná el cultivo y la zona para ver los GMs recomendados
-          </div>
+    <div class="card" id="cv-estrategia-lote-card">
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+        <span>🧬 Estrategia genética del lote</span>
+        <button type="button" class="cv-act-btn" onclick="cvToggleFormPropio()">➕ Cargar cultivar propio</button>
+      </div>
+      <div id="cv-estrategia-body" style="font-size:.8rem;color:rgba(237,224,196,.74)">
+        Elegí un cultivar del ranking (o armá un Mix de 2 GMs para diversificar floración).
+      </div>
+      <!-- Formulario inline para cultivar propio -->
+      <div id="cv-custom-panel" class="hidden" style="margin-top:.75rem;padding:.75rem;border-radius:10px;background:rgba(8,20,13,.75);border:1px solid rgba(109,191,130,.3)">
+        <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8EE8A8;margin-bottom:.5rem">➕ Agregar variedad / híbrido propio al lote</div>
+        <div class="grid-2" style="gap:.5rem;margin-bottom:.55rem">
+          <div class="fg" style="margin-bottom:0"><label>Nombre comercial</label><input type="text" id="cv-prop-nombre" placeholder="Ej: DM 46i25 STS"></div>
+          <div class="fg" style="margin-bottom:0"><label>Semillero / Empresa</label><input type="text" id="cv-prop-empresa" placeholder="Ej: Don Mario"></div>
+          <div class="fg" style="margin-bottom:0"><label>GM / Ciclo</label><input type="text" id="cv-prop-gm" placeholder="Ej: IV largo / Intermedio"></div>
+          <div class="fg" style="margin-bottom:0"><label>Tecnología / Calidad</label><input type="text" id="cv-prop-tec" placeholder="Ej: Enlist E3 / GC1 / Viptera3"></div>
+        </div>
+        <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+          <button type="button" class="cv-act-btn primary" onclick="cvGuardarCultivarPropio()">✓ Guardar y asignar al lote</button>
+          <button type="button" class="cv-act-btn" onclick="cvToggleFormPropio(false)">Cancelar</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Densidad observada ReTAA -->
-      <div class="card gap-top hidden" id="cv-retaa-card">
-        <div class="card-title">📊 Densidad observada en tu zona (ReTAA)
-          <span id="cv-retaa-badge" style="margin-left:auto;font-size:.6rem;font-weight:700;padding:.18rem .5rem;border-radius:10px"></span>
-        </div>
-        <div id="cv-retaa-sub" style="font-size:.72rem;color:rgba(74,46,26,.55);margin:-.25rem 0 .7rem">—</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.7rem">
-          <div style="background:rgba(74,140,92,.08);border:1px solid rgba(74,140,92,.22);border-radius:8px;padding:.5rem;text-align:center">
-            <div style="font-size:.58rem;text-transform:uppercase;letter-spacing:.5px;color:rgba(74,46,26,.5)">Observada</div>
-            <div id="cv-retaa-obs" style="font-size:1.3rem;font-weight:700;color:var(--canopy);line-height:1.15">—</div>
-            <div id="cv-retaa-unit" style="font-size:.58rem;color:rgba(74,46,26,.5)">—</div>
-          </div>
-          <div style="background:rgba(74,46,26,.04);border:1px solid var(--border);border-radius:8px;padding:.5rem;text-align:center">
-            <div style="font-size:.58rem;text-transform:uppercase;letter-spacing:.5px;color:rgba(74,46,26,.5)">Nitrógeno</div>
-            <div id="cv-retaa-n" style="font-size:1.3rem;font-weight:700;color:var(--ink);line-height:1.15">—</div>
-            <div style="font-size:.58rem;color:rgba(74,46,26,.5)">kg N/ha</div>
-          </div>
-          <div style="background:rgba(74,46,26,.04);border:1px solid var(--border);border-radius:8px;padding:.5rem;text-align:center">
-            <div style="font-size:.58rem;text-transform:uppercase;letter-spacing:.5px;color:rgba(74,46,26,.5)">Fósforo</div>
-            <div id="cv-retaa-p" style="font-size:1.3rem;font-weight:700;color:var(--ink);line-height:1.15">—</div>
-            <div style="font-size:.58rem;color:rgba(74,46,26,.5)">kg P/ha</div>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem;flex-wrap:wrap">
-          <label style="font-size:.74rem;font-weight:600;color:var(--ink)">Tu densidad objetivo:</label>
-          <input id="cv-retaa-dens-edit" type="number" step="0.1" style="width:95px;padding:.35rem .5rem;border:1.5px solid var(--border);border-radius:6px;font-size:.85rem;font-weight:600">
-          <span id="cv-retaa-dens-unit" style="font-size:.7rem;color:rgba(74,46,26,.5)">—</span>
-          <span style="font-size:.66rem;color:rgba(74,46,26,.45)">(ajustada a tu lote · editable)</span>
-        </div>
-        <!-- Calculadora de Semillas -->
-        <div id="cv-retaa-calc-box" style="margin-top:.6rem;margin-bottom:.65rem;padding-top:.6rem;border-top:1px dashed rgba(74,46,26,.15);display:flex;flex-direction:column;gap:.4rem">
-          <div style="font-size:.68rem;font-weight:700;color:var(--earth);text-transform:uppercase;letter-spacing:.3px">Calculadora de Semillas (kg/ha ⇄ pl/m²)</div>
-          <div style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center">
-            <div style="display:flex;flex-direction:column;gap:2px">
-              <label style="font-size:.62rem;color:rgba(74,46,26,.65);font-weight:600">PMS (g)</label>
-              <input id="cv-calc-pms" type="number" min="10" max="400" step="1" style="width:70px;padding:.25rem .4rem;border:1px solid var(--border);border-radius:4px;font-size:.75rem;font-weight:600" oninput="cvCalcularEquivalenciaSemilla()">
-            </div>
-            <div style="display:flex;flex-direction:column;gap:2px">
-              <label style="font-size:.62rem;color:rgba(74,46,26,.65);font-weight:600">PG (%)</label>
-              <input id="cv-calc-pg" type="number" min="50" max="100" step="1" value="95" style="width:60px;padding:.25rem .4rem;border:1px solid var(--border);border-radius:4px;font-size:.75rem;font-weight:600" oninput="cvCalcularEquivalenciaSemilla()">
-            </div>
-            <div style="display:flex;flex-direction:column;gap:2px">
-              <label style="font-size:.62rem;color:rgba(74,46,26,.65);font-weight:600">Logro (%)</label>
-              <input id="cv-calc-logro" type="number" min="50" max="100" step="1" value="85" style="width:60px;padding:.25rem .4rem;border:1px solid var(--border);border-radius:4px;font-size:.75rem;font-weight:600" oninput="cvCalcularEquivalenciaSemilla()">
-            </div>
-            <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:120px">
-              <label id="cv-calc-lbl-result" style="font-size:.62rem;color:rgba(74,46,26,.65);font-weight:600">Dosis Equivalente</label>
-              <div id="cv-calc-result" style="font-size:.82rem;font-weight:700;color:var(--canopy);line-height:1.25">—</div>
-            </div>
-          </div>
-        </div>
-        <div style="position:relative;height:150px"><canvas id="cv-retaa-chart"></canvas></div>
-        <div id="cv-retaa-nota" style="font-size:.68rem;color:rgba(74,46,26,.5);margin-top:.5rem;font-style:italic;line-height:1.5"></div>
+  <!-- FILA 3: RANKING INTELIGENTE CON FILTROS VISIBLES (HERO FULL-WIDTH) -->
+  <div class="card gap-top" id="cv-ranking-card">
+    <div class="card-title">🏆 Ranking Inteligente de Cultivares
+      <span id="cv-ranking-badge" style="margin-left:auto;font-size:.7rem;font-weight:600;color:rgba(237,224,196,.62)"></span>
+    </div>
+
+    <!-- Filtros visibles en chips -->
+    <div class="cv-filters-bar">
+      <div class="cv-filter-row" id="cv-prio-chips">
+        <span class="cv-filter-lbl">Prioridad</span>
+        <button type="button" class="cv-chip active" data-prio="match" onclick="cvSetPrioridad('match')">🎯 Match Lote</button>
+        <button type="button" class="cv-chip" data-prio="rendimiento" onclick="cvSetPrioridad('rendimiento')">📈 Máx. Rinde</button>
+        <button type="button" class="cv-chip" data-prio="estabilidad" onclick="cvSetPrioridad('estabilidad')">🛡️ Estabilidad</button>
+        <button type="button" class="cv-chip" data-prio="sanidad" onclick="cvSetPrioridad('sanidad')">🩺 Sanidad</button>
+        <button type="button" class="cv-chip" data-prio="precoz" onclick="cvSetPrioridad('precoz')">⚡ Precocidad</button>
       </div>
-
-      <!-- Ventana de siembra -->
-      <div class="card gap-top hidden" id="cv-ventana-card">
-        <div class="card-title">📅 Ventana óptima de siembra</div>
-        <div id="cv-ventana-info"></div>
+      <div class="cv-filter-row" id="cv-tec-chips">
+        <span class="cv-filter-lbl">Tecnología</span>
       </div>
+      <div class="cv-search-row">
+        <input type="text" id="cv-search-input" placeholder="🔍 Buscar variedad, híbrido o nota (ej: DM 46, Viptera, HB4, GC1)..." oninput="cvActualizar()">
+        <select id="cv-empresa" onchange="cvActualizar()">
+          <option value="todas">Todos los semilleros</option>
+        </select>
+        <label class="cv-toggle-gm">
+          <input type="checkbox" id="cv-ver-todos-gm" onchange="cvActualizar()" style="width:auto;margin:0;accent-color:#6DBF82">
+          Ver todos los GMs
+        </label>
+      </div>
+      <!-- Selects ocultos sincronizados para compatibilidad con integraciones existentes -->
+      <select id="cv-tecnologia" onchange="cvActualizar()" style="display:none"><option value="todas">Todas</option></select>
+      <select id="cv-prioridad" onchange="cvActualizar()" style="display:none">
+        <option value="match" selected>Match Lote</option>
+        <option value="rendimiento">Máximo rendimiento</option>
+        <option value="estabilidad">Estabilidad entre ambientes</option>
+        <option value="sanidad">Mejor comportamiento sanitario</option>
+        <option value="precoz">Mayor precocidad</option>
+      </select>
+    </div>
 
-      <!-- Ranking de cultivares -->
-      <div class="card gap-top" id="cv-ranking-card">
-        <div class="card-title">🏆 Ranking de cultivares recomendados
-          <span id="cv-ranking-badge" style="margin-left:auto;font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4)"></span>
-        </div>
-        <div id="cv-ranking-content">
-          <div style="text-align:center;padding:3rem 1rem;color:rgba(74,46,26,.35)">
-            <div style="font-size:3rem;margin-bottom:.8rem">🌱</div>
-            <div style="font-size:.9rem;font-weight:600;margin-bottom:.3rem">Completá los parámetros del lote</div>
-            <div style="font-size:.8rem">El motor recomendará los cultivares más adecuados<br>según zona, fecha y datos RECSO/INTA</div>
+    <div id="cv-ranking-content">
+      <div style="text-align:center;padding:2.4rem 1rem;color:rgba(237,224,196,.55)">
+        <div style="font-size:2.4rem;margin-bottom:.6rem">🌱</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:.25rem">Cargando recomendaciones para tu lote...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARADOR LADO A LADO (HASTA 3 CULTIVARES) -->
+  <div class="card gap-top hidden" id="cv-comp-card">
+    <div class="card-title">⚖️ Comparador Lado a Lado (hasta 3 materiales)
+      <button type="button" onclick="cvCerrarComparador()" class="cv-act-btn" style="margin-left:auto">✕ Cerrar</button>
+    </div>
+    <div id="cv-comp-content"></div>
+  </div>
+
+  <!-- DONDE COMPRAR -->
+  <div class="card gap-top hidden" id="cv-donde-card">
+    <div class="card-title">
+      🏪 ¿Dónde comprar?
+      <span id="cv-donde-badge" style="margin-left:auto;font-size:.7rem;font-weight:500;color:rgba(237,224,196,.6)"></span>
+    </div>
+    <div id="cv-donde-content"></div>
+  </div>
+
+  <!-- FILA 4: PLANIFICADOR ÚNICO DE DENSIDAD, SEMBRADORA Y BOLSAS (ReTAA + AJUSTE AGRONÓMICO) -->
+  <div class="card gap-top" id="cv-retaa-card">
+    <div class="card-title">📏 Planificador de Densidad, Sembradora y Bolsas
+      <span id="cv-retaa-badge" style="margin-left:auto;font-size:.66rem;font-weight:700;padding:.2rem .58rem;border-radius:999px"></span>
+    </div>
+    <div id="cv-retaa-sub" style="font-size:.74rem;color:rgba(237,224,196,.64);margin:-.2rem 0 .85rem">Referencia regional ReTAA (Bolsa de Cereales) + ajuste por ambiente, agua útil y sembradora</div>
+
+    <div class="cv-seed-layout">
+      <!-- IZQUIERDA: BENCHMARK + AJUSTE + SEMBRADORA + BOLSAS -->
+      <div>
+        <div class="cv-seed-kpis">
+          <div class="cv-seed-kpi">
+            <div class="cv-seed-kpi-lbl">ReTAA Regional</div>
+            <div id="cv-retaa-obs" class="cv-seed-kpi-val">—</div>
+            <div id="cv-retaa-unit" class="cv-seed-kpi-sub">—</div>
+          </div>
+          <div class="cv-seed-kpi accent">
+            <div class="cv-seed-kpi-lbl">Sugerida Lote</div>
+            <div id="cv-dens-sug" class="cv-seed-kpi-val">—</div>
+            <div id="cv-dens-sug-sub" class="cv-seed-kpi-sub">ajustada por ambiente y agua</div>
+          </div>
+          <div class="cv-seed-kpi">
+            <div class="cv-seed-kpi-lbl">Ref. Fertil. ReTAA</div>
+            <div class="cv-seed-kpi-val" style="font-size:.98rem">N <span id="cv-retaa-n">—</span> · P <span id="cv-retaa-p">—</span></div>
+            <div class="cv-seed-kpi-sub">kg/ha observados en zona</div>
           </div>
         </div>
-      </div>
-      <!-- DONDE COMPRAR -->
-      <div class="card gap-top hidden" id="cv-donde-card">
-        <div class="card-title" style="color:#1A5C2A">
-          🏪 ¿Dónde comprar?
-          <span id="cv-donde-badge" style="margin-left:auto;font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4)"></span>
-        </div>
-        <div id="cv-donde-content"></div>
-      </div>
 
-      <!-- COMPARADOR DE CULTIVARES -->
-      <div class="card gap-top hidden" id="cv-comp-card">
-        <div class="card-title">⚖️ Comparador de cultivares
-          <button onclick="cvCerrarComparador()" style="margin-left:auto;background:rgba(74,46,26,.08);border:none;border-radius:6px;padding:.2rem .6rem;cursor:pointer;font-size:.75rem;color:rgba(74,46,26,.5)">✕ Cerrar</button>
-        </div>
-        <div id="cv-comp-content"></div>
-      </div>
-
-      <!-- DENSIDAD DE SIEMBRA -->
-      <div class="card gap-top" id="cv-densidad-card" style="border:1.5px solid rgba(74,140,92,.2)">
-        <div class="card-title" style="color:var(--canopy)">
-          📏 Densidad de Siembra Recomendada
-          <span style="margin-left:auto;font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4)">ajustada por agua · fecha · condiciones</span>
+        <div style="display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.6rem .75rem;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(109,191,130,.24)">
+          <label for="cv-retaa-dens-edit" style="margin:0;font-size:.74rem;font-weight:700;color:#F4EFE4">Tu densidad objetivo:</label>
+          <input id="cv-retaa-dens-edit" type="number" inputmode="decimal" step="0.1" style="width:104px;padding:.38rem .55rem;font-weight:700;font-family:'DM Mono',monospace">
+          <span id="cv-retaa-dens-unit" style="font-size:.74rem;color:#A8E6BB;font-weight:700">—</span>
+          <button type="button" id="cv-btn-aplicar-sug" class="cv-act-btn primary" style="margin-left:auto" onclick="cvAplicarDensidadSugerida()">✨ Usar sugerida</button>
         </div>
 
-        <div class="grid-2" style="margin-bottom:.9rem">
-          <div class="fg">
-            <label>Distancia entre surcos</label>
-            <select id="ds-surco-sel" onchange="dsSurcoChange(this)" style="margin-bottom:.3rem">
+        <div id="cv-retaa-calc-box" class="cv-seed-inputs">
+          <div class="fg" style="margin-bottom:0">
+            <label for="cv-calc-pms">PMS (g) <span id="ds-pms-ref" style="font-weight:500;text-transform:none;color:#8EE8A8"></span></label>
+            <input id="cv-calc-pms" type="number" inputmode="decimal" min="10" max="500" step="1" oninput="cvCalcularEquivalenciaSemilla()">
+          </div>
+          <div class="fg" style="margin-bottom:0">
+            <label for="cv-calc-pg">PG (%)</label>
+            <input id="cv-calc-pg" type="number" inputmode="decimal" min="50" max="100" step="1" value="95" oninput="cvCalcularEquivalenciaSemilla()">
+          </div>
+          <div class="fg" style="margin-bottom:0">
+            <label for="cv-calc-logro">Logro (%)</label>
+            <input id="cv-calc-logro" type="number" inputmode="decimal" min="50" max="100" step="1" value="85" oninput="cvCalcularEquivalenciaSemilla()">
+          </div>
+          <div class="fg" style="margin-bottom:0">
+            <label for="ds-surco-sel">Dist. surcos (m)</label>
+            <select id="ds-surco-sel" onchange="dsSurcoChange(this)">
               <option value="0.175">0.175 m</option>
               <option value="0.19">0.19 m</option>
               <option value="0.20">0.20 m</option>
-              <option value="0.23">0.23 m</option>
               <option value="0.38">0.38 m</option>
               <option value="0.52" selected>0.52 m</option>
               <option value="0.70">0.70 m</option>
@@ -1829,28 +1790,49 @@
               <option value="__otro__">Otro…</option>
             </select>
             <input type="number" inputmode="decimal" id="ds-surco-custom" value="" step="0.01" min="0.10" max="1.50"
-              oninput="document.getElementById('ds-surco').value=this.value; dsRender()" placeholder="Escribí en metros" style="display:none">
+              oninput="document.getElementById('ds-surco').value=this.value; cvCalcularEquivalenciaSemilla()" placeholder="m" style="display:none;margin-top:.3rem">
             <input type="hidden" id="ds-surco" value="0.52">
           </div>
-          <div class="fg">
-            <label>Peso de mil semillas — PMS (g) <span class="it" title="Ingresá el PMS del bolsón. Se pre-llena con referencia según el cultivo elegido.">?</span></label>
-            <input type="number" inputmode="decimal" id="ds-pms" value="38" step="1" min="5" max="500"
-              oninput="this._userEdited=true; dsRender()" placeholder="g">
-            <div id="ds-pms-ref" style="font-size:.67rem;color:var(--leaf);margin-top:.2rem">(ref. 38 g para Trigo)</div>
+        </div>
+
+        <!-- Resultados en vivo: Equivalencia · Sembradora · Bolsas Totales Lote -->
+        <div class="cv-seed-outputs">
+          <div class="cv-seed-out">
+            <div id="cv-calc-lbl-result" class="cv-seed-kpi-lbl">Equivalencia</div>
+            <div id="cv-calc-result" style="font-family:'DM Mono',monospace;font-size:1.05rem;font-weight:800;color:#8EE8A8;margin-top:.15rem">—</div>
+          </div>
+          <div class="cv-seed-out">
+            <div class="cv-seed-kpi-lbl">Calibración Sembradora</div>
+            <div id="cv-calc-sem-m" style="font-family:'DM Mono',monospace;font-size:1.05rem;font-weight:800;color:#9ED0F8;margin-top:.15rem">—</div>
+            <div id="cv-calc-sem-sub" class="cv-seed-kpi-sub">semillas/m lineal reales</div>
+          </div>
+          <div class="cv-seed-out gold">
+            <div class="cv-seed-kpi-lbl">Compra Total Lote</div>
+            <div id="cv-calc-bolsas" style="font-family:'DM Mono',monospace;font-size:1.05rem;font-weight:800;color:#F4D694;margin-top:.15rem">—</div>
+            <div id="cv-calc-bolsas-sub" class="cv-seed-kpi-sub">según hectáreas del lote</div>
           </div>
         </div>
 
-        <button onclick="dsRender()" class="btn btn-p btn-full" style="margin-bottom:1rem;display:none">
-          📏 Calcular densidad recomendada
-        </button>
-
-        <div id="ds-res">
-          <div style="text-align:center;padding:1.5rem;color:rgba(74,46,26,.35);font-size:.82rem">
-            <div style="font-size:2rem;margin-bottom:.5rem">📏</div>
-            Cargá cultivo, fecha de siembra y balance hídrico<br>para obtener la recomendación de densidad.
-          </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem">
+          <button type="button" class="cv-act-btn primary" onclick="cvSincronizarSiembraYEconomia()">✓ Sincronizar densidad y bolsas con Operativa y Economía</button>
         </div>
       </div>
+
+      <!-- DERECHA: TENDENCIA HISTÓRICA ReTAA + FUENTES -->
+      <div>
+        <div style="font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#A8E6BB;margin-bottom:.4rem">📈 Tendencia histórica de densidad (ReTAA)</div>
+        <div style="position:relative;height:185px"><canvas id="cv-retaa-chart"></canvas></div>
+        <div id="cv-retaa-nota" style="font-size:.7rem;color:rgba(237,224,196,.62);margin-top:.55rem;line-height:1.45"></div>
+        <div style="margin-top:.75rem;padding:.62rem .75rem;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(237,224,196,.1);font-size:.69rem;color:rgba(237,224,196,.58);line-height:1.55">
+          <strong>📚 Fuentes oficiales:</strong> RECSO (INTA Oliveros) · RET-INASE Trigo · INTA Marcos Juárez/Pergamino Maíz · ReTAA Bolsa de Cereales · INASE RNC (actualizado 2025/26).
+        </div>
+      </div>
+    </div>
+
+    <!-- Hooks de compatibilidad ocultos para llamadas legacy a dsRender/ds-pms -->
+    <div id="cv-densidad-card" style="display:none">
+      <input type="hidden" id="ds-pms" value="145">
+      <div id="ds-res"></div>
     </div>
   </div>
 </div>
@@ -5253,7 +5235,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=240"></script>
+<script src="js/config.js?v=241"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

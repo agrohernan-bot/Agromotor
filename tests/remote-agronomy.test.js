@@ -1601,3 +1601,115 @@ test('Sprint C (v241): Sistema Visual Unificado Dark Executive en modulos core y
   assert.ok(ghSrc.includes("classList.contains('dl-en-modulo')"), 'graficos-hidrico.js debe adaptar colores a dl-en-modulo');
   assert.ok(geSrc.includes("classList.contains('dl-en-modulo')"), 'graficos-economia.js debe adaptar colores a dl-en-modulo');
 });
+
+test('Cultivares v2 (v242): Decision Engine sin NaN, Match ENSO/Agua/Malezas, Mix GM, Cultivar Propio y Comparador 3x', () => {
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', checked: false, style: {}, dataset: {},
+        classList: {
+          _s: new Set(),
+          add(c) { this._s.add(c); },
+          remove(c) { this._s.delete(c); },
+          toggle(c, f) { if (f === undefined) { this._s.has(c) ? this._s.delete(c) : this._s.add(c); } else if (f) this._s.add(c); else this._s.delete(c); },
+          contains(c) { return this._s.has(c); }
+        },
+        addEventListener() {},
+        scrollIntoView() {},
+        getAttribute() { return ''; }
+      };
+    }
+    return els[id];
+  };
+
+  const lote = {
+    id: 'l-cv2',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 62 },
+    data: {
+      cultivo: 'Soja',
+      superficie: 100,
+      coord: '-31.39,-58.02',
+      malezas: [{ nombre: 'Yuyo colorado resistente' }],
+      planificacionSiembra: { verano: { rendimientoObjetivo: 4.0 } }
+    }
+  };
+  let saved = 0;
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, Set, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout: (fn) => fn(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { saved++; },
+    amGrupoPorCultivo: (c) => (c === 'Trigo' || c === 'Cebada') ? 'invierno' : 'verano',
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 95, temporada: 'Oct-Nov-Dic' }),
+    parsCoord: (txt) => txt.split(',').map(Number),
+    amBitacoraAgregar: () => {},
+    amToast: () => {},
+    document: {
+      getElementById: getEl,
+      querySelectorAll: () => [],
+      createElement: () => ({}),
+      body: { classList: { contains: () => true } }
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares-extra.js'), 'utf8'), ctx);
+
+  // 1. Cero NaN cuando PMS está vacío
+  getEl('cv-cultivo').value = 'Soja';
+  getEl('cv-retaa-dens-edit').value = '78';
+  getEl('cv-calc-pms').value = '';
+  getEl('cv-calc-pg').value = '95';
+  getEl('cv-calc-logro').value = '85';
+  ctx.cvCalcularEquivalenciaSemilla();
+  assert.ok(!getEl('cv-calc-result').innerHTML.includes('NaN'), 'Nunca debe mostrar NaN pl/m2');
+  assert.equal(getEl('cv-calc-result').innerHTML, '—');
+
+  // 2. Con PMS válido calcula pl/m2, semillas/m lineal y bolsas totales para 100 ha
+  getEl('cv-calc-pms').value = '155';
+  getEl('ds-surco').value = '0.52';
+  ctx.cvCalcularEquivalenciaSemilla();
+  assert.match(getEl('cv-calc-result').innerHTML, /pl\/m²/);
+  assert.match(getEl('cv-calc-sem-m').textContent, /sem\/m/);
+  assert.match(getEl('cv-calc-bolsas').textContent, /bolsas/);
+
+  // 3. Match Score premia sanidad en El Niño + malezas compatibles y Spiroplasma Alta en Maíz tardío
+  const matEnlist = { nombre: 'DM 56E24 CE', gm: 'V largo', tec: 'Conkesta E3', rend: 111, est: 'A', san: 5, camp: 3 };
+  const matSimple = { nombre: 'NS 5959 IPRO', gm: 'V largo', tec: 'IPRO', rend: 107, est: 'B', san: 3, camp: 2 };
+  const sc1 = ctx.cvCalcularMatchScore(matEnlist, { cultivo: 'Soja', gmsRecom: ['V largo'], gmsFinal: ['V largo'], enso: { fase: 'nino' }, aguaPct: 62, malezas: { tieneResistentes: true } });
+  const sc2 = ctx.cvCalcularMatchScore(matSimple, { cultivo: 'Soja', gmsRecom: ['V largo'], gmsFinal: ['V largo'], enso: { fase: 'nino' }, aguaPct: 62, malezas: { tieneResistentes: true } });
+  assert.ok(sc1 > sc2 + 10, 'Enlist+Sanidad 5 debe superar ampliamente en El Niño con malezas resistentes');
+
+  // 4. Mix Multi-Cultivar y Cultivar Propio persisten en el lote
+  ctx.cvUsarCultivarEnLote('DM 56E24 CE', 'Don Mario', 'V largo', 'Conkesta E3', 'Soja');
+  ctx.cvAgregarAlMix('ACA 5020 STS', 'ACA', 'V corto', 'STS', 'Soja');
+  assert.equal(lote.data.planificacionSiembra.verano.cultivarElegido.nombre, 'DM 56E24 CE');
+  assert.equal(lote.data.planificacionSiembra.verano.cultivarMix.nombre, 'ACA 5020 STS');
+  assert.equal(lote.data.planificacionSiembra.verano.mixPctPrincipal, 60);
+
+  getEl('cv-prop-nombre').value = 'DM 49R19 Propia';
+  getEl('cv-prop-empresa').value = 'Don Mario';
+  getEl('cv-prop-gm').value = 'IV largo';
+  getEl('cv-prop-tec').value = 'RR';
+  assert.equal(ctx.cvGuardarCultivarPropio(), true);
+  assert.equal(lote.data.cultivaresPropios[0].nombre, 'DM 49R19 Propia');
+
+  // 5. Comparador soporta 3 cultivares con floración estimada por GM
+  getEl('cv-fecha').value = '2026-10-20';
+  ctx.cvAgregarComparador('DM 56E24 CE');
+  ctx.cvAgregarComparador('ACA 5020 STS');
+  ctx.cvAgregarComparador('NS 5959 IPRO');
+  assert.ok(getEl('cv-comp-content').innerHTML.includes('Opción C') && getEl('cv-comp-content').innerHTML.includes('Floración est.'));
+
+  // 6. Contratos UI Dark Executive y filtros visibles en app.html y css
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('cv-prio-chips') && htmlSrc.includes('cv-tec-chips') && htmlSrc.includes('cv-search-input'));
+  assert.ok(!htmlSrc.includes('Filtros adicionales ocultos'));
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
+  assert.ok(cssSrc.includes('body.dl-en-modulo #mod-cultivares') && cssSrc.includes('.cv-rank-grid'));
+  assert.ok(saved >= 3);
+});
