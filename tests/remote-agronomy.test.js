@@ -1888,3 +1888,48 @@ test('Suelo v2 (v245): USDA textura real, Saxton-Rawls, 6 KPIs, triangulo SVG, L
   assert.ok(htmlSrc.includes('suelo-hero-bar') && htmlSrc.includes('id="lab-zn"'));
   assert.ok(htmlSrc.indexOf('id="lab-panel"') < htmlSrc.indexOf('id="suelo-resultado"'), 'Escáner IA y panel Lab deben estar arriba de los resultados');
 });
+
+test('Fenologia v2 (v246): cero error 503 en siembras 2027, cascada ERA5->NASA->Climatologia, ENSO v2, GM y Dark Executive', async () => {
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, Set, URLSearchParams, parseFloat, parseInt, isNaN, isFinite, Promise,
+    localStorage: makeStorage(),
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 92, temporada: 'Dic-Ene-Feb' }),
+    // Simular caída total de ERA5 y NASA POWER HTTP 503
+    fetch: async () => ({ ok: false, status: 503, statusText: 'Service Unavailable', json: async () => ({}) }),
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fenologia.js'), 'utf8'), ctx);
+
+  // 1. Maíz sembrado en 2027-10-08 con ambas APIs caídas (503) NO falla y entrega ciclo completo + riesgo crítico
+  const res = await ctx.Fenologia.calcularFenologia({
+    cultivo: 'maiz',
+    fechaSiembra: '2027-10-08',
+    lat: -31.39,
+    lon: -58.02,
+    duracionDias: 155,
+    modo: 'planificacion',
+    factorCiclo: 1.07,
+    cultivarNombre: 'P2089 VYHR',
+    cultivarGm: 'Tardío'
+  });
+  assert.equal(res.cultivo, 'maiz');
+  assert.equal(res.faseENSO, 'niño');
+  assert.equal(res.probENSO, 92);
+  assert.ok(res.etapas.length >= 6, 'Debe calcular todos los estadios del ciclo');
+  assert.ok(res.llegaMadurez, 'Debe alcanzar madurez fisiológica con climatología calibrada');
+  assert.ok(res.riesgoCritico && res.riesgoCritico.inicioCritico && res.riesgoCritico.lluviaTotalMm > 100);
+  assert.equal(res.fuentes.clima, 'Climatología regional AR');
+
+  // 2. Validar sintaxis de script Fenología en app.html y controles v2 (Simulador + Cebada + Dark Executive)
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('fpSimularFechaOffset') && htmlSrc.includes('fpAplicarFechaSimuladaAlLote'));
+  assert.ok(htmlSrc.includes('<option value="cebada">Cebada</option>'));
+  const mScript = htmlSrc.match(/<!-- ══ FIN MÓDULO HISTORIAL DE CAMPAÑAS[\s\S]*?<script>([\s\S]*?)<\/script>/);
+  assert.ok(mScript && mScript[1], 'Debe encontrar el script inline de Fenología');
+  assert.doesNotThrow(() => new vm.Script(mScript[1]), 'El script inline de Fenología en app.html debe compilar sin SyntaxError');
+
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
+  assert.ok(cssSrc.includes('body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg)') && cssSrc.includes('.fen-timeline'));
+});

@@ -3881,6 +3881,7 @@
           <option value="maiz">Maíz</option>
           <option value="trigo">Trigo</option>
           <option value="girasol">Girasol</option>
+          <option value="cebada">Cebada</option>
           <option value="sorgo">Sorgo granífero</option>
         </select>
       </div>
@@ -3934,6 +3935,7 @@
           <option value="maiz">Maíz</option>
           <option value="trigo">Trigo</option>
           <option value="girasol">Girasol</option>
+          <option value="cebada">Cebada</option>
           <option value="sorgo">Sorgo granífero</option>
         </select>
       </div>
@@ -4034,6 +4036,49 @@ function fpUsarLote() {
   if (duracion) document.getElementById('fp-duracion').value = duracion;
 }
 
+function _fpCultivarYFactor(lote, cultivo) {
+  var d = (lote && lote.data) || {};
+  var grupo = (cultivo === 'trigo' || cultivo === 'cebada') ? 'invierno' : 'verano';
+  var plan = (d.planificacionSiembra && d.planificacionSiembra[grupo]) || {};
+  var cv = plan.cultivarElegido || (d.cultivarElegido && _fsNormCultivo(d.cultivarElegido.cultivo) === _fsNormCultivo(cultivo) ? d.cultivarElegido : null);
+  if (!cv || !cv.nombre) return { nombre: '', gm: '', factor: 1.0 };
+  var g = String(cv.gm || '').toLowerCase();
+  var factor = 1.0;
+  if (g.indexOf('ii') >= 0 || g.indexOf('iii corto') >= 0 || g.indexOf('precoz') >= 0 || g.indexOf('corto') >= 0) factor = 0.92;
+  else if (g.indexOf('v largo') >= 0 || g.indexOf('vi') >= 0 || g.indexOf('vii') >= 0 || g.indexOf('tard') >= 0 || g.indexOf('largo') >= 0) factor = 1.07;
+  return { nombre: cv.nombre, gm: cv.gm || '', factor: factor };
+}
+
+function fpSimularFechaOffset(diasOffset) {
+  var inp = document.getElementById('fp-fecha');
+  var base = window._fpFechaBaseLote || (inp && inp.value);
+  if (!inp || !base) return;
+  var d = new Date(base + 'T12:00:00');
+  if (isNaN(d.getTime())) return;
+  d.setDate(d.getDate() + (diasOffset || 0));
+  var iso = d.toISOString().slice(0, 10);
+  inp.value = iso;
+  var simInp = document.getElementById('fp-sim-fecha');
+  if (simInp) simInp.value = iso;
+  fpCalcular();
+}
+
+function fpAplicarFechaSimuladaAlLote() {
+  var lote = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
+  var fecha = (document.getElementById('fp-fecha') || {}).value;
+  var cult = (document.getElementById('fp-cultivo') || {}).value || 'soja';
+  if (!lote || !fecha) return;
+  var grupo = (cult === 'trigo' || cult === 'cebada') ? 'invierno' : 'verano';
+  lote.data = lote.data || {};
+  lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+  lote.data.planificacionSiembra[grupo] = lote.data.planificacionSiembra[grupo] || {};
+  lote.data.planificacionSiembra[grupo].fechaSiembraConf = fecha;
+  lote.data.planificacionSiembra[grupo].fechaSiembraPlan = fecha;
+  window._fpFechaBaseLote = fecha;
+  if (typeof amGuardarLotesEstado === 'function') amGuardarLotesEstado();
+  if (typeof amToast === 'function') amToast('✅ Fecha de siembra actualizada a ' + fecha.split('-').reverse().join('/') + ' en la planificación del lote', 'ok');
+}
+
 function fpPrepararDetalleLote() {
   fpUsarLote();
   var lote = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
@@ -4048,18 +4093,28 @@ function fpPrepararDetalleLote() {
   if (form) form.style.display = 'none';
   if (ctx) {
     var cultivo = (document.getElementById('fp-cultivo') || {}).value || d.cultivo || '-';
-    var fecha = (document.getElementById('fp-fecha') || {}).value || '-';
+    var fecha = (document.getElementById('fp-fecha') || {}).value || '';
+    window._fpFechaBaseLote = fecha;
     var sueloTex = d['sg-textura'] || (lote.data && lote.data.calcKeys && lote.data.calcKeys['am_siembra_suelo']) || d.suelo || '';
+    var cvInfo = _fpCultivarYFactor(lote, cultivo);
     ctx.innerHTML = '<div class="card" style="margin-bottom:1rem">'
-      + '<div style="font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c2);margin-bottom:.7rem">Contexto heredado del lote</div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:.45rem">'
-      + '<span style="background:rgba(74,140,92,.09);border:1px solid rgba(74,140,92,.18);border-radius:20px;padding:.28rem .65rem;font-size:.78rem">' + escHTML(lote.nombre || 'Lote activo') + '</span>'
-      + '<span style="background:rgba(74,140,92,.09);border:1px solid rgba(74,140,92,.18);border-radius:20px;padding:.28rem .65rem;font-size:.78rem">' + escHTML(cultivo) + '</span>'
-      + '<span style="background:rgba(74,140,92,.09);border:1px solid rgba(74,140,92,.18);border-radius:20px;padding:.28rem .65rem;font-size:.78rem">Siembra ' + escHTML(fecha) + '</span>'
-      + (d.superficie ? '<span style="background:rgba(74,140,92,.09);border:1px solid rgba(74,140,92,.18);border-radius:20px;padding:.28rem .65rem;font-size:.78rem">' + escHTML(d.superficie) + ' has</span>' : '')
-      + (sueloTex ? '<span style="background:rgba(74,140,92,.09);border:1px solid rgba(74,140,92,.18);border-radius:20px;padding:.28rem .65rem;font-size:.78rem">' + escHTML(sueloTex) + '</span>' : '')
-      + '</div><div style="font-size:.72rem;color:var(--c2);line-height:1.4;margin-top:.7rem">La fenología se genera automáticamente con datos del lote y de la planificación. Para cambiar cultivo o fecha, editar la planificación del lote.</div>'
-      + '</div>';
+      + '<div style="font-size:.66rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#A8E6BB;margin-bottom:.55rem">Contexto heredado del lote · Simulador de fechas</div>'
+      + '<div class="fen-ctx-pills">'
+      + '<span class="fen-pill">📍 ' + escHTML(lote.nombre || 'Lote activo') + '</span>'
+      + '<span class="fen-pill">🌱 ' + escHTML(cultivo.toUpperCase()) + '</span>'
+      + (cvInfo.nombre ? '<span class="fen-pill gold">🧬 ' + escHTML(cvInfo.nombre) + (cvInfo.gm ? ' · ' + escHTML(cvInfo.gm) : '') + '</span>' : '')
+      + (d.superficie ? '<span class="fen-pill">' + escHTML(d.superficie) + ' ha</span>' : '')
+      + (sueloTex ? '<span class="fen-pill">' + escHTML(sueloTex) + '</span>' : '')
+      + '</div>'
+      + '<div class="fen-sim-bar">'
+      + '<span style="font-size:.7rem;font-weight:700;color:rgba(237,224,196,.7)">Simular siembra:</span>'
+      + '<input type="date" id="fp-sim-fecha" value="' + escHTML(fecha) + '" onchange="document.getElementById(\'fp-fecha\').value=this.value;fpCalcular()" style="width:auto;padding:.32rem .55rem;font-size:.78rem">'
+      + '<button type="button" class="cv-chip" onclick="fpSimularFechaOffset(-15)">−15 días</button>'
+      + '<button type="button" class="cv-chip" onclick="fpSimularFechaOffset(0)">Fecha plan</button>'
+      + '<button type="button" class="cv-chip" onclick="fpSimularFechaOffset(15)">+15 días</button>'
+      + '<button type="button" class="cv-chip" onclick="fpSimularFechaOffset(30)">+30 días</button>'
+      + '<button type="button" class="nc-res-btn primary" style="margin-left:auto;padding:.34rem .72rem;font-size:.73rem" onclick="fpAplicarFechaSimuladaAlLote()">✓ Guardar fecha en plan</button>'
+      + '</div></div>';
   }
 }
 
@@ -4089,55 +4144,98 @@ async function fpCalcular() {
   if (!fechaSiembra || isNaN(lat) || isNaN(lon)) { alert('Completá todos los campos obligatorios'); return; }
 
   var btn = document.getElementById('fp-btn');
-  btn.disabled = true; btn.textContent = '⏳ Calculando…';
-  document.getElementById('fp-resultado').innerHTML = '<p style="color:var(--c2);text-align:center;padding:2.5rem 1rem">⏳ Descargando datos climáticos históricos (NASA POWER)…</p>';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Calculando…'; }
+  document.getElementById('fp-resultado').innerHTML = '<div class="card" style="text-align:center;padding:2.2rem 1rem;color:rgba(237,224,196,.72)">⏳ Simulando ciclo fenológico con clima histórico ERA5 y ajuste ENSO…</div>';
 
   try {
-    var res = await window.Fenologia.calcularFenologia({ cultivo: cultivo, fechaSiembra: fechaSiembra, lat: lat, lon: lon, duracionDias: duracion, modo: 'planificacion' });
+    var loteFp = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
+    var cvInfo = _fpCultivarYFactor(loteFp, cultivo);
+    var res = await window.Fenologia.calcularFenologia({
+      cultivo: cultivo, fechaSiembra: fechaSiembra, lat: lat, lon: lon,
+      duracionDias: duracion, modo: 'planificacion',
+      factorCiclo: cvInfo.factor, cultivarNombre: cvInfo.nombre, cultivarGm: cvInfo.gm
+    });
     _fpRender(res);
   } catch(e) {
-    document.getElementById('fp-resultado').innerHTML = '<div class="card" style="border-left:3px solid #e74c3c;padding:1.2rem"><p style="color:#e74c3c;margin:0">❌ Error: ' + e.message + '</p></div>';
+    document.getElementById('fp-resultado').innerHTML = '<div class="card" style="border-left:3px solid #E86A4A;padding:1.2rem"><p style="color:#F58B7A;margin:0">❌ Error: ' + escHTML(e.message) + '</p></div>';
   } finally {
-    btn.disabled = false; btn.textContent = '📊 Calcular';
+    if (btn) { btn.disabled = false; btn.textContent = '📊 Calcular'; }
   }
 }
 
+function _fpFmtFechaCorta(iso) {
+  if (!iso || iso.length < 10) return '—';
+  var meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var m = parseInt(iso.slice(5,7), 10) - 1;
+  return iso.slice(8,10) + '-' + (meses[m] || iso.slice(5,7));
+}
+
 function _fpRender(res) {
-  var ensoText = res.faseENSO === 'niño' ? '🌊 El Niño (+18%)' : res.faseENSO === 'niña' ? '🌵 La Niña (−18%)' : '⚖️ Neutro';
+  var ensoText = res.faseENSO === 'niño' ? '🌧️ El Niño (+18%)' : res.faseENSO === 'niña' ? '☀️ La Niña (−18%)' : '⚖️ Neutro';
+  if (res.probENSO) ensoText += ' · ' + res.probENSO + '%';
   var etapas = res.etapas || [];
   var etapaFinal = etapas.length ? etapas[etapas.length - 1] : null;
   var gddCosecha = etapaFinal && etapaFinal.gddAlcanzado != null ? etapaFinal.gddAlcanzado : res.gddTotal;
   var fechaCosecha = etapaFinal && etapaFinal.fechaInicio ? etapaFinal.fechaInicio : res.fechaFin;
-  var rows = etapas.map(function(e) {
-    return '<tr style="background:' + (e.esCritica ? 'rgba(255,193,7,.07)' : 'transparent') + '">'
-      + '<td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06)">' + (e.esCritica ? '⭐ ' : '') + e.nombre + '</td>'
-      + '<td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:center">' + (e.fechaInicio || '—') + '</td>'
-      + '<td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:center">' + (e.diasDesdeSiembra != null ? e.diasDesdeSiembra : '—') + '</td>'
-      + '<td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:center">' + Math.round(e.gddAlcanzado || 0) + '</td>'
-      + '<td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:center">' + (e.kcMedio != null ? e.kcMedio.toFixed(2) : '—') + '</td>'
+  var diasCiclo = etapaFinal && etapaFinal.diasDesdeSiembra != null ? etapaFinal.diasDesdeSiembra : (res.dias || 0);
+  var rc = res.riesgoCritico || {};
+  var critWindow = (rc.inicioCritico && rc.finCritico) ? (_fpFmtFechaCorta(rc.inicioCritico) + ' al ' + _fpFmtFechaCorta(rc.finCritico)) : '—';
+
+  var riesgoCls = (rc.diasCalor >= 5 || rc.diasHelada >= 2) ? 'warn' : 'ok';
+  var riesgoVal = rc.diasCalor >= 5 ? ('🌡️ ' + rc.diasCalor + 'd >35°C') : (rc.diasHelada >= 2 ? ('❄️ ' + rc.diasHelada + 'd ≤2°C') : '✅ Favorable');
+  var riesgoSub = rc.diasCalor >= 5
+    ? 'Estrés térmico en floración · probá +15/+30d'
+    : rc.diasHelada >= 2
+      ? 'Riesgo helada en período crítico · ajustá fecha'
+      : 'Baja exposición térmica en período crítico';
+
+  var lluviaArr = res.lluviaPorDia || [];
+  var tlSegs = etapas.map(function(e, idx) {
+    var ini = e.diasDesdeSiembra || 0;
+    var next = etapas[idx + 1];
+    var fin = next && next.diasDesdeSiembra != null ? next.diasDesdeSiembra : (res.dias || ini + 15);
+    var dur = Math.max(5, fin - ini);
+    var shortName = String(e.id || e.nombre || '').slice(0, 12);
+    return '<div class="fen-tl-seg' + (e.esCritica ? ' is-crit' : '') + '" style="flex:' + dur + '" title="' + escHTML(e.nombre + ' (' + _fpFmtFechaCorta(e.fechaInicio) + ' · Día ' + ini + ')') + '">'
+      + (e.esCritica ? '⭐ ' : '') + escHTML(shortName) + '<div style="font-size:.58rem;opacity:.75;font-weight:600">' + _fpFmtFechaCorta(e.fechaInicio) + '</div></div>';
+  }).join('');
+
+  var rows = etapas.map(function(e, idx) {
+    var ini = e.diasDesdeSiembra || 0;
+    var next = etapas[idx + 1];
+    var fin = next && next.diasDesdeSiembra != null ? next.diasDesdeSiembra - 1 : lluviaArr.length - 1;
+    var llEt = _fsSum(lluviaArr, ini, fin);
+    return '<tr class="' + (e.esCritica ? 'is-crit' : '') + '">'
+      + '<td style="font-weight:' + (e.esCritica ? '800' : '600') + '">' + (e.esCritica ? '⭐ ' : '') + escHTML(e.nombre) + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Mono\',monospace">' + escHTML(e.fechaInicio || '—') + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Mono\',monospace">' + (e.diasDesdeSiembra != null ? 'Día ' + e.diasDesdeSiembra : '—') + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Mono\',monospace;color:#8EE8A8">' + Math.round(e.gddAlcanzado || 0) + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Mono\',monospace">' + (e.kcMedio != null ? e.kcMedio.toFixed(2) : '—') + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Mono\',monospace;color:#9ED0F8">' + Math.round(llEt) + ' mm</td>'
       + '</tr>';
   }).join('');
 
-  var html = '<div class="card" style="margin-bottom:1rem">'
-    + '<div style="display:flex;flex-wrap:wrap;gap:1.8rem;align-items:flex-end">'
-    + '<div><div style="font-size:1.7rem;font-weight:700;color:var(--accent)">' + Math.round(gddCosecha || 0) + '</div><div style="font-size:.76rem;color:var(--c2);margin-top:.1rem">GDD a cosecha</div></div>'
-    + '<div><div style="font-size:1.7rem;font-weight:700;color:var(--accent)">' + etapas.length + '</div><div style="font-size:.76rem;color:var(--c2);margin-top:.1rem">Estadios</div></div>'
-    + '<div><div style="font-size:1.05rem;font-weight:600">' + ensoText + '</div><div style="font-size:.76rem;color:var(--c2);margin-top:.1rem">ENSO</div></div>'
-    + '<div><div style="font-size:1.05rem;font-weight:600">' + (res.llegaMadurez ? '✅ Ciclo completo' : '⚠️ Ciclo incompleto') + '</div><div style="font-size:.76rem;color:var(--c2);margin-top:.1rem">Madurez</div></div>'
-    + (fechaCosecha ? '<div><div style="font-size:1.05rem;font-weight:600">' + fechaCosecha + '</div><div style="font-size:.76rem;color:var(--c2);margin-top:.1rem">Fecha cosecha estimada</div></div>' : '')
-    + '</div></div>'
+  var html = '<div class="fen-kpi-grid">'
+    + '<div class="fen-kpi crit"><div class="fen-kpi-lbl">⭐ Período Crítico</div><div class="fen-kpi-val">' + critWindow + '</div><div class="fen-kpi-sub">Lluvia est.: ' + (rc.lluviaCriticoMm || 0) + ' mm</div></div>'
+    + '<div class="fen-kpi ok"><div class="fen-kpi-lbl">🚜 Cosecha Estimada</div><div class="fen-kpi-val">' + (fechaCosecha ? fechaCosecha.split('-').reverse().join('/') : '—') + '</div><div class="fen-kpi-sub">' + diasCiclo + ' días · ' + (res.llegaMadurez ? 'Ciclo completo' : 'Ciclo ajustado') + '</div></div>'
+    + '<div class="fen-kpi"><div class="fen-kpi-lbl">🌡️ GDD Ciclo</div><div class="fen-kpi-val">' + Math.round(gddCosecha || 0) + ' °Cd</div><div class="fen-kpi-sub">' + (res.cultivarNombre ? escHTML(res.cultivarNombre + ' (' + (res.cultivarGm || 'GM') + ')') : etapas.length + ' estadios') + '</div></div>'
+    + '<div class="fen-kpi"><div class="fen-kpi-lbl">💧 Lluvia vs ETc</div><div class="fen-kpi-val">' + (rc.lluviaTotalMm || 0) + ' / ' + (rc.etcTotalMm || 0) + ' mm</div><div class="fen-kpi-sub">' + ensoText + '</div></div>'
+    + '<div class="fen-kpi ' + riesgoCls + '"><div class="fen-kpi-lbl">Riesgo Floración</div><div class="fen-kpi-val">' + riesgoVal + '</div><div class="fen-kpi-sub">' + riesgoSub + '</div></div>'
+    + '</div>'
+    + '<div class="card" style="margin-bottom:1rem">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">'
+    + '<div style="font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#A8E6BB">📆 Línea de tiempo fenológica (⭐ = Período Crítico)</div>'
+    + '<div style="font-size:.7rem;color:rgba(237,224,196,.62)">Siembra: ' + escHTML(res.fechaSiembra) + '</div>'
+    + '</div>'
+    + '<div class="fen-timeline">' + tlSegs + '</div>'
+    + '</div>'
     + '<div class="card" style="margin-bottom:1rem;overflow-x:auto">'
-    + '<table style="width:100%;border-collapse:collapse;font-size:.86rem">'
-    + '<thead><tr style="background:rgba(255,255,255,.05)">'
-    + '<th style="padding:10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.12)">Estadio</th>'
-    + '<th style="padding:10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)">Fecha inicio</th>'
-    + '<th style="padding:10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)">Día</th>'
-    + '<th style="padding:10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)">GDD</th>'
-    + '<th style="padding:10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)">Kc</th>'
+    + '<table class="fen-tbl"><thead><tr>'
+    + '<th style="text-align:left">Estadio</th><th style="text-align:center">Fecha inicio</th><th style="text-align:center">Día</th><th style="text-align:center">GDD</th><th style="text-align:center">Kc</th><th style="text-align:center">Lluvia etapa</th>'
     + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div class="card" style="margin-bottom:.5rem"><canvas id="fp-canvas" height="110"></canvas></div>'
-    + (res.advertencia ? '<p style="font-size:.82rem;color:#e67e22;margin-top:.5rem">⚠️ ' + res.advertencia + '</p>' : '')
-    + '<p style="font-size:.72rem;color:var(--c2);margin-top:.4rem">Fuentes: ' + _fenFuentesLabel(res.fuentes, 'NASA POWER') + ' · Modo planificación</p>';
+    + '<div class="card" style="margin-bottom:.75rem"><div style="font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#A8E6BB;margin-bottom:.5rem">📈 Acumulación térmica (GDD) y precipitaciones proyectadas</div><canvas id="fp-canvas" height="110"></canvas></div>'
+    + (res.advertencia ? '<div class="alert info" style="margin-bottom:.6rem"><span class="ai">ℹ️</span><div class="ac">' + escHTML(res.advertencia) + '</div></div>' : '')
+    + '<div style="font-size:.72rem;color:rgba(237,224,196,.58)">📡 Fuentes: ' + escHTML(_fenFuentesLabel(res.fuentes, 'Open-Meteo ERA5')) + ' · Modo planificación</div>';
 
   document.getElementById('fp-resultado').innerHTML = html;
 
@@ -4145,21 +4243,21 @@ function _fpRender(res) {
   var canvas = document.getElementById('fp-canvas');
   if (!canvas || !res.fechasPorDia || !res.fechasPorDia.length) return;
   var step = Math.max(1, Math.floor(res.fechasPorDia.length / 80));
-  var labels = res.fechasPorDia.filter(function(_,i){ return i%step===0; });
+  var labels = res.fechasPorDia.filter(function(_,i){ return i%step===0; }).map(_fpFmtFechaCorta);
   var gdd = (res.gddAcumPorDia||[]).filter(function(_,i){ return i%step===0; });
   var lluvia = (res.lluviaPorDia||[]).filter(function(_,i){ return i%step===0; });
   _fpChart = new Chart(canvas.getContext('2d'), {
     type: 'line',
     data: { labels: labels, datasets: [
-      { label: 'GDD Acum.', data: gdd, borderColor: '#4fc3f7', backgroundColor: 'rgba(79,195,247,.08)', borderWidth: 2, pointRadius: 0, yAxisID: 'y' },
-      { label: 'Lluvia (mm)', data: lluvia, borderColor: 'rgba(100,220,120,.65)', backgroundColor: 'rgba(100,220,120,.1)', borderWidth: 1, pointRadius: 0, type: 'bar', yAxisID: 'y1' }
+      { label: 'GDD Acum. (°Cd)', data: gdd, borderColor: '#7ABAEE', backgroundColor: 'rgba(122,186,238,.12)', borderWidth: 2.2, pointRadius: 0, fill: true, yAxisID: 'y' },
+      { label: 'Lluvia (mm)', data: lluvia, borderColor: '#6DBF82', backgroundColor: 'rgba(109,191,130,.38)', borderWidth: 1, pointRadius: 0, type: 'bar', yAxisID: 'y1' }
     ]},
     options: { responsive: true, interaction: { mode:'index', intersect:false },
-      plugins: { legend: { labels: { color:'#bbb', font:{ size:11 } } } },
+      plugins: { legend: { labels: { color:'#EDE0C4', font:{ size:11 } } } },
       scales: {
-        x: { ticks:{ color:'#888', maxTicksLimit:8, font:{size:10} }, grid:{ color:'rgba(255,255,255,.04)' } },
-        y: { position:'left', ticks:{ color:'#888' }, grid:{ color:'rgba(255,255,255,.04)' }, title:{ display:true, text:'GDD °C', color:'#888', font:{size:10} } },
-        y1: { position:'right', ticks:{ color:'#888' }, grid:{ drawOnChartArea:false }, title:{ display:true, text:'mm lluvia', color:'#888', font:{size:10} } }
+        x: { ticks:{ color:'rgba(237,224,196,.7)', maxTicksLimit:10, font:{size:10} }, grid:{ color:'rgba(109,191,130,.08)' } },
+        y: { position:'left', ticks:{ color:'rgba(237,224,196,.72)' }, grid:{ color:'rgba(109,191,130,.1)' }, title:{ display:true, text:'GDD °Cd', color:'#9ED0F8', font:{size:10} } },
+        y1: { position:'right', ticks:{ color:'rgba(237,224,196,.72)' }, grid:{ drawOnChartArea:false }, title:{ display:true, text:'mm lluvia', color:'#8EE8A8', font:{size:10} } }
       }
     }
   });
@@ -4266,6 +4364,7 @@ function _fsNormCultivo(c) {
   if (s.indexOf('maiz') >= 0) return 'maiz';
   if (s.indexOf('trigo') >= 0) return 'trigo';
   if (s.indexOf('girasol') >= 0) return 'girasol';
+  if (s.indexOf('cebada') >= 0) return 'cebada';
   if (s.indexOf('sorgo') >= 0) return 'sorgo';
   if (s.indexOf('soja') >= 0) return 'soja';
   return s;
@@ -4311,7 +4410,7 @@ function _fsSetVal(id, val) {
 async function fsCalcular() {
   if (!window.Fenologia) { alert('Módulo de fenología no disponible'); return; }
   var cultivo = document.getElementById('fs-cultivo').value;
-  if (['soja','maiz','trigo','girasol','sorgo'].indexOf(cultivo) < 0) {
+  if (['soja','maiz','trigo','girasol','sorgo','cebada'].indexOf(cultivo) < 0) {
     document.getElementById('fs-resultado').innerHTML = '<div class="card" style="border-left:3px solid #C8A255;padding:1.2rem"><p style="color:#C8A255;margin:0"><strong>Modelo fenológico no calibrado para este cultivo.</strong><br>El tablero mantiene el seguimiento resumido, pero el detalle avanzado hoy está disponible para soja, maíz, trigo, girasol y sorgo.</p></div>';
     return;
   }
@@ -4410,6 +4509,7 @@ function _fsRendimientoConfig(cultivo) {
     maiz:    { nombre: 'Maiz',    ky: 0.90, etcMin: 500, etcMax: 700, mmPorTon: 120 },
     trigo:   { nombre: 'Trigo',   ky: 0.65, etcMin: 300, etcMax: 450, mmPorTon: 90 },
     girasol: { nombre: 'Girasol', ky: 0.75, etcMin: 450, etcMax: 600, mmPorTon: 150 },
+    cebada:  { nombre: 'Cebada',  ky: 0.65, etcMin: 280, etcMax: 420, mmPorTon: 85 },
     sorgo:   { nombre: 'Sorgo',   ky: 0.85, etcMin: 430, etcMax: 620, mmPorTon: 95 }
   };
   return cfg[_fsNormCultivo(cultivo)] || null;
@@ -5125,7 +5225,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=244"></script>
+<script src="js/config.js?v=245"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
