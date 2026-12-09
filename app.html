@@ -362,6 +362,109 @@
 <!-- ══ BOTÓN GLOBAL: EXPORTAR PDF DEL MÓDULO ACTIVO ══ -->
 <button id="btn-pdf-modulo" onclick="amExportarPDFModulo()" class="btn-pdf-modulo hidden" title="Exportar análisis del módulo a PDF con tu membrete">📄 Exportar PDF</button>
 
+<!-- ══ MÓDULO MAQUINARIA ══ -->
+<div id="mod-maquinaria" class="module-panel">
+  <div class="module-title">Maquinaria y <em>Productividad</em>
+    <span id="mod-lote-badge-maquinaria" class="am-lote-badge" style="display:none"></span>
+  </div>
+  <div class="module-subtitle">Catálogo de 30 sembradoras argentinas · Máquina propia · Autonomía de tolvas · Capacidad operativa conectada a Planificación</div>
+
+  <div class="grid-2">
+    <!-- CONFIGURACIÓN SEMBRADORA Y TOLVAS -->
+    <div>
+      <div class="card">
+        <div class="card-title" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <span>🚜 Selección de sembradora</span>
+          <div style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">
+            <button type="button" class="btn btn-s" style="font-size:.72rem;padding:.28rem .65rem" onclick="maqNuevaPropia()">+ Cargar máquina propia</button>
+            <button type="button" class="btn btn-s" style="font-size:.72rem;padding:.28rem .58rem" onclick="maqEliminarPropia()" title="Quitar máquina propia seleccionada">🗑</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Equipo (Crucianelli · Agrometal · Apache · Tanzi · Super Walter · ERCA · Monumental)</label>
+          <select id="m-maq" onchange="loadMaq()"></select>
+        </div>
+        <div id="m-ficha" class="alert info" style="margin-top:.55rem"></div>
+
+        <!-- Panel alta máquina propia -->
+        <div id="m-custom-panel" class="hidden maq-custom-box">
+          <div class="sl" style="margin-top:0">Nueva sembradora propia</div>
+          <div class="grid-2">
+            <div class="fg"><label>Nombre / modelo</label><input type="text" id="mc-nombre" placeholder="Ej: Agrometal TX 10 m"></div>
+            <div class="fg"><label>Ancho de labor (m)</label><input type="number" inputmode="decimal" id="mc-ancho" value="10" step="0.1" min="2" max="30"></div>
+          </div>
+          <div class="fg"><label>Notas / ficha breve (opcional)</label><input type="text" id="mc-ficha" placeholder="Ej: 16 surcos a 52,5 cm · tiro de punta"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:.4rem 0">
+            <span class="sl" style="margin:0">Tolvas (litros)</span>
+            <button type="button" class="btn btn-s" style="font-size:.7rem;padding:.22rem .55rem" onclick="maqAgregarTolva()">+ Tolva</button>
+          </div>
+          <div id="mc-tolvas"></div>
+          <div style="display:flex;gap:.5rem;margin-top:.65rem">
+            <button type="button" class="btn btn-p" style="flex:1" onclick="maqGuardarPropia()">💾 Guardar máquina</button>
+            <button type="button" class="btn btn-s" onclick="maqCancelarPropia()">Cancelar</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="sl">Parámetros operativos de jornada</div>
+        <div class="grid-3">
+          <div class="fg"><label>Ancho labor (m)</label><input type="number" inputmode="decimal" id="m-ancho" value="13.5" step="0.1" min="2" max="35" oninput="calcMaq()"></div>
+          <div class="fg"><label>Velocidad (km/h)</label><input type="number" inputmode="decimal" id="m-vel" value="7.5" step="0.5" min="3" max="14" oninput="calcMaq()"></div>
+          <div class="fg"><label>Eficiencia operativa</label>
+            <select id="m-efic" onchange="calcMaq()">
+              <option value="0.70">70% (lotes chicos / cabeceras)</option>
+              <option value="0.75">75% (estándar)</option>
+              <option value="0.80">80% (buena logística)</option>
+              <option value="0.85" selected>85% (óptima)</option>
+              <option value="0.90">90% (lotes grandes / piloto)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="fg"><label>Horas de jornada (h/día)</label><input type="number" inputmode="decimal" id="m-hs" value="10" step="0.5" min="4" max="20" oninput="calcMaq()"></div>
+          <div class="fg"><label>Tiempo por recarga (min)</label><input type="number" inputmode="decimal" id="m-rec" value="25" step="5" min="5" max="90" oninput="calcMaq()"></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="sl">Configuración de tolvas (autonomía real)</div>
+        <div id="m-tolvas"></div>
+
+        <details class="nc-met-details" style="margin-top:.8rem">
+          <summary>💰 Análisis de amortización / Payback (opcional)</summary>
+          <div class="grid-2" style="margin-top:.65rem">
+            <div class="fg"><label>Valor equipo (USD)</label><input type="number" inputmode="decimal" id="m-precio" value="0" min="0" step="1000" placeholder="Ej: 180000" oninput="calcMaq()"></div>
+            <div class="fg"><label>Ahorro / tarifa labor (USD/ha)</label><input type="number" inputmode="decimal" id="m-margen" value="55" min="0" step="5" oninput="calcMaq()"></div>
+          </div>
+        </details>
+
+        <button type="button" class="btn btn-p btn-full" style="margin-top:.9rem" onclick="calcMaq()">🚜 Calcular productividad y sincronizar</button>
+      </div>
+    </div>
+
+    <!-- RESULTADOS PRODUCTIVIDAD Y CONEXIÓN A PLANIFICACIÓN -->
+    <div>
+      <div class="card">
+        <div class="card-title">📊 Productividad y autonomía</div>
+        <div id="m-ph" class="bh-loading-txt">Seleccioná una sembradora para calcular ha/jornada y autonomía de tolvas.</div>
+        <div id="m-res" class="hidden">
+          <div class="rg" id="m-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:1rem"></div>
+          <div class="sl">Autonomía por tolva</div>
+          <div id="m-aut" style="margin-bottom:1rem"></div>
+          <div class="sl">Balance de la jornada</div>
+          <div id="m-jorn" style="margin-bottom:1rem"></div>
+          <div id="m-roi" class="hidden" style="margin-bottom:1rem">
+            <div class="sl">Retorno de inversión (Payback)</div>
+            <div id="m-roi-c"></div>
+          </div>
+          <button type="button" class="btn btn-p btn-full" onclick="maqAplicarAPlanificacion()">
+            ✓ Usar esta sembradora en Operativa de Planificación →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ══ MÓDULO SIEMBRA ══ -->
 <div id="mod-siembra" class="module-panel">
   <div class="module-title">Diagnóstico de <em>Siembra</em>
@@ -478,6 +581,7 @@
         </div>
         <div id="s-res" class="hidden">
           <div id="s-banner"></div>
+          <div id="s-linea-humedad" class="s-linea-box"></div>
           <div class="rg" id="s-kpis"></div>
           <div style="margin-top:1.1rem"><div class="sl">Variables clave</div><div id="s-inds"></div></div>
           <div style="margin-top:.8rem"><div class="sl">Recomendaciones técnicas</div><div id="s-recs"></div></div>
@@ -520,6 +624,9 @@
       </div>
     </div>
   </div>
+
+  <!-- CALIBRADOR DE SIEMBRA Y SEMBRADORA (full-width, sincronizado con Cultivares y Maquinaria) -->
+  <div id="s-calibrador-siembra" class="card gap-top"></div>
 
   <!-- GESTIÓN DE SIEMBRA EN CURSO (full-width, solo si fase en-curso) -->
   <div id="siembra-curso" class="hidden"></div>
@@ -5226,7 +5333,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=251"></script>
+<script src="js/config.js?v=252"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

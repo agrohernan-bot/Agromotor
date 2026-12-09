@@ -82,8 +82,8 @@
       const ini=new Date(apiRef);ini.setDate(ini.getDate()-3);
       const fin=new Date(apiRef);fin.setDate(fin.getDate()+15);
 
-      const meteoVars='&hourly=soil_temperature_6cm,soil_temperature_18cm,'+
-        'soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm,'+
+      const meteoVars='&hourly=soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm,'+
+        'soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm,'+
         'et0_fao_evapotranspiration,vapour_pressure_deficit,wind_speed_10m'+
         '&daily=temperature_2m_max,temperature_2m_min,'+
         'precipitation_probability_max,precipitation_sum,'+
@@ -105,9 +105,12 @@
       const dh={};
       ht.forEach((t,i)=>{
         const d=t.split('T')[0];
-        if(!dh[d])dh[d]={st6:[],st18:[],sm39:[],sm927:[],sm2781:[],et0:[],vpd:[],wind:[]};
+        if(!dh[d])dh[d]={st0:[],st6:[],st18:[],sm01:[],sm13:[],sm39:[],sm927:[],sm2781:[],et0:[],vpd:[],wind:[]};
+        if(h.soil_temperature_0cm?.[i]!=null)dh[d].st0.push(h.soil_temperature_0cm[i]);
         if(h.soil_temperature_6cm?.[i]!=null)dh[d].st6.push(h.soil_temperature_6cm[i]);
         if(h.soil_temperature_18cm?.[i]!=null)dh[d].st18.push(h.soil_temperature_18cm[i]);
+        if(h.soil_moisture_0_to_1cm?.[i]!=null)dh[d].sm01.push(h.soil_moisture_0_to_1cm[i]*100);
+        if(h.soil_moisture_1_to_3cm?.[i]!=null)dh[d].sm13.push(h.soil_moisture_1_to_3cm[i]*100);
         if(h.soil_moisture_3_to_9cm?.[i]!=null)dh[d].sm39.push(h.soil_moisture_3_to_9cm[i]*100);
         if(h.soil_moisture_9_to_27cm?.[i]!=null)dh[d].sm927.push(h.soil_moisture_9_to_27cm[i]*100);
         if(h.soil_moisture_27_to_81cm?.[i]!=null)dh[d].sm2781.push(h.soil_moisture_27_to_81cm[i]*100);
@@ -127,8 +130,8 @@
           gdd:dd.growing_degree_days_base_0_limit_50?.[i]??null,
           windMax:dd.wind_speed_10m_max?.[i]??null,
           rad:dd.shortwave_radiation_sum?.[i]??null,
-          st6:avg(x.st6||[]),st18:avg(x.st18||[]),
-          sm39:avg(x.sm39||[]),sm927:avg(x.sm927||[]),sm2781:avg(x.sm2781||[]),
+          st0:avg(x.st0||[]),st6:avg(x.st6||[]),st18:avg(x.st18||[]),
+          sm01:avg(x.sm01||[]),sm13:avg(x.sm13||[]),sm39:avg(x.sm39||[]),sm927:avg(x.sm927||[]),sm2781:avg(x.sm2781||[]),
           et0h:avg(x.et0||[]),vpdh:avg(x.vpd||[]),windh:avg(x.wind||[]),
         };
       });
@@ -148,6 +151,10 @@
 
       // Autocompletar sliders
       if(dRef){
+        window._siembraCapas = {
+          sm01: dRef.sm01, sm13: dRef.sm13, sm39: dRef.sm39, sm927: dRef.sm927,
+          st0: dRef.st0, st6: dRef.st6, fecha: dRef.fecha
+        };
         if(dRef.st6!=null)setR('s-t6',dRef.st6);
         if(dRef.st18!=null)setR('s-t18',dRef.st18);
         var _sm1 = dRef.sm39, _sm2 = dRef.sm927, _sm3 = dRef.sm2781;
@@ -526,7 +533,26 @@
     $('s-recs').innerHTML=msgs.map(([m,e])=>`<div class="alert ${tipos[e]}"><span class="ai">${iconos[e]}</span><div class="ac">${m}</div></div>`).join('')+surcoHtml+
       `<div class="alert info"><span class="ai">📏</span><div class="ac"><strong>Profundidad de siembra:</strong> ${profRec} para ${cult} en ${suelo}</div></div>`;
 
-    // Exponer resultado para captura en dlRegistrarSiembra (Fase B snapshot)
+    // ── Perfil 0-15 cm: Línea de Humedad vs Fuerza de Emergencia (SVG) ──
+    let lineaRes = null;
+    try {
+      const capasLive = window._siembraCapas || {};
+      const sm01Use = Number.isFinite(capasLive.sm01) ? capasLive.sm01 : Math.max(0, h1 - Math.min(8, et0 * 1.1));
+      const sm13Use = Number.isFinite(capasLive.sm13) ? capasLive.sm13 : Math.max(0, h1 - Math.min(4, et0 * 0.55));
+      lineaRes = siembraCalcularLineaHumedad({
+        cult, suelo, sm01: sm01Use, sm13: sm13Use, sm39: h1, sm927: h2,
+        compact: comp, t6: tEf, sg: sueloEfectivo, lab: labHidrico
+      });
+      const lineaBox = $('s-linea-humedad');
+      if (lineaBox && lineaRes) {
+        lineaBox.innerHTML = siembraRenderLineaHumedadSVG(lineaRes, cult, suelo);
+      }
+      if (typeof window.siembraRenderCalibrador === 'function') {
+        window.siembraRenderCalibrador();
+      }
+    } catch(_) {}
+
+    // Exponer resultado para captura en dlRegistrarSiembra y tarjeta viva en Planificación
     try {
       const _ltR = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
       window.AM_SIEMBRA_LAST_RESULT = {
@@ -534,9 +560,26 @@
         score: sg, label: dec,
         humedad: h1, vpd, viento,
         diasReserva: diasR,
+        profRecCm: lineaRes ? lineaRes.profRecCm : null,
+        lineaHumCm: lineaRes ? lineaRes.lineaHumCm : null,
+        lineaEstado: lineaRes ? lineaRes.estado : null,
+        lineaVeredicto: lineaRes ? lineaRes.veredictoCorto : null,
         fechaDiag: gv('s-fecha'),
         ts: Date.now(),
       };
+      if (_ltR && lineaRes) {
+        _ltR.data = _ltR.data || {};
+        _ltR.data.ultimoDiagSiembra = {
+          score: sg,
+          profRecCm: lineaRes.profRecCm,
+          lineaHumCm: lineaRes.lineaHumCm,
+          estado: lineaRes.estado,
+          veredictoCorto: lineaRes.veredictoCorto,
+          cultivo: cult,
+          at: new Date().toISOString()
+        };
+        if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+      }
     } catch(_) {}
 
     // Botón "Registrar siembra" si hay un grupo en pre-siembra para este lote
@@ -1003,7 +1046,304 @@
     try { renderGestionSiembra(); } catch(_) {}
   };
 
-  // Exponer a global por retrocompatibilidad HTML
+  // ══════════════════════════════════════════════════════
+  // LÍNEA DE HUMEDAD VS. FUERZA DE EMERGENCIA (0–15 cm)
+  // Usa DB.prof[suelo][cult] + Saxton-Rawls CC/PMP + Open-Meteo 4 capas
+  // ══════════════════════════════════════════════════════
+  const SIEMBRA_TECHO_FISIOLOGICO = {
+    'Maíz':    { techoCm: 7.5, mecanismo: 'Mesocótilo fuerte (hipógea)' },
+    'Soja':    { techoCm: 5.0, mecanismo: 'Emergencia epígea (cotiledones sensibles)' },
+    'Girasol': { techoCm: 5.5, mecanismo: 'Emergencia epígea moderada' },
+    'Trigo':   { techoCm: 5.5, mecanismo: 'Coleoptile (varía por cultivar)' },
+    'Cebada':  { techoCm: 5.5, mecanismo: 'Coleoptile moderado' },
+    'Sorgo':   { techoCm: 4.5, mecanismo: 'Semilla chica · exige T° ≥ 15–18 °C' },
+    'Colza':   { techoCm: 2.5, mecanismo: 'Semilla diminuta · no profundizar' },
+  };
+
+  function siembraCalcularLineaHumedad(opts) {
+    opts = opts || {};
+    const cult = opts.cult || 'Soja';
+    const suelo = opts.suelo || 'Molisol';
+    const profBase = (DB.prof && DB.prof[suelo] && DB.prof[suelo][cult]) || [3, 4, 6];
+    const fisio = SIEMBRA_TECHO_FISIOLOGICO[cult] || { techoCm: 5.5, mecanismo: 'Estándar' };
+
+    let cc = (DB.suelo[suelo] && DB.suelo[suelo].cc) || 34;
+    let pmp = (DB.suelo[suelo] && DB.suelo[suelo].pm) || 12;
+    const sg = opts.sg || {};
+    const sand = Number(sg.sand ?? sg.arena);
+    const clay = Number(sg.clay ?? sg.arcilla);
+    const mo   = Number(sg.mo ?? (sg.soc != null ? sg.soc * 0.1724 : 3.0));
+    if (Number.isFinite(sand) && Number.isFinite(clay) && typeof window.sueloEstimarHidrica === 'function') {
+      const hid = window.sueloEstimarHidrica(sand, clay, Math.min(4.5, Number.isFinite(mo) ? mo : 3.0));
+      if (hid && hid.ccPct > hid.pmpPct) { cc = hid.ccPct; pmp = hid.pmpPct; }
+    }
+    if (opts.lab && opts.lab.cc != null) cc = Number(opts.lab.cc);
+    if (opts.lab && opts.lab.pmp != null) pmp = Number(opts.lab.pmp);
+
+    const span = Math.max(4, cc - pmp);
+    const toAuPct = (th) => Math.max(0, Math.min(115, Math.round(((th - pmp) / span) * 100)));
+
+    const sm01  = Number.isFinite(opts.sm01)  ? opts.sm01  : 14;
+    const sm13  = Number.isFinite(opts.sm13)  ? opts.sm13  : 18;
+    const sm39  = Number.isFinite(opts.sm39)  ? opts.sm39  : 22;
+    const sm927 = Number.isFinite(opts.sm927) ? opts.sm927 : 25;
+
+    const capas = [
+      { label: '0–1 cm',  centro: 0.5,  ini: 0, fin: 1,  theta: sm01,  auPct: toAuPct(sm01)  },
+      { label: '1–3 cm',  centro: 2.0,  ini: 1, fin: 3,  theta: sm13,  auPct: toAuPct(sm13)  },
+      { label: '3–9 cm',  centro: 6.0,  ini: 3, fin: 9,  theta: sm39,  auPct: toAuPct(sm39)  },
+      { label: '9–15 cm', centro: 12.0, ini: 9, fin: 15, theta: sm927, auPct: toAuPct(sm927) },
+    ];
+
+    const comp = Number(opts.compact) || 1.5;
+    let penComp = 0;
+    if (comp >= 2.8) penComp = 1.0;
+    else if (comp >= 2.2) penComp = 0.5;
+    else if (Number.isFinite(clay) && clay >= 40) penComp = 0.5;
+
+    const profMin = profBase[0];
+    const profOpt = profBase[1];
+    const profMaxSegura = Math.max(profOpt, Math.round((Math.min(profBase[2], fisio.techoCm) - penComp) * 10) / 10);
+
+    const UMBRAL_GERM = 35;
+    let lineaHumCm = null;
+    if (capas[0].auPct >= UMBRAL_GERM) {
+      lineaHumCm = 0.5;
+    } else {
+      for (let i = 1; i < capas.length; i++) {
+        const a = capas[i - 1], b = capas[i];
+        if (b.auPct >= UMBRAL_GERM) {
+          const frac = (UMBRAL_GERM - a.auPct) / Math.max(1, (b.auPct - a.auPct));
+          lineaHumCm = Math.round((a.centro + frac * (b.centro - a.centro)) * 10) / 10;
+          break;
+        }
+      }
+      if (lineaHumCm === null) lineaHumCm = 15.0;
+    }
+
+    let estado, profRecCm, veredicto, veredictoCorto, detalle;
+    if (capas[2].auPct >= 98 && capas[1].auPct >= 95) {
+      estado = 'anegado';
+      profRecCm = profOpt;
+      veredicto = 'Suelo saturado en cama de siembra — esperar oreo antes de entrar';
+      veredictoCorto = '⛔ Esperar oreo';
+      detalle = 'Humedad cercana o por encima de capacidad de campo en 1–9 cm. Riesgo de planchado, cierre deficiente de surco y compactación.';
+    } else if (lineaHumCm <= profOpt) {
+      estado = 'optimo';
+      profRecCm = Math.max(profMin, Math.min(profOpt, Math.round(Math.max(profMin, lineaHumCm + 0.8) * 10) / 10));
+      if (lineaHumCm <= profMin) profRecCm = profOpt;
+      veredicto = 'Sembrar a ' + profRecCm.toFixed(1) + ' cm (humedad en banda óptima)';
+      veredictoCorto = '✅ Sembrar a ' + profRecCm.toFixed(1) + ' cm';
+      detalle = 'La línea de humedad útil está a ' + lineaHumCm.toFixed(1) + ' cm, dentro del rango ideal de ' + cult + ' (' + profMin + '–' + profOpt + ' cm). ' + fisio.mecanismo + '.';
+    } else if (lineaHumCm <= profMaxSegura - 0.3) {
+      estado = 'buscar_humedad';
+      profRecCm = Math.min(profMaxSegura, Math.round((lineaHumCm + 0.5) * 10) / 10);
+      veredicto = 'Profundizar a ' + profRecCm.toFixed(1) + ' cm para alcanzar humedad';
+      veredictoCorto = '⚠️ Buscar humedad (' + profRecCm.toFixed(1) + ' cm)';
+      detalle = 'Superficie seca; la línea de humedad aparece a ' + lineaHumCm.toFixed(1) + ' cm. ' + cult + ' tolera hasta ' + profMaxSegura.toFixed(1) + ' cm sin comprometer emergencia (' + fisio.mecanismo + ').';
+    } else {
+      estado = 'esperar_lluvia';
+      profRecCm = profMaxSegura;
+      veredicto = 'NO profundizar más de ' + profMaxSegura.toFixed(1) + ' cm — esperar lluvia';
+      veredictoCorto = '🚫 Esperar lluvia (hum. > ' + profMaxSegura.toFixed(1) + ' cm)';
+      detalle = 'La línea de humedad está a ' + (lineaHumCm >= 15 ? '>15' : lineaHumCm.toFixed(1)) + ' cm y supera la fuerza de emergencia de ' + cult + ' (máx. ' + profMaxSegura.toFixed(1) + ' cm · ' + fisio.mecanismo + '). Sembrar más hondo causará fallas de stand.';
+    }
+
+    return {
+      cult, suelo, cc, pmp, capas,
+      profMin, profOpt, profMaxSegura,
+      lineaHumCm, profRecCm,
+      t6: opts.t6,
+      mecanismo: fisio.mecanismo,
+      estado, veredicto, veredictoCorto, detalle
+    };
+  }
+
+  function siembraRenderLineaHumedadSVG(r, cult) {
+    const W = 440, H = 215, padTop = 24, padBot = 16, padLeft = 56, padRight = 152;
+    const plotW = W - padLeft - padRight;
+    const plotH = H - padTop - padBot;
+    const yCm = (cm) => padTop + (Math.max(0, Math.min(15, cm)) / 15) * plotH;
+
+    const bandColor = (au) => {
+      if (au >= 95) return 'rgba(56, 152, 224, .44)';
+      if (au >= 60) return 'rgba(52, 134, 96, .42)';
+      if (au >= 35) return 'rgba(92, 148, 112, .28)';
+      if (au >= 15) return 'rgba(184, 138, 64, .26)';
+      return 'rgba(198, 92, 54, .28)';
+    };
+
+    const bandsSvg = r.capas.map(c => {
+      const y1 = yCm(c.ini), y2 = yCm(c.fin);
+      const midY = (y1 + y2) / 2;
+      return `
+        <rect x="${padLeft}" y="${y1.toFixed(1)}" width="${plotW}" height="${Math.max(4, y2 - y1).toFixed(1)}" fill="${bandColor(c.auPct)}" stroke="rgba(237,224,196,.12)" stroke-width="0.8"/>
+        <text x="${padLeft - 6}" y="${(midY + 3).toFixed(1)}" text-anchor="end" fill="rgba(237,224,196,.68)" font-size="9.5" font-family="'DM Mono',monospace">${c.label}</text>
+        <text x="${padLeft + 8}" y="${(midY + 3).toFixed(1)}" fill="rgba(244,239,228,.82)" font-size="9.5" font-family="'DM Mono',monospace">${c.theta.toFixed(0)}% vol · ${c.auPct}% AU</text>`;
+    }).join('');
+
+    const yOpt1 = yCm(r.profMin), yOpt2 = yCm(r.profOpt);
+    const yHum  = yCm(r.lineaHumCm);
+    const yMax  = yCm(r.profMaxSegura);
+    const ySeed = yCm(r.profRecCm);
+    const seedX = padLeft + plotW * 0.72;
+
+    const toneCls = r.estado === 'optimo' ? 'ok' : r.estado === 'buscar_humedad' ? 'warn' : 'danger';
+    const ico = r.estado === 'optimo' ? '✅' : r.estado === 'buscar_humedad' ? '⚠️' : '🚫';
+
+    return `
+      <div class="s-lh-wrap">
+        <div class="s-lh-head">
+          <div class="s-lh-title">💧 Perfil de Cama de Siembra (0–15 cm) · Línea de Humedad vs. Emergencia</div>
+          <span class="s-lh-badge is-${toneCls}">${ico} ${esc(r.veredictoCorto)}</span>
+        </div>
+        <div class="s-lh-grid">
+          <svg viewBox="0 0 ${W} ${H}" class="s-lh-svg" role="img" aria-label="Perfil de humedad del suelo de 0 a 15 cm">
+            <line x1="${padLeft}" y1="${padTop}" x2="${padLeft + plotW}" y2="${padTop}" stroke="#8EE8A8" stroke-width="2"/>
+            <text x="${padLeft}" y="${padTop - 7}" fill="#A8E6BB" font-size="9.5" font-weight="700">0 cm · Superficie del lote</text>
+            ${bandsSvg}
+            <rect x="${padLeft + plotW - 14}" y="${yOpt1.toFixed(1)}" width="10" height="${Math.max(6, yOpt2 - yOpt1).toFixed(1)}" rx="3" fill="rgba(78,201,126,.55)" stroke="#6EE09A" stroke-width="1"/>
+            <line x1="${padLeft}" y1="${yHum.toFixed(1)}" x2="${padLeft + plotW + 6}" y2="${yHum.toFixed(1)}" stroke="#5AB4F0" stroke-width="2.2" stroke-dasharray="5,3"/>
+            <circle cx="${padLeft + plotW + 6}" cy="${yHum.toFixed(1)}" r="3.2" fill="#5AB4F0"/>
+            <text x="${padLeft + plotW + 14}" y="${(yHum + 3).toFixed(1)}" fill="#9CD6FA" font-size="9.5" font-weight="700">💧 Humedad: ${r.lineaHumCm >= 15 ? '>15' : r.lineaHumCm.toFixed(1)} cm</text>
+            <line x1="${padLeft}" y1="${yMax.toFixed(1)}" x2="${padLeft + plotW + 6}" y2="${yMax.toFixed(1)}" stroke="#F07152" stroke-width="1.8" stroke-dasharray="3,3"/>
+            <text x="${padLeft + plotW + 14}" y="${(yMax + (Math.abs(yMax - yHum) < 14 ? 13 : 3)).toFixed(1)}" fill="#F59886" font-size="9.5" font-weight="700">⛔ Tope ${esc(cult)}: ${r.profMaxSegura.toFixed(1)} cm</text>
+            <ellipse cx="${seedX.toFixed(1)}" cy="${ySeed.toFixed(1)}" rx="7" ry="4.5" fill="#E8B84B" stroke="#FFF4D4" stroke-width="1.4"/>
+            <line x1="${seedX.toFixed(1)}" y1="${(ySeed - 5).toFixed(1)}" x2="${seedX.toFixed(1)}" y2="${padTop + 2}" stroke="rgba(232,184,75,.55)" stroke-width="1.2" stroke-dasharray="2,2"/>
+            <text x="${padLeft + plotW + 14}" y="${(ySeed + (Math.abs(ySeed - yHum) < 12 ? -9 : 3)).toFixed(1)}" fill="#F5D27E" font-size="9.5" font-weight="800">🌱 Semilla: ${r.profRecCm.toFixed(1)} cm</text>
+          </svg>
+          <div class="s-lh-side">
+            <div class="s-lh-kpi"><span class="s-lh-k">Profundidad recomendada</span><strong class="s-lh-v">${r.profRecCm.toFixed(1)} cm</strong><span class="s-lh-s">Óptima ${cult}: ${r.profMin}–${r.profOpt} cm</span></div>
+            <div class="s-lh-kpi"><span class="s-lh-k">Línea de humedad útil</span><strong class="s-lh-v" style="color:#7CC8FA">${r.lineaHumCm >= 15 ? '>15' : r.lineaHumCm.toFixed(1)} cm</strong><span class="s-lh-s">CC ${r.cc.toFixed(0)}% · PMP ${r.pmp.toFixed(0)}% vol</span></div>
+            <div class="s-lh-kpi"><span class="s-lh-k">Fuerza de emergencia máx.</span><strong class="s-lh-v" style="color:#F59886">${r.profMaxSegura.toFixed(1)} cm</strong><span class="s-lh-s">${esc(r.mecanismo)}</span></div>
+          </div>
+        </div>
+        <div class="alert ${toneCls}" style="margin-top:.65rem;margin-bottom:0">
+          <span class="ai">${ico}</span>
+          <div class="ac"><strong>${esc(r.veredicto)}</strong> — ${esc(r.detalle)}</div>
+        </div>
+      </div>`;
+  }
+
+  // ══════════════════════════════════════════════════════
+  // CALIBRADOR DE SIEMBRA Y SEMBRADORA (sincronizado con Cultivares + Maquinaria)
+  // ══════════════════════════════════════════════════════
+  const SIEMBRA_CAL_DEF = {
+    'Maíz':    { surco: 0.525, dens: 72000, pms: 320, pg: 94, unidad: 'sem', bolsaSem: 80000, bolsaKg: null },
+    'Soja':    { surco: 0.525, dens: 320000, pms: 165, pg: 88, unidad: 'kg', bolsaSem: null, bolsaKg: 40 },
+    'Girasol': { surco: 0.525, dens: 52000, pms: 68,  pg: 90, unidad: 'sem', bolsaSem: 150000, bolsaKg: null },
+    'Sorgo':   { surco: 0.525, dens: 150000, pms: 28, pg: 85, unidad: 'kg', bolsaSem: null, bolsaKg: 20 },
+    'Trigo':   { surco: 0.175, dens: 280,   pms: 38,  pg: 90, unidad: 'plm2', bolsaSem: null, bolsaKg: 40 },
+    'Cebada':  { surco: 0.175, dens: 260,   pms: 42,  pg: 90, unidad: 'plm2', bolsaSem: null, bolsaKg: 40 },
+    'Colza':   { surco: 0.175, dens: 60,    pms: 4.5, pg: 88, unidad: 'plm2', bolsaSem: null, bolsaKg: 10 },
+  };
+
+  function siembraRenderCalibrador() {
+    const box = $('s-calibrador-siembra');
+    if (!box) return;
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const d = (lote && lote.data) || {};
+    const cult = gv('s-cultivo') || d.cultivo || 'Maíz';
+    const def = SIEMBRA_CAL_DEF[cult] || SIEMBRA_CAL_DEF['Maíz'];
+    const sup = parseFloat(d.superficie) || 50;
+    const saved = d.calibracionSiembra && d.calibracionSiembra[cult] ? d.calibracionSiembra[cult] : {};
+    const surco = parseFloat(saved.surco) || def.surco;
+    const dens  = parseFloat(saved.dens)  || def.dens;
+    const pms   = parseFloat(saved.pms)   || def.pms;
+    const pg    = parseFloat(saved.pg)    || def.pg;
+    const maq   = d.maquinaria || {};
+    const haDia = parseFloat(maq.haDia) || 0;
+    const maqNom = maq.modelo || 'Sin configurar';
+
+    const densLbl = def.unidad === 'plm2' ? 'Densidad objetivo (pl/m²)' : 'Densidad objetivo (pl/ha)';
+    box.innerHTML = `
+      <div class="card-title" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <span>⚙️ Calibrador de Siembra y Sembradora — ${esc(cult)}</span>
+        <span class="bh-chart-badge" style="margin-left:auto">${sup.toFixed(1)} ha · ${esc(maqNom)}</span>
+      </div>
+      <div class="grid-4 s-cal-inputs">
+        <div class="fg"><label>Distancia surcos (m)</label><input type="number" inputmode="decimal" id="sc-surco" value="${surco}" step="0.025" min="0.15" max="1.0" oninput="siembraRecalcCalibrador()"></div>
+        <div class="fg"><label>${densLbl}</label><input type="number" inputmode="decimal" id="sc-dens" value="${dens}" step="${def.unidad === 'plm2' ? 10 : 1000}" min="10" oninput="siembraRecalcCalibrador()"></div>
+        <div class="fg"><label>PG semilla (%)</label><input type="number" inputmode="decimal" id="sc-pg" value="${pg}" step="1" min="50" max="100" oninput="siembraRecalcCalibrador()"></div>
+        <div class="fg"><label>PMS (g / 1000 sem)</label><input type="number" inputmode="decimal" id="sc-pms" value="${pms}" step="1" min="2" max="500" oninput="siembraRecalcCalibrador()"></div>
+      </div>
+      <div id="s-cal-out"></div>
+      <div style="display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.75rem">
+        <button type="button" class="btn btn-p" onclick="siembraGuardarCalibrador()">💾 Guardar calibración en el lote</button>
+        <button type="button" class="btn btn-s" onclick="if(typeof dlAbrirModulo==='function')dlAbrirModulo('cultivares');else if(typeof switchMod==='function')switchMod('cultivares')">🌾 Ver densidad ReTAA / Cultivares</button>
+        <button type="button" class="btn btn-s" onclick="if(typeof dlAbrirModulo==='function')dlAbrirModulo('maquinaria');else if(typeof switchMod==='function')switchMod('maquinaria')">🚜 Configurar sembradora (${haDia ? haDia + ' ha/d' : 'pendiente'})</button>
+      </div>`;
+    siembraRecalcCalibrador();
+  }
+
+  function siembraRecalcCalibrador() {
+    const out = $('s-cal-out');
+    if (!out) return;
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const d = (lote && lote.data) || {};
+    const cult = gv('s-cultivo') || d.cultivo || 'Maíz';
+    const def = SIEMBRA_CAL_DEF[cult] || SIEMBRA_CAL_DEF['Maíz'];
+    const sup = parseFloat(d.superficie) || 50;
+    const surco = Math.max(0.12, parseFloat(($('sc-surco') || {}).value) || def.surco);
+    const dens  = Math.max(10, parseFloat(($('sc-dens') || {}).value) || def.dens);
+    const pg    = Math.max(50, Math.min(100, parseFloat(($('sc-pg') || {}).value) || def.pg));
+    const pms   = Math.max(2, parseFloat(($('sc-pms') || {}).value) || def.pms);
+
+    const plHa = def.unidad === 'plm2' ? (dens * 10000) : dens;
+    const semHa = Math.round(plHa / (pg / 100));
+    const semMetro = (semHa / 10000) * surco;
+    const kgHa = (semHa * pms) / 1e6;
+    const kgTotal = kgHa * sup;
+
+    let bolsasTxt = '', bolsasSub = '';
+    if (def.bolsaSem) {
+      const bHa = semHa / def.bolsaSem;
+      const bTot = Math.ceil(bHa * sup);
+      bolsasTxt = bTot + ' bolsas';
+      bolsasSub = bHa.toFixed(2) + ' bl/ha (' + (def.bolsaSem / 1000) + 'k sem)';
+    } else {
+      const bTot = Math.ceil(kgTotal / (def.bolsaKg || 40));
+      bolsasTxt = bTot + ' bolsas';
+      bolsasSub = Math.round(kgTotal).toLocaleString('es-AR') + ' kg totales (' + (def.bolsaKg || 40) + ' kg/bl)';
+    }
+
+    const haDia = parseFloat(d.maquinaria && d.maquinaria.haDia) || 0;
+    const diasTxt = haDia > 0 ? (sup / haDia).toFixed(1) + ' d' : '—';
+    const diasSub = haDia > 0 ? (haDia + ' ha/jornada') : 'Configurá en Maquinaria';
+
+    out.innerHTML = `
+      <div class="bh-kpis-grid" style="margin-top:.65rem;margin-bottom:0">
+        <div class="kc"><div class="kl">Semillas / metro</div><div class="kv">${semMetro.toFixed(1)}</div><div class="ku">sem/m lineal a ${(surco * 100).toFixed(1)} cm</div></div>
+        <div class="kc neutral"><div class="kl">Dosis por ha</div><div class="kv">${def.bolsaSem ? (semHa / 1000).toFixed(1) + 'k' : kgHa.toFixed(1)}</div><div class="ku">${def.bolsaSem ? 'sem/ha (' + kgHa.toFixed(1) + ' kg/ha)' : 'kg/ha (' + Math.round(semHa / 10000) + ' sem/m²)'}</div></div>
+        <div class="kc neutral"><div class="kl">Compra para ${sup.toFixed(1)} ha</div><div class="kv" style="font-size:1.15rem">${bolsasTxt}</div><div class="ku">${bolsasSub}</div></div>
+        <div class="kc neutral"><div class="kl">Tiempo sembradora</div><div class="kv">${diasTxt}</div><div class="ku">${diasSub}</div></div>
+      </div>`;
+  }
+
+  function siembraGuardarCalibrador() {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote) return;
+    const cult = gv('s-cultivo') || (lote.data && lote.data.cultivo) || 'Maíz';
+    lote.data = lote.data || {};
+    lote.data.calibracionSiembra = lote.data.calibracionSiembra || {};
+    lote.data.calibracionSiembra[cult] = {
+      surco: parseFloat(($('sc-surco') || {}).value) || 0.525,
+      dens:  parseFloat(($('sc-dens') || {}).value) || 72000,
+      pg:    parseFloat(($('sc-pg') || {}).value) || 90,
+      pms:   parseFloat(($('sc-pms') || {}).value) || 320,
+      at: new Date().toISOString()
+    };
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    if (typeof window.amToast === 'function') window.amToast('Calibración de siembra guardada en el lote', 'ok');
+  }
+
+  window.siembraCalcularLineaHumedad = siembraCalcularLineaHumedad;
+  window.siembraRenderLineaHumedadSVG = siembraRenderLineaHumedadSVG;
+  window.siembraRenderCalibrador = siembraRenderCalibrador;
+  window.siembraRecalcCalibrador = siembraRecalcCalibrador;
+  window.siembraGuardarCalibrador = siembraGuardarCalibrador;
+
+  // Exponer globalmente
   window.buscarAPI = buscarAPI;
   window.calcSiembra = calcSiembra;
   window.scCargarPronosticoSiembra = scCargarPronosticoSiembra;

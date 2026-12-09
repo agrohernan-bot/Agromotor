@@ -46,7 +46,7 @@
       pampeana_norte: { primera:'15-sep al 31-oct', segunda:'1-nov al 30-nov',  temprana:'1-sep al 14-sep',  tardia:'1-dic al 31-dic'  },
       pampeana_sur:   { primera:'1-oct al 15-nov',  segunda:'16-nov al 30-nov', temprana:'15-sep al 30-sep', tardia:'1-dic al 15-dic'  },
       semiarida:      { primera:'1-oct al 15-nov',  segunda:'16-nov al 30-nov', temprana:'15-sep al 30-sep', tardia:'1-dic al 15-dic'  },
-      nea:            { primera:'15-sep al 31-oct', segunda:'1-nov al 30-nov',  temprana:'1-sep al 14-sep',  tardia:'1-dic al 15-dic'  },
+      nea:            { primera:'15-sep al 31-oct', segunda:'1-nov al 30-nov',  temprana:'1-sep al 14-sep',  tardia:'1-dic al 31-dic'  },
       noa:            { primera:'1-sep al 31-oct',  segunda:'1-nov al 30-nov',  temprana:'15-ago al 31-ago', tardia:'1-dic al 15-dic'  },
     },
     Girasol: {
@@ -514,7 +514,7 @@
       var enVent = 0;
       if (fechaISO && dias > 0 && ventanas) {
         var listaV = [];
-        if (tieneFina) {
+        if (tieneFinaOAntecesor) {
           listaV = [parseVentana(ventanas.segunda), parseVentana(ventanas.tardia)];
           if (!listaV[0] && !listaV[1]) listaV = [parseVentana(ventanas.primera)];
         } else if (esModalidadTardia) {

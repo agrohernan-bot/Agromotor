@@ -111,6 +111,7 @@
       ficha.innerHTML = '<span class="ai">ℹ️</span><div class="ac">' + (m.f || 'Ficha técnica no disponible.') + '</div>';
     }
     renderTC();
+    calcMaq();
   }
 
   // ── Renderizar tolvas ─────────────────────────────────────────────────────
@@ -169,29 +170,32 @@
         lote.data.maquinaria.ancho = a;
         lote.data.maquinaria.vel = v;
         lote.data.maquinaria.efic = ef;
-        lote.data.maquinaria.modelo = (DB.maqs && DB.maqs[gv('m-maq')] && DB.maqs[gv('m-maq')].n) || gv('m-maq') || 'Sembradora';
+        lote.data.maquinaria.modeloId = gv('m-maq') || 'custom';
+        lote.data.maquinaria.modelo = MAQ_LABELS[gv('m-maq')] || (DB.maqs && DB.maqs[gv('m-maq')] && DB.maqs[gv('m-maq')].n) || gv('m-maq') || 'Sembradora';
+        lote.data.sembConfig = Object.assign({}, lote.data.sembConfig || {}, { ancho: a, vel: v, efic: ef, haDia: parseFloat(hd.toFixed(1)) });
         if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
       }
     } catch(_) {}
-    $('m-ph').classList.add('hidden'); $('m-res').classList.remove('hidden');
-    $('m-kpis').innerHTML = `
-      <div class="kc"><div class="kl">Ha/jornada</div><div class="kv">${hd.toFixed(1)}</div></div>
-      <div class="kc"><div class="kl">Cap. teórica</div><div class="kv">${cT.toFixed(2)}</div><div class="ku">ha/h</div></div>
-      <div class="kc ${rc > 3 ? 'warn' : ''}"><div class="kl">Recargas</div><div class="kv">${rc}</div><div class="ku">${hp.toFixed(1)}h perdidas</div></div>`;
-    $('m-aut').innerHTML = ti.map(t => {
+    if ($('m-ph')) $('m-ph').classList.add('hidden');
+    if ($('m-res')) $('m-res').classList.remove('hidden');
+    if ($('m-kpis')) $('m-kpis').innerHTML = `
+      <div class="kc"><div class="kl">Ha/jornada</div><div class="kv">${hd.toFixed(1)}</div><div class="ku">reales con recargas</div></div>
+      <div class="kc neutral"><div class="kl">Cap. teórica</div><div class="kv">${cT.toFixed(2)}</div><div class="ku">ha/h</div></div>
+      <div class="kc ${rc > 3 ? 'warn' : 'neutral'}"><div class="kl">Recargas</div><div class="kv">${rc}</div><div class="ku">${hp.toFixed(1)} h perdidas</div></div>`;
+    if ($('m-aut')) $('m-aut').innerHTML = ti.map(t => {
       if (t.prod === 'Vacío' || !t.dosis) return '';
       const lim = t.ha === hl;
-      return `<div style="margin-bottom:.75rem;padding:.75rem;border-radius:8px;border:1px solid ${lim ? 'rgba(184,122,32,.4)' : 'var(--border)'};background:${lim ? 'rgba(184,122,32,.05)' : 'transparent'}">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.35rem">
-          <div style="font-weight:600;font-size:.84rem">${t.n} → ${t.prod}</div>
-          ${lim ? '<span style="font-size:.66rem;background:rgba(184,122,32,.15);color:#7A4A10;padding:.18rem .55rem;border-radius:10px;font-weight:700">TOLVA LIMITANTE</span>' : ''}
+      return `<div class="maq-aut-card${lim ? ' is-lim' : ''}">
+        <div class="maq-aut-head">
+          <div class="maq-aut-name">📦 ${t.n} → ${t.prod}</div>
+          ${lim ? '<span class="maq-lim-badge">TOLVA LIMITANTE</span>' : ''}
         </div>
-        <div style="display:flex;gap:1.2rem;font-size:.79rem;color:rgba(74,46,26,.6)">
-          <span>Vol: <b style="font-family:\'DM Mono\',monospace">${t.ve?.toFixed(0) || '—'} L</b></span>
-          <span>Kg: <b style="font-family:\'DM Mono\',monospace">${t.kg?.toFixed(0) || '—'} kg</b></span>
-          <span>Aut.: <b style="font-family:\'DM Mono\',monospace;color:var(--canopy)">${t.ha === Infinity ? '∞' : t.ha.toFixed(1) + ' ha'}</b></span>
+        <div class="maq-aut-meta">
+          <span>Vol: <b>${t.ve?.toFixed(0) || '—'} L</b></span>
+          <span>Kg: <b>${t.kg?.toFixed(0) || '—'} kg</b></span>
+          <span>Autonomía: <b class="maq-aut-ha">${t.ha === Infinity ? '∞' : t.ha.toFixed(1) + ' ha'}</b></span>
         </div></div>`;
-    }).join('');
+    }).join('') || '<div class="bh-loading-txt">Configurá tolvas para calcular autonomía por recarga.</div>';
     $('m-jorn').innerHTML = `<table class="dt"><tbody>
       <tr><td>Horas de jornada</td><td class="mn">${hs} h</td></tr>
       <tr><td>Horas efectivas</td><td class="mn">${(hs - hp).toFixed(1)} h</td></tr>
@@ -281,5 +285,24 @@
   window.loadMaq = loadMaq;
   window.renderTC = renderTC;
   window.syncD = syncD;
+  window.maqAplicarAPlanificacion = function () {
+    calcMaq();
+    try {
+      const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+      if (lote && lote.data && lote.data.maquinaria) {
+        const g = window.AM_CAMPANIA_GRUPO_ACTIVO || 'verano';
+        lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+        lote.data.planificacionSiembra[g] = lote.data.planificacionSiembra[g] || {};
+        lote.data.planificacionSiembra[g].sembConfig = Object.assign({}, lote.data.planificacionSiembra[g].sembConfig || {}, {
+          ancho: lote.data.maquinaria.ancho,
+          vel: lote.data.maquinaria.vel,
+          efic: lote.data.maquinaria.efic
+        });
+        if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+      }
+    } catch (_) {}
+    maqAviso('Sembradora sincronizada con Operativa de Planificación', 'ok');
+    if (typeof window.dlVolverAnterior === 'function') window.dlVolverAnterior();
+  };
   window.maqSyncPropias = maqSyncPropias;
 })();

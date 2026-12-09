@@ -444,9 +444,34 @@ function _activarModulo(mod) {
     if (typeof ecActualizarCultivo === 'function') ecActualizarCultivo();
   }
   if (mod === 'maquinaria') {
-    if (typeof loadMaq === 'function' && !window._fertMaqCargado) {
-      loadMaq(); window._fertMaqCargado = true;
+    if (typeof loadMaq === 'function') {
+      try {
+        var ltMq = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
+        var selMq = document.getElementById('m-maq');
+        if (selMq && ltMq && ltMq.data && ltMq.data.maquinaria && ltMq.data.maquinaria.modeloId) {
+          selMq.value = ltMq.data.maquinaria.modeloId;
+        }
+      } catch (_) {}
+      loadMaq();
+      window._fertMaqCargado = true;
     }
+  }
+  if (mod === 'siembra') {
+    _syncCultivo('s-cultivo');
+    _syncFecha('s-fecha');
+    if (typeof calcSiembra === 'function') calcSiembra();
+    if (typeof window.siembraRenderCalibrador === 'function') window.siembraRenderCalibrador();
+    try {
+      var ltSm = typeof amGetLoteActivo === 'function' ? amGetLoteActivo() : null;
+      var coordSm = ltSm && ltSm.data && ltSm.data.coord;
+      if (coordSm && document.getElementById('s-coord')) {
+        document.getElementById('s-coord').value = coordSm;
+      }
+      if (coordSm && typeof buscarAPI === 'function' && window._siembraAutoFetchedLote !== String(ltSm.id)) {
+        window._siembraAutoFetchedLote = String(ltSm.id);
+        setTimeout(function() { buscarAPI(); }, 180);
+      }
+    } catch (_) {}
   }
   if (mod === 'decision') {
     _syncCultivo('dec-cultivo');

@@ -2188,3 +2188,99 @@ test('Planificacion v2.1 (v251): chip Hidrico/Ref.zona/Techo + link BH, Sorgo pr
   const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
   assert.ok(dlSrc.includes('sueloClasificarUSDA') && dlSrc.includes('_estadoModuloCard') && dlSrc.includes('dl-mod-status'));
 });
+
+test('Maquinaria v2 + Siembra v2 (v253): #mod-maquinaria restaurado, Linea de Humedad SVG vs fuerza de emergencia, Calibrador y Operativa NEA 100%', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('id="mod-maquinaria"') && htmlSrc.includes('id="m-maq"') && htmlSrc.includes('maqAplicarAPlanificacion'), '#mod-maquinaria debe existir en app.html');
+  assert.ok(htmlSrc.includes('id="s-linea-humedad"') && htmlSrc.includes('id="s-calibrador-siembra"'), '#mod-siembra debe incluir perfil SVG y calibrador');
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', options: [], selectedIndex: 0,
+        dataset: {}, style: {},
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, contains(c){return this._s.has(c);} },
+        appendChild(opt) { this.options.push(opt); },
+        addEventListener() {}
+      };
+    }
+    return els[id];
+  };
+  getEl('m-maq').value = 'mixia';
+  getEl('m-ancho').value = '13.5';
+  getEl('m-vel').value = '7.5';
+  getEl('m-efic').value = '0.85';
+  getEl('m-hs').value = '10';
+  getEl('m-rec').value = '25';
+  getEl('s-cultivo').value = 'Maíz';
+
+  const lote = {
+    id: 'l-coco',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      coord: '-31.39, -58.02',
+      antecesor: 'Trigo',
+      planificacionSiembra: { verano: { cultivo: 'Maíz', fechaSiembraPlan: '2026-12-17' } }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    document: {
+      getElementById: getEl,
+      createElement: () => ({ dataset: {}, value: '', textContent: '' }),
+      querySelectorAll: () => [],
+      addEventListener() {}
+    },
+    $: getEl,
+    gv: (id) => (getEl(id) ? getEl(id).value : ''),
+    gi: (id) => parseFloat(getEl(id) ? getEl(id).value : '') || 0,
+    sv: (id, v) => { if (getEl(id)) getEl(id).textContent = v; },
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => {},
+    amToast: () => {},
+    sueloEstimarHidrica: () => ({ ccPct: 26, pmpPct: 11, auMmM: 150, drenaje: 'Moderado' }),
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/maquinaria.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-planificacion.js'), 'utf8'), ctx);
+
+  // 1. Maquinaria calcula productividad y persiste ha/día en lote
+  ctx.loadMaq();
+  assert.ok(lote.data.maquinaria && lote.data.maquinaria.haDia > 40, 'Maquinaria debe calcular y persistir ha/día reales');
+  assert.ok(getEl('m-kpis').innerHTML.includes('Ha/jornada'));
+
+  // 2. Línea de Humedad vs Fuerza de Emergencia usando DB.prof
+  const rOpt = ctx.siembraCalcularLineaHumedad({ cult: 'Maíz', suelo: 'Molisol', sm01: 20, sm13: 22, sm39: 24, sm927: 26, compact: 1.4 });
+  assert.equal(rOpt.estado, 'optimo');
+  assert.ok(rOpt.profRecCm >= 3 && rOpt.profRecCm <= 5);
+
+  const rBuscar = ctx.siembraCalcularLineaHumedad({ cult: 'Maíz', suelo: 'Molisol', sm01: 8, sm13: 11, sm39: 20, sm927: 25, compact: 1.4 });
+  assert.equal(rBuscar.estado, 'buscar_humedad', 'Maíz con superficie seca y humedad en 5-6 cm debe recomendar profundizar');
+  assert.ok(rBuscar.profRecCm > 5.0 && rBuscar.profRecCm <= 7.5);
+
+  const rEspera = ctx.siembraCalcularLineaHumedad({ cult: 'Soja', suelo: 'Molisol', sm01: 7, sm13: 9, sm39: 12, sm927: 24, compact: 1.5 });
+  assert.equal(rEspera.estado, 'esperar_lluvia', 'Soja (techo epígeo 5 cm) con humedad debajo de 6 cm debe indicar esperar lluvia');
+  const svgHtml = ctx.siembraRenderLineaHumedadSVG(rBuscar, 'Maíz');
+  assert.ok(svgHtml.includes('<svg') && svgHtml.includes('Humedad:') && svgHtml.includes('Tope Maíz:'));
+
+  // 3. Calibrador de Siembra lee sembradora y calcula sem/m y bolsas
+  ctx.siembraRenderCalibrador();
+  assert.ok(getEl('s-cal-out').innerHTML.includes('Semillas / metro') && getEl('s-cal-out').innerHTML.includes('bolsas') && getEl('s-cal-out').innerHTML.includes('ha/jornada'));
+
+  // 4. Operativa de siembra NEA para Maíz 17/12/2026 con antecesor Trigo -> 100% en ventana (no 0%)
+  const spHtml = ctx.spRender(lote, 'verano');
+  assert.ok(spHtml.includes('100% en ventana'), 'Maíz tardío/2ª el 17/12 en NEA debe mostrar 100% en ventana');
+
+  // 5. Planificación incluye Condiciones de siembra y estado vivo de Maquinaria
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes("mod: 'siembra'") && dlSrc.includes("modKey === 'maquinaria'"));
+});

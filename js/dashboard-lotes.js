@@ -24,6 +24,7 @@
     { mod: 'suelo',            emoji: '🌍', titulo: 'Suelo P/K/Zn',           desc: 'Análisis de suelo · IDECOR · OLM · SoilGrids ISRIC' },
     { mod: 'hidrico',          emoji: '💧', titulo: 'Balance hídrico',         desc: 'ETC FAO + ENSO/NOAA + proyección de lluvias' },
     { mod: 'nutricion',        emoji: '🌿', titulo: 'Nutrición N/P/K',         desc: 'Balance nutricional — tablas Echeverría & García INTA' },
+    { mod: 'siembra',          emoji: '🌱', titulo: 'Condiciones de siembra',  desc: 'Línea de humedad 0–15 cm · profundidad · calibrador' },
     { mod: 'siembra-variable', emoji: '🗺', titulo: 'Siembra variable',        desc: 'Ambientes por zona · prescripción · shapefile export' },
     { mod: 'donde-comprar',    emoji: '📍', titulo: 'Dónde comprar',           desc: 'Distribuidores e insumos cercanos al lote' },
     { mod: 'fen-plan',         emoji: '📅', titulo: 'Simular fenología',       desc: 'Predicción de estadios con corrección ENSO/NOAA' },
@@ -1143,6 +1144,20 @@
       if (modKey === 'economia') {
         var mb = parseFloat(_ckSec['am_eco_margen_bruto']);
         if (Number.isFinite(mb)) return { txt: (mb >= 0 ? '+USD ' : 'USD ') + Math.round(mb) + '/ha', tone: mb >= 0 ? 'ok' : 'warn' };
+        return null;
+      }
+      if (modKey === 'siembra') {
+        var diagS = _dSec.ultimoDiagSiembra;
+        if (diagS && diagS.veredictoCorto) {
+          return { txt: diagS.veredictoCorto, tone: diagS.estado === 'optimo' ? 'ok' : 'warn' };
+        }
+        return null;
+      }
+      if (modKey === 'maquinaria') {
+        var mq = _dSec.maquinaria;
+        if (mq && mq.haDia > 0) {
+          return { txt: '✓ ' + (mq.ancho ? mq.ancho + ' m · ' : '') + mq.haDia + ' ha/día', tone: 'ok' };
+        }
         return null;
       }
       if (modKey === 'siembra-variable') {
