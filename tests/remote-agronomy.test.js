@@ -2038,9 +2038,10 @@ test('Balance Hidrico v2 (v247): Maiz sin tilde NO cae a Soja, Cebada, 3 escenar
   assert.ok(getEl('bh-balance-tabla').innerHTML.includes('80%'), 'Franco Arenoso debe usar 80% de lluvia efectiva');
   assert.ok(getEl('bh-agua-chips').innerHTML.includes('Perfil medio 65%'), 'Debe mostrar chips de recarga a siembra');
 
-  // 3. Sin g/kg duplicado y comparador de 3 escenarios ENSO
+  // 3. Sin g/kg duplicado, tarjeta Alcanzable clickeable y comparador de 3 escenarios ENSO
   const rendHtml = getEl('bh-rendimiento').innerHTML;
   assert.ok(!rendHtml.includes('g/kg g/kg') && getEl('bh-n-suelo').textContent === '2.69 g/kg');
+  assert.ok(rendHtml.includes('is-clickable') && rendHtml.includes('bhAdoptarRendimientoObjetivo') && rendHtml.includes('Clic para usar como objetivo'), 'La tarjeta Alcanzable debe ser un botón clickeable e intuitivo');
   assert.ok(rendHtml.includes('La Niña') && rendHtml.includes('Neutro') && rendHtml.includes('El Niño') && rendHtml.includes('bh-enso-comp-grid'));
 
   // 4. Edición manual de #bh-precip NO se sobreescribe en bhActualizar()
@@ -2064,11 +2065,11 @@ test('Balance Hidrico v2 (v247): Maiz sin tilde NO cae a Soja, Cebada, 3 escenar
   assert.ok(getEl('enso-ts').textContent && !/actualizando/i.test(getEl('enso-ts').textContent), 'enso-ts nunca debe quedar trabado en actualizando...');
   assert.ok(getEl('enso-panel').innerHTML.includes('bh-enso-v2') && !getEl('enso-panel').innerHTML.includes('Resolvé la ubicación'));
 
-  // 7. Stress Test y GDD leen cultivo activo (Maíz), no s-cultivo (Soja)
+  // 7. Stress Test y GDD leen cultivo activo (Maíz) y GDD floración oct-08 en Entre Ríos da Diciembre (~70 d), no Febrero
   ctx.bhStressTest();
   assert.ok(getEl('bh-stress').innerHTML.includes('Maíz') && getEl('bh-stress').innerHTML.includes('Ky=1.25'));
   ctx.bhCalcularGDD();
-  assert.ok(getEl('bh-gdd').innerHTML.includes('Maíz') && getEl('bh-gdd').innerHTML.includes('base 8°C'));
+  assert.ok(getEl('bh-gdd').innerHTML.includes('Maíz') && getEl('bh-gdd').innerHTML.includes('base 8°C') && getEl('bh-gdd').innerHTML.includes('Diciembre'), 'Maíz sembrado 08/10 en Entre Ríos debe florecer en Diciembre (~70 días), no Febrero');
 
   // 8. Gráfico diario hereda coord en formato STRING ("-31.39, -58.02") del lote activo y simula siembra futura 2027
   const ghdCtx = ctx._ghdResolverContexto();

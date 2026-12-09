@@ -2944,3 +2944,58 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   background: rgba(109, 191, 130, .22) !important;
   border-color: #6DBF82 !important;
 }
+.bh-kpis-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+  margin-bottom: 1.15rem;
+}
+@media (max-width: 720px) {
+  .bh-kpis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.bh-rend-box.is-main {
+  appearance: none;
+  font-family: inherit;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform .14s ease, box-shadow .16s ease, background .16s ease;
+}
+.bh-rend-box.is-clickable {
+  cursor: pointer;
+}
+.bh-rend-box.is-clickable:hover {
+  transform: translateY(-2px);
+  background: rgba(24, 54, 36, .92);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .32);
+}
+.bh-rend-cta {
+  margin-top: .5rem;
+  padding: .24rem .62rem;
+  border-radius: 999px;
+  font-size: .67rem;
+  font-weight: 700;
+  background: rgba(109, 191, 130, .16);
+  border: 1px solid rgba(109, 191, 130, .38);
+  color: #D9F7E2;
+  transition: background .15s ease;
+}
+.bh-rend-box.is-clickable:hover .bh-rend-cta {
+  background: rgba(109, 191, 130, .28);
+}
+.bh-rend-cta.is-done {
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(237, 224, 196, .16);
+  color: rgba(237, 224, 196, .6);
+}
+#am-fuentes-health button {
+  background: rgba(255, 255, 255, .08) !important;
+  color: #F4EFE4 !important;
+  border: 1px solid rgba(109, 191, 130, .35) !important;
+  border-radius: 7px;
+}
+#am-fuentes-health button:hover {
+  background: rgba(109, 191, 130, .2) !important;
+}

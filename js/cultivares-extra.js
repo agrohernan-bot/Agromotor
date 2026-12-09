@@ -280,17 +280,17 @@ function bhStressTest() {
 // GDD Y FECHA DE FLORACIÓN ESTIMADA
 // ════════════════════════════════════════════════════════
 const GDD_CULTIVOS_FL = {
-  Soja:    { base: 10, gddFlor: 850, gddMad: 1700, label: 'IV largo (ref.)' },
-  Maíz:    { base:  8, gddFlor: 950, gddMad: 1500, label: 'Intermedio (ref.)' },
-  Trigo:   { base:  0, gddFlor: 900, gddMad: 1500, label: 'Ciclo intermedio' },
-  Cebada:  { base:  0, gddFlor: 820, gddMad: 1380, label: 'Cervecera/forrajera' },
-  Girasol: { base:  6, gddFlor: 700, gddMad: 1200, label: 'Intermedio' },
-  Sorgo:   { base: 10, gddFlor: 800, gddMad: 1400, label: 'Granífero' },
+  Soja:    { base: 10, gddFlor: 620, gddMad: 1650, label: 'R1 · GM IV–V (ref.)' },
+  Maíz:    { base:  8, gddFlor: 780, gddMad: 1500, label: 'VT/R1 · Intermedio (ref.)' },
+  Trigo:   { base:  0, gddFlor: 900, gddMad: 1500, label: 'Espigazón · Intermedio' },
+  Cebada:  { base:  0, gddFlor: 820, gddMad: 1380, label: 'Espigazón · Cervecera' },
+  Girasol: { base:  6, gddFlor: 680, gddMad: 1200, label: 'R5 · Intermedio' },
+  Sorgo:   { base: 10, gddFlor: 720, gddMad: 1400, label: 'Floración · Granífero' },
 };
-// GDD mensual histórico pampa base 10°C (NASA POWER 1991-2020)
-const GDD_MES_B10 = [310, 270, 210, 115, 55, 18, 20, 40, 85, 165, 235, 295];
-const GDD_MES_B8  = [340, 300, 240, 145, 75, 32, 35, 58, 108, 190, 262, 322];
-const GDD_MES_B0  = [527, 490, 430, 345, 265, 205, 200, 225, 295, 390, 465, 518];
+// GDD mensual histórico pampa núcleo (lat -33.5°)
+const GDD_MES_B10 = [360, 305, 245, 140, 70, 24, 24, 52, 105, 195, 275, 345];
+const GDD_MES_B8  = [420, 360, 305, 195, 115, 55, 55, 90, 155, 255, 335, 405];
+const GDD_MES_B0  = [580, 520, 460, 360, 275, 210, 205, 240, 310, 415, 495, 560];
 
 // Ventanas de siembra típicas pampa argentina (meses 0-based)
 const GDD_ESTACION = {
@@ -310,14 +310,31 @@ function bhCalcularGDD() {
   if (isNaN(fechaSiem.getTime())) return;
   const mesIni = fechaSiem.getMonth();
   const diaIni = fechaSiem.getDate();
+  // Ajuste térmico latitudinal respecto a Zona Núcleo (-33.5°): más cálido al norte (Entre Ríos/NEA), más fresco al sur
+  let factorLat = 1.0;
+  try {
+    const ctxLat = typeof window._ghdResolverContexto === 'function' ? window._ghdResolverContexto() : null;
+    if (ctxLat && Number.isFinite(ctxLat.lat)) {
+      factorLat = Math.max(0.84, Math.min(1.22, 1 + (ctxLat.lat - (-33.5)) * 0.032));
+    }
+  } catch (_) {}
   const tab = cfg.base >= 10 ? GDD_MES_B10 : cfg.base >= 8 ? GDD_MES_B8 : GDD_MES_B0;
   let gddAcum = 0, mesAct = mesIni, diasAcum = 0;
   while (gddAcum < cfg.gddFlor && diasAcum < 365) {
     const dm = new Date(fechaSiem.getFullYear(), mesAct + 1, 0).getDate();
-    const frac = mesAct === mesIni ? (dm - diaIni + 1) / dm : 1;
-    gddAcum += tab[mesAct % 12] * frac;
-    diasAcum += Math.round(dm * frac);
-    if (gddAcum < cfg.gddFlor) mesAct++;
+    const diasDispMes = mesAct === mesIni ? (dm - diaIni + 1) : dm;
+    const gddMes = tab[mesAct % 12] * factorLat;
+    const gddDisp = gddMes * (diasDispMes / dm);
+    if (gddAcum + gddDisp >= cfg.gddFlor) {
+      const falta = Math.max(0, cfg.gddFlor - gddAcum);
+      const diasNecesarios = Math.max(1, Math.round((falta / gddDisp) * diasDispMes));
+      diasAcum += diasNecesarios;
+      gddAcum = cfg.gddFlor;
+      break;
+    }
+    gddAcum += gddDisp;
+    diasAcum += diasDispMes;
+    mesAct++;
   }
   const fechaFlor = new Date(fechaSiem);
   fechaFlor.setDate(fechaFlor.getDate() + diasAcum);

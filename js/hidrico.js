@@ -746,35 +746,24 @@
         </tbody>
       </table>`;
 
-    // Rendimiento alcanzable + techo hídrico + CTA adoptar objetivo + comparador 3 escenarios ENSO
+    // Rendimiento alcanzable + tarjeta interactiva para adoptar como nuevo objetivo
     const rendDelta = rendAlcanzable - rendObj;
     const rendTechoMax = Math.round(Math.min(c.etcMax / c.mmPorTon, rendObj * 1.25) * 10) / 10;
     const rendTechoHidrico = superavit >= 25
       ? Math.round(Math.min(rendTechoMax, aguaTotalDisp / c.mmPorTon) * 10) / 10
       : rendObj;
-    const hayBrechaBaja = ((rendObj - rendAlcanzable) / rendObj) >= 0.05 && rendAlcanzable >= 0.5;
-    const hayTechoAlto  = !hayBrechaBaja && rendTechoHidrico >= rendObj * 1.05;
-    const rendSugerido  = hayBrechaBaja
-      ? Math.round(rendAlcanzable * 10) / 10
-      : (hayTechoAlto ? rendTechoHidrico : null);
-
-    let adoptarHtml = '';
-    if (rendSugerido != null && Math.abs(rendSugerido - rendObj) >= 0.1) {
-      const esBaja = hayBrechaBaja;
-      const icoBtn = esBaja ? '🎯' : '📈';
-      const txtBtn = esBaja
-        ? 'Adoptar ' + rendSugerido.toFixed(1) + ' t/ha como objetivo del lote'
-        : 'Subir objetivo del lote a ' + rendSugerido.toFixed(1) + ' t/ha (potencial hídrico)';
-      const subBtn = esBaja
-        ? 'Ajusta Planificación, Nutrición y Economía para no sobredimensionar dosis ni costos'
-        : 'Aprovecha +' + Math.round(superavit) + ' mm de superávit bajo ' + ensoInfo.label + ' en Planificación, Nutrición y Economía';
-      const motivoTag = esBaja ? 'alcanzable_' + ensoFase : 'potencial_' + ensoFase;
-      adoptarHtml = `
-        <button type="button" class="bh-adopt-btn${esBaja ? '' : ' is-up'}" onclick="bhAdoptarRendimientoObjetivo(${rendSugerido.toFixed(1)}, '${motivoTag}')">
-          <span class="bh-adopt-main">${icoBtn} ${txtBtn}</span>
-          <span class="bh-adopt-sub">${subBtn}</span>
-        </button>`;
-    }
+    const rendAlcRed = Math.round(rendAlcanzable * 10) / 10;
+    const hayTechoAlto = superavit >= 25 && rendTechoHidrico >= rendObj + 0.2;
+    const rendAccion = hayTechoAlto ? rendTechoHidrico : rendAlcRed;
+    const puedeAdoptar = Number.isFinite(rendAccion) && rendAccion >= 0.5 && Math.abs(rendAccion - rendObj) >= 0.1;
+    const motivoTag = hayTechoAlto ? ('potencial_' + ensoFase) : ('alcanzable_' + ensoFase);
+    const alcColor = rendAlcanzable >= rendObj * 0.95 ? '#4EC97E' : rendAlcanzable >= rendObj * 0.8 ? '#E8B84B' : '#F07152';
+    const cueTxt = !puedeAdoptar
+      ? '✓ Coincide con tu objetivo'
+      : hayTechoAlto
+        ? ('📈 Clic para subir objetivo a ' + rendAccion.toFixed(1) + ' t/ha ↗')
+        : ('🎯 Clic para usar como objetivo (' + rendAccion.toFixed(1) + ' t/ha) ↗');
+    const adoptarHtml = '';
 
     const escenarioCards = ['nina', 'neutro', 'nino'].map(function(fk) {
       const fi = BH_ENSO_AJUSTE[fk];
@@ -803,11 +792,12 @@
           <div class="bh-rend-v">${rendObj.toFixed(1)}</div>
           <div class="bh-rend-u">t/ha</div>
         </div>
-        <div class="bh-rend-box is-main" style="border-color:${rendAlcanzable>=rendObj*0.95?'#4EC97E':rendAlcanzable>=rendObj*0.8?'#E8B84B':'#F07152'}">
+        <button type="button" class="bh-rend-box is-main${puedeAdoptar ? ' is-clickable' : ''}" style="border-color:${alcColor}" ${puedeAdoptar ? `onclick="bhAdoptarRendimientoObjetivo(${rendAccion.toFixed(1)}, '${motivoTag}')" title="Adoptar ${rendAccion.toFixed(1)} t/ha como objetivo del lote y actualizar Planificación, Nutrición y Economía"` : 'disabled'}>
           <div class="bh-rend-k">Alcanzable (${ensoInfo.label})</div>
-          <div class="bh-rend-v" style="color:${rendAlcanzable>=rendObj*0.95?'#4EC97E':rendAlcanzable>=rendObj*0.8?'#E8B84B':'#F07152'}">${rendAlcanzable.toFixed(2)}</div>
+          <div class="bh-rend-v" style="color:${alcColor}">${rendAlcanzable.toFixed(2)}</div>
           <div class="bh-rend-u">t/ha · ${(rendAlcanzable/rendObj*100).toFixed(0)}% del objetivo</div>
-        </div>
+          <div class="bh-rend-cta${puedeAdoptar ? '' : ' is-done'}">${cueTxt}</div>
+        </button>
       </div>
       <div class="alert ${rendAlcanzable>=rendObj*0.95?'ok':rendAlcanzable>=rendObj*0.8?'warn':'danger'}">
         <span class="ai">${rendAlcanzable>=rendObj*0.95?'✅':rendAlcanzable>=rendObj*0.8?'⚠️':'🚫'}</span>
