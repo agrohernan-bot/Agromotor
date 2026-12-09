@@ -2168,6 +2168,17 @@ test('Planificacion v2.1 (v251): chip Hidrico/Ref.zona/Techo + link BH, Sorgo pr
   assert.ok(scoreHtml.includes('supera el alcanzable hídrico (8.5 t/ha)') && scoreHtml.includes('Ajustar en Balance Hídrico'), 'Debe avisar si objetivo supera el techo hídrico y ofrecer acceso directo');
   assert.ok(scoreHtml.includes('36% perfil'), 'Debe unificar el % de perfil con el Balance Hídrico activo (62/171 = 36%)');
   assert.ok(!scoreHtml.includes('⛔ Cerrada'), 'Sorgo el 08/10 no debe aparecer como Cerrada');
+  assert.ok(scoreHtml.includes('Cultivo de servicio'), 'Debe incluir chip de Cultivo de servicio en antecesores');
+  // En El Niño 2027, Maíz NO es castigado con 1/15 y lidera por encima de Sorgo
+  assert.ok(scoreHtml.indexOf('<span class="sc-nombre">Maíz</span>') < scoreHtml.indexOf('<span class="sc-nombre">Sorgo</span>'), 'En año El Niño con cobertura completa, Maíz debe liderar sobre Sorgo');
+
+  // 2b. Antecesor Trigo en Gruesa activa 2ª época automáticamente y la pastilla refleja la modalidad real (sin "(1ª época)")
+  const lotePostTrigo = JSON.parse(JSON.stringify(lote));
+  lotePostTrigo.data.antecesor = 'Trigo';
+  lotePostTrigo.data.planificacionSiembra.verano.fechaSiembraPlan = '2027-12-08';
+  const score2aHtml = ctx.dlRenderScoreCultivares(lotePostTrigo, 'verano');
+  assert.ok(score2aHtml.includes('Soja de 2ª') && score2aHtml.includes('Maíz de 2ª'), 'Antecesor Trigo debe activar modalidad de 2ª época automáticamente');
+  assert.ok(!score2aHtml.includes('(1ª época)'), 'En 2ª época/tardía no debe aparecer el rótulo fijo (1ª época)');
 
   // 3. Operativa de siembra detecta NEA · Entre Ríos para -31.39, -58.02
   const spHtml = ctx.spRender(lote, 'verano');

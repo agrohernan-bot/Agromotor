@@ -117,8 +117,9 @@
     { key: 'Trigo',   label: '🌾 Trigo' },
     { key: 'Cebada',  label: '🌾 Cebada' },
     { key: 'Girasol', label: '🌻 Girasol' },
-    { key: 'Sorgo',   label: '🌾 Sorgo' },
-    { key: 'Colza',   label: '🟡 Colza' },
+    { key: 'Sorgo',    label: '🌾 Sorgo' },
+    { key: 'Colza',    label: '🟡 Colza' },
+    { key: 'Servicio', label: '🌿 Cultivo de servicio' },
   ];
 
   // ══════════════════════════════════════════════════════
@@ -225,16 +226,76 @@
     return { pts:0, label:'Fuera de ventana de siembra ✗' };
   }
 
-  // ── 2. Agua (15 pts max) ──────────────────────────────
-  function calcScoreHidrico(cultivo, pctAgua) {
-    if (pctAgua < 0) return { pts:8, label:'Sin datos — completá el Balance Hídrico para obtener este criterio (usa valor neutro 8/15 hasta entonces)' };
-    var t = TOL_HIDRICA[cultivo] || { opt:55, min:35 };
-    if (pctAgua >= t.opt) return { pts:15, label:'Agua disponible óptima ✓' };
-    if (pctAgua >= t.min) {
-      var pts = Math.round(6 + (pctAgua - t.min) / (t.opt - t.min) * 8);
-      return { pts:pts, label:'Agua disponible moderada' };
+  // ── 2. Agua (15 pts max) — Cobertura hídrica real del ciclo (perfil + lluvia ENSO vs ETc) ──
+  var ETC_CICLO_REF = {
+    Soja: 540, Maíz: 580, Trigo: 430, Cebada: 400, Girasol: 580, Sorgo: 490, Colza: 420
+  };
+  var PRECIP_ZONA_REF = {
+    nea: 580, pampeana_norte: 540, pampeana_sur: 460, noa: 500, semiarida: 390
+  };
+
+  function calcScoreHidrico(cultivo, pctAgua, ctxHidro) {
+    ctxHidro = ctxHidro || {};
+    var etcRef = ETC_CICLO_REF[cultivo] || 520;
+    var capMax = (ctxHidro.capMax > 40) ? ctxHidro.capMax : 175;
+    var esFutura = !!ctxHidro.esFutura;
+    var esPostFina = !!ctxHidro.esPostFina;
+    var esServicio = !!ctxHidro.esServicio;
+    var fase = ctxHidro.fase || '';
+    var ensoMult = /niño|nino/i.test(fase) ? 1.18 : /niña|nina/i.test(fase) ? 0.82 : 1.0;
+
+    // Si no hay ni agua ni contexto climático (test mínimo), mantener comportamiento neutro
+    if (pctAgua < 0 && !fase && !ctxHidro.zona) {
+      return { pts:8, label:'Sin datos — completá el Balance Hídrico para obtener este criterio (usa valor neutro 8/15 hasta entonces)' };
     }
-    return { pts:1, label:'Agua insuficiente — riesgo alto ✗' };
+
+    var precipHist = (ctxHidro.precipHist > 150) ? ctxHidro.precipHist : (PRECIP_ZONA_REF[ctxHidro.zona] || 520);
+    // Cultivos de invierno tienen menor lluvia estacional (~55% de gruesa)
+    if (cultivo === 'Trigo' || cultivo === 'Cebada' || cultivo === 'Colza') {
+      precipHist = Math.round(precipHist * 0.62);
+    }
+    var lluviaEfec = precipHist * ensoMult * 0.78;
+
+    // Agua útil inicial a siembra según horizonte temporal y antecesor
+    var aguaActMm = (ctxHidro.aguaMm > 0) ? ctxHidro.aguaMm : (pctAgua >= 0 ? (capMax * pctAgua / 100) : (capMax * 0.55));
+    var aguaIniMm = aguaActMm;
+    var notaHorizonte = '';
+    if (esFutura) {
+      var pctEsperado = esPostFina ? 0.42 : esServicio ? 0.50 : 0.62;
+      aguaIniMm = Math.max(aguaActMm, capMax * pctEsperado);
+      notaHorizonte = esPostFina
+        ? ' · salida de fina (~42% perfil est.)'
+        : esServicio
+          ? ' · salida de servicio (~50% perfil est.)'
+          : ' · proyección de campaña';
+    } else if ((esPostFina || esServicio) && ctxHidro.aguaFuente !== 'Balance hídrico') {
+      aguaIniMm = aguaActMm * (esPostFina ? 0.78 : 0.88);
+      notaHorizonte = esPostFina ? ' · ajustado por consumo de fina' : ' · ajustado por cultivo de servicio';
+    }
+
+    var cobPct = Math.round(((aguaIniMm + lluviaEfec) / etcRef) * 100);
+    var pts;
+    var lbl;
+    if (cobPct >= 95) {
+      pts = 15;
+      lbl = 'Cobertura hídrica óptima (' + Math.min(120, cobPct) + '% del ciclo' + notaHorizonte + ') ✓';
+    } else if (cobPct >= 85) {
+      pts = Math.round(11 + (cobPct - 85) / 10 * 3);
+      lbl = 'Buena oferta hídrica (' + cobPct + '% del ciclo' + notaHorizonte + ') ✓';
+    } else if (cobPct >= 72) {
+      pts = Math.round(7 + (cobPct - 72) / 13 * 3);
+      lbl = 'Oferta hídrica moderada (' + cobPct + '% del ciclo' + notaHorizonte + ')';
+    } else {
+      pts = Math.max(1, Math.min(6, Math.round(1 + Math.max(0, cobPct - 45) / 27 * 5)));
+      lbl = 'Déficit proyectado (' + cobPct + '% del ciclo' + notaHorizonte + ') — riesgo alto ✗';
+    }
+
+    // Si la siembra es inminente y el perfil superficial está muy seco (< 25%), avisar cama de siembra
+    if (!esFutura && pctAgua >= 0 && pctAgua < 25) {
+      pts = Math.min(pts, 10);
+      lbl += ' · verificar humedad en 3–10 cm para siembra';
+    }
+    return { pts: pts, label: lbl, cobPct: cobPct };
   }
 
   // ── 3. ENSO (10 pts max) ──────────────────────────────
@@ -269,6 +330,7 @@
   function calcScoreRotacion(cultivo, antecesor) {
     if (!antecesor || antecesor === 'no_se') return { pts:5, label:'Antecesor desconocido' };
     if (antecesor === 'ninguno') return { pts:10, label:'Primer cultivo en el lote — sin restricción ✓' };
+    if (antecesor === 'Servicio') return { pts:10, label:'Sobre cultivo de servicio: mejor infiltración, cobertura y supresión de malezas ✓' };
     if (antecesor === cultivo) {
       var pen = (ECON[cultivo] && ECON[cultivo].penRot) || 8;
       var pts = Math.max(0, 10 - Math.round(pen * 10 / 15));
@@ -576,7 +638,17 @@
   function calcularScore(cultivo, params, tieneFina, modoCampana) {
     var modInfo = evaluarModalidadFecha(cultivo, params.zona, params.fechaStr, tieneFina, modoCampana);
     var sFechaReal = calcScoreFecha(cultivo, params.zona, params.fechaStr, tieneFina);
-    var sHidro  = calcScoreHidrico(cultivo, params.pctAgua);
+    var sHidro  = calcScoreHidrico(cultivo, params.pctAgua, {
+      aguaMm: params.aguaMm,
+      capMax: params.capMax,
+      fase: params.fase,
+      zona: params.zona,
+      precipHist: params.precipHist,
+      esFutura: params.esFutura,
+      esPostFina: params.esPostFina,
+      esServicio: params.esServicio,
+      aguaFuente: params.aguaFuente
+    });
     var sEnso   = calcScoreENSO(cultivo,    params.fase);
     var sZona   = calcScoreZona(cultivo,    params.zona);
     var sRot    = calcScoreRotacion(cultivo, params.antecesor);
@@ -697,8 +769,33 @@
       }
     }
     var antecesorElegido = tieneFina ? cultivoFina : antecesor;
+    var esPostFina = tieneFina || (grupo === 'verano' && /^(trigo|cebada|colza)$/i.test(String(antecesorElegido || '').trim()));
+    var esServicio = String(antecesorElegido || '').trim() === 'Servicio';
 
-    var params = { zona:zona, fechaStr:fechaStr, pctAgua:pctAgua, aguaMm:aguaMm, fase:fase, antecesor:antecesorElegido };
+    // Horizonte temporal: si la siembra probable está a > 45 días, es planificación futura de campaña
+    var diasHastaSiembra = 0;
+    if (fechaStr) {
+      var dtF = new Date(fechaStr + 'T12:00:00');
+      var dtH = new Date(hoyIso + 'T12:00:00');
+      if (!isNaN(dtF) && !isNaN(dtH)) diasHastaSiembra = Math.round((dtF - dtH) / 86400000);
+    }
+    var esFutura = modoCampana === 'campana' || diasHastaSiembra > 45;
+    var precipHistLote = parseFloat((typeof localStorage !== 'undefined' && localStorage.getItem('am_fen_precip_nasa')) || '0') || 0;
+
+    var params = {
+      zona: zona,
+      fechaStr: fechaStr,
+      pctAgua: pctAgua,
+      aguaMm: aguaMm,
+      capMax: aguaCC || 175,
+      fase: fase,
+      antecesor: antecesorElegido,
+      esFutura: esFutura,
+      esPostFina: esPostFina,
+      esServicio: esServicio,
+      precipHist: precipHistLote,
+      aguaFuente: aguaFuente
+    };
 
     var faseLabel = !fase ? ''
                   : /niño|nino/i.test(fase) ? 'El Niño'
@@ -706,7 +803,7 @@
                   : 'Neutro';
 
     var scored = listaCultivos.map(function (c) {
-      return Object.assign({}, c, { score: calcularScore(c.key, params, tieneFina, modoCampana) });
+      return Object.assign({}, c, { score: calcularScore(c.key, params, esPostFina, modoCampana) });
     });
     scored.sort(function (a, b) {
       var aCer = a.score.modInfo && a.score.modInfo.cerrada ? 1 : 0;
@@ -811,9 +908,33 @@
       var infoId = 'sci-' + c.key + '_' + esc(lote.id);
 
       var mi = s.modInfo || {};
-      var ventanaIdeal = obtenerVentanaIdeal(c.key, zona, tieneFina);
+      var ventanaIdeal = obtenerVentanaIdeal(c.key, zona, esPostFina);
       var ventMostrar = (modoCampana !== 'campana' && mi.ventanaTexto) ? mi.ventanaTexto : ventanaIdeal;
-      var etiquetaVentana = ventMostrar ? '📅 Ideal: ' + ventMostrar : '';
+      var modVentTag = '';
+      var modVentCol = '#8DD8A0';
+      if (modoCampana === 'campana') {
+        modVentTag = esPostFina ? '2ª época' : '1ª época';
+        modVentCol = esPostFina ? '#4fc3f7' : '#8DD8A0';
+      } else if (mi.clase === 'segunda') {
+        modVentTag = '2ª época';
+        modVentCol = '#4fc3f7';
+      } else if (mi.clase === 'tardia' || mi.clase === 'muy-tardia') {
+        modVentTag = mi.modalidad || 'Tardía';
+        modVentCol = '#E8B84B';
+      } else if (mi.clase === 'temprana') {
+        modVentTag = 'Temprana';
+        modVentCol = '#9CD6FA';
+      } else if (mi.clase === 'pre-apertura') {
+        modVentTag = 'Apertura óptima';
+        modVentCol = '#E8B84B';
+      } else if (mi.clase === 'cerrada') {
+        modVentTag = 'Próxima ventana';
+        modVentCol = '#F07152';
+      } else {
+        modVentTag = esPostFina ? '2ª época' : '1ª época';
+        modVentCol = esPostFina ? '#4fc3f7' : '#8DD8A0';
+      }
+      var etiquetaVentana = ventMostrar ? '📅 ' + (mi.clase === 'cerrada' ? 'Próx. ventana: ' : 'Ideal: ') + ventMostrar : '';
       var ensoTag = s.enso.pts >= 9 ? '🌊 ENSO +' : s.enso.pts <= 3 ? '🌊 ENSO −' : '🌊 ENSO =';
       var rotTag  = s.rot.pts >= 9 ? '🔄 Rot. ✓' : s.rot.pts <= 4 ? '🔄 Monocultivo' : '';
       var aguaTag = pctAgua >= 0 ? ('💧 ' + s.hidro.pts + '/15') : '';
@@ -834,7 +955,7 @@
       html +=   '</div>';
       html +=   '<div class="sc-sub-pills">';
       if (etiquetaVentana) {
-        html += '<span class="sc-sub-pill">' + esc(etiquetaVentana) + (tieneFina ? ' <strong style="color:#4fc3f7">(2ª época)</strong>' : ' <strong style="color:#8DD8A0">(1ª época)</strong>') + '</span>';
+        html += '<span class="sc-sub-pill">' + esc(etiquetaVentana) + ' <strong style="color:' + modVentCol + '">(' + esc(modVentTag) + ')</strong></span>';
       }
       if (!esCerrada && mi.diasRestantes != null && mi.diasRestantes > 0 && modoCampana !== 'campana') {
         html += '<span class="sc-sub-pill sc-pill-dias">⏳ ' + mi.diasRestantes + ' d de ventana</span>';
