@@ -1,3 +1,4 @@
+const { applyApiGuard } = require('./_guard');
 const ONI_URL = 'https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt';
 const ENSO_PROB_URL = 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/probabilities/';
 async function fetchWithTimeout(url, ms, opts = {}) {
@@ -25,6 +26,7 @@ function parsearONI(texto) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!applyApiGuard(req, res, { methods: ['GET'], maxPerMin: 40, bucket: 'enso' })) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Metodo no permitido' });

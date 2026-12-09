@@ -1,3 +1,4 @@
+const { applyApiGuard } = require('./_guard');
 const SOILGRIDS_URL = 'https://rest.isric.org/soilgrids/v2.0/properties/query';
 const OLM_URL = 'https://api.openlandmap.org/query/point';
 
@@ -221,6 +222,7 @@ function regionalPkz(textura, provincia) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!applyApiGuard(req, res, { methods: ['GET'], maxPerMin: 60, bucket: 'soil' })) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Metodo no permitido' });

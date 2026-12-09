@@ -18,7 +18,7 @@ const S = {
   sbCostoBolsa: 5.5, sbMO: 2.5, sbMerma: 0.10,
   scAmort: 1.2, scSeguro: 0.5, scMerma: 0.05,
   acTarifa: 2.0, acZar: 3.0,
-  bcraToken: sessionStorage.getItem('bcra_token') || '',
+  bcraToken: '',
   fobData: null, usdData: null, pfData: null, badlarData: null
 };
 
@@ -844,7 +844,7 @@ function setDot(id, state) {
 function saveBcraToken() {
   const t = $('bcra-token').value.trim();
   if (t) {
-    sessionStorage.setItem('bcra_token', t);
+    // Token BCRA delegado a api/market.js (sin persistencia insegura en browser)
     S.bcraToken = t;
     fetchTasasBCRA();
     fetchTipoCambio();
@@ -1395,8 +1395,8 @@ function init() {
   buildMonthPills();
   buildEscenarioMesesPills();
 
-  const token = localStorage.getItem('bcra_token');
-  if (token) { $('token-wrap').style.opacity = '.5'; S.bcraToken = token; }
+  try { localStorage.removeItem('bcra_token'); sessionStorage.removeItem('bcra_token'); } catch (_) {}
+  if ($('token-wrap')) $('token-wrap').style.display = 'none';
 
   calcSecado();
   loadAllAPIs();

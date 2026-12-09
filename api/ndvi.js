@@ -1,3 +1,4 @@
+const { applyApiGuard } = require('./_guard');
 const crypto = require('node:crypto');
 
 const AGRO_BASE = 'https://api.agromonitoring.com/agro/1.0';
@@ -877,6 +878,7 @@ async function analyzeNdvi(geometry, options = {}) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!applyApiGuard(req, res, { methods: ['POST'], maxPerMin: 25, bucket: 'ndvi' })) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'Metodo no permitido' });

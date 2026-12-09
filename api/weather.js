@@ -1,3 +1,4 @@
+const { applyApiGuard } = require('./_guard');
 const BASES = {
   forecast: 'https://api.open-meteo.com/v1/forecast',
   archive: 'https://archive-api.open-meteo.com/v1/archive',
@@ -58,6 +59,7 @@ function setCacheHeaders(res, endpoint) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!applyApiGuard(req, res, { methods: ['GET'], maxPerMin: 90, bucket: 'weather' })) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ ok: false, error: 'Metodo no permitido' });

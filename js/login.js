@@ -180,12 +180,12 @@ function amTieneAcceso(modulo) {
 // ── ACTUALIZAR UI SEGÚN SESIÓN ────────────────────────
 function amActualizarUI() {
   const btnLogin    = $('am-btn-login');
-  const btnRegistro = $('am-btn-registro'); // TODO: eliminar el 1° de agosto de 2026
+  const btnRegistro = $('am-btn-registro');
   const btnUser     = $('am-btn-user');
   const userInfo    = $('am-user-info');
 
   if (AM_SESION) {
-    const plan = AM_PLANES[AM_SESION.plan];
+    const plan = (typeof AM_PLANES !== 'undefined' && AM_PLANES[AM_SESION.plan]) || { nombre: AM_SESION.plan || 'Profesional', icon: '🌾' };
     btnLogin?.classList.add('hidden');
     btnRegistro?.classList.add('hidden');
     if (btnUser) {

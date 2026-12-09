@@ -1,3 +1,4 @@
+const { applyApiGuard } = require('./_guard');
 const FOB_URL = 'https://monitorsiogranos.magyp.gob.ar/ws/ssma/precios_fob.php';
 const DOLAR_URL = 'https://dolarapi.com/v1/dolares';
 const BADLAR_URL = 'https://infra.datos.gob.ar/catalog/sspm/dataset/89/distribution/89.2/download/principales-tasas-interes-diarias.csv';
@@ -106,6 +107,7 @@ async function getTasas() {
 }
 
 module.exports = async function handler(req, res) {
+  if (!applyApiGuard(req, res, { methods: ['GET'], maxPerMin: 60, bucket: 'market' })) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ ok: false, error: 'Metodo no permitido' });

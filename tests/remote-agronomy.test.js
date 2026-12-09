@@ -1472,3 +1472,54 @@ test('Paquete 6 (v238): PDFs sanitizan emojis WinAnsi, Informe Cierre guarda dec
   const wxApi = fs.readFileSync(path.join(ROOT, 'api/weather.js'), 'utf8');
   assert.ok(ensoApi.includes('AbortController') && wxApi.includes('AbortController'));
 });
+
+
+test('Sprint A (v239): api/_guard protege CORS y rate limit en los 5 endpoints, sin bcra_token en storage y bump script valido', () => {
+  const guard = require(path.join(ROOT, 'api', '_guard.js'));
+  guard._resetRateLimits();
+  assert.equal(guard.isAllowedOrigin('https://agromotor.com.ar'), true);
+  assert.equal(guard.isAllowedOrigin('https://agromotor-preview.vercel.app'), true);
+  assert.equal(guard.isAllowedOrigin('http://127.0.0.1:8787'), true);
+  assert.equal(guard.isAllowedOrigin('https://evil-scraper.example'), false);
+
+  const mockRes = () => {
+    const headers = {};
+    let code = 200, body = null;
+    return {
+      headers,
+      get code() { return code; },
+      get body() { return body; },
+      setHeader(k, v) { headers[k] = v; },
+      status(c) { code = c; return this; },
+      json(b) { body = b; return this; },
+      end() { return this; }
+    };
+  };
+
+  // Bloquea origen no autorizado con 403
+  const rBad = mockRes();
+  const okBad = guard.applyApiGuard({ method: 'GET', headers: { origin: 'https://malicioso.xyz' } }, rBad, { bucket: 't1', maxPerMin: 2 });
+  assert.equal(okBad, false);
+  assert.equal(rBad.code, 403);
+
+  // Aplica rate limit por IP (permite 2, bloquea 3ra con 429)
+  const reqOk = { method: 'GET', headers: { origin: 'https://agromotor.com.ar', 'x-forwarded-for': '190.1.2.3' } };
+  assert.equal(guard.applyApiGuard(reqOk, mockRes(), { bucket: 't2', maxPerMin: 2 }), true);
+  assert.equal(guard.applyApiGuard(reqOk, mockRes(), { bucket: 't2', maxPerMin: 2 }), true);
+  const rLim = mockRes();
+  assert.equal(guard.applyApiGuard(reqOk, rLim, { bucket: 't2', maxPerMin: 2 }), false);
+  assert.equal(rLim.code, 429);
+
+  // Todos los 5 endpoints serverless usan applyApiGuard
+  ['weather.js', 'soil.js', 'market.js', 'enso.js', 'ndvi.js'].forEach((f) => {
+    const apiSrc = fs.readFileSync(path.join(ROOT, 'api', f), 'utf8');
+    assert.ok(apiSrc.includes('applyApiGuard'), f + ' debe usar applyApiGuard');
+  });
+
+  // cosecha.js no lee ni guarda bcra_token en storage; login.js sin TODO vencido
+  const cosSrc = fs.readFileSync(path.join(ROOT, 'js', 'cosecha.js'), 'utf8');
+  assert.ok(!cosSrc.includes("localStorage.getItem('bcra_token')") && !cosSrc.includes("sessionStorage.setItem('bcra_token'"));
+  const logSrc = fs.readFileSync(path.join(ROOT, 'js', 'login.js'), 'utf8');
+  assert.ok(!logSrc.includes('TODO: eliminar el 1'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'bump-version.js')));
+});
