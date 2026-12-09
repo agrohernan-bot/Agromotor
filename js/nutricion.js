@@ -406,9 +406,10 @@ function ncSueloAkg(sd) {
     var sgMo = sg.soc != null ? sg.soc * 1.724 / 10 : null; // SOC g/kg → MO%
     var rsg = {};
     if (sgMo != null) {
-      rsg.N = { valor: Math.round(sgMo * 20), fuente: 'estimado' };
+      var sgMoEff = Math.min(sgMo, 4.5);
+      rsg.N = { valor: Math.round(sgMoEff * 20), fuente: sgMo > 4.5 ? 'estimado·cal' : 'estimado' };
     } else if (sg.n != null) {
-      rsg.N = { valor: Math.round(sg.n * sgDa * 45), fuente: 'soilgrids' };
+      rsg.N = { valor: Math.min(95, Math.round(sg.n * sgDa * 38)), fuente: 'soilgrids' };
     }
     if (sg.p  != null) rsg.P = { valor: Math.round(sg.p  * sgDa * 2), fuente: sg.fuente_pkz_id || 'estimado' };
     if (sg.k  != null) rsg.K = { valor: Math.round(sg.k  * sgDa * 2), fuente: sg.fuente_pkz_id || 'estimado' };
@@ -942,6 +943,9 @@ function ncRenderSueloPanel() {
     var bdr   = esLab ? 'rgba(74,140,92,.22)' : esOLM ? 'rgba(42,110,58,.18)' : esIDEC ? 'rgba(26,90,140,.18)' : esDB ? 'rgba(122,92,58,.14)' : 'rgba(42,90,140,.12)';
     var val   = typeof v.valor === 'number'
       ? (v.valor < 10 ? v.valor.toFixed(2) : v.valor.toFixed(1)) : v.valor;
+    if (k === 'mo' && !esLab && typeof v.valor === 'number' && v.valor > 4.5) {
+      val = v.valor.toFixed(1) + '% <span style="font-size:.66rem;color:#E8C56E;font-weight:600">(cal. 4.5%)</span>';
+    }
     html += '<div class="nc-suelo-cell" style="background:' + bg + ';border:1px solid ' + bdr + ';border-radius:8px;padding:.45rem .6rem">'
           + '<div style="font-size:.63rem;color:' + color + ';font-weight:700;white-space:nowrap;overflow:hidden;margin-bottom:.1rem">' + (labels[k] || k) + srcIco + '</div>'
           + '<div class="nc-suelo-val" style="font-size:.9rem;font-weight:700;color:#1A2A1A;font-family:\'DM Mono\',monospace">' + val + '</div>'
@@ -1415,20 +1419,21 @@ function ncRenderPlan(res, ctx) {
   html += '</div>';
 
   out.innerHTML = html;
+  if (typeof out.scrollIntoView === 'function') { try { out.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(_) {} }
   ncRenderResolucionNutricion();
-  if (typeof window.ncBalanceCalcular === 'function') window.ncBalanceCalcular();
+  if (typeof window.ncBalanceCalcular === 'function') window.ncBalanceCalcular({ scroll: false });
 }
 
 // ════════════════════════════════════════════════════════
 // BALANCE POST-COSECHA (integrado en panel único)
 // ════════════════════════════════════════════════════════
-window.ncBalanceCalcular = function() {
+window.ncBalanceCalcular = function(opts) {
+  opts = opts || {};
   var cultStr  = ncCultStr();
   var cultKey  = ncCultivoKey(cultStr);
   var db       = CULTIVO_DB[cultKey];
   if (!db) return;
 
-  // Tomar rendimiento y fertilización del plan calculado
   var rend     = parseFloat(ncGv('nc-rend-obj')) || 4.5;
   var sup      = parseFloat(ncGv('nc-sup'))       || 100;
   var rastrojo = ncGv('nc-bn-rastrojo') || 'campo';
@@ -1437,9 +1442,11 @@ window.ncBalanceCalcular = function() {
   var fN = ncGetFuenteActiva('N');
   var fP = ncGetFuenteActiva('P');
   var fS = ncGetFuenteActiva('S');
+  var fK = ncGetFuenteActiva('K');
   var fertN = pr.N ? (pr.N.kgFert || 0) : 0;
   var fertP = pr.P ? (pr.P.kgFert || 0) : 0;
   var fertS = pr.S ? (pr.S.kgFert || 0) : 0;
+  var fertK = pr.K ? (pr.K.kgFert || 0) : 0;
 
   var infoEl = document.getElementById('nc-balance-plan-info');
   if (infoEl) {
@@ -1447,6 +1454,7 @@ window.ncBalanceCalcular = function() {
     if (fertN > 0) partes.push('🌿 ' + fN.nombre.split(' ')[0] + ': <strong>' + Math.round(fertN) + ' kg/ha</strong>');
     if (fertP > 0) partes.push('⚗️ ' + fP.nombre.split(' ')[0] + ': <strong>' + Math.round(fertP) + ' kg/ha</strong>');
     if (fertS > 0) partes.push('🟡 ' + fS.nombre.split(' ')[0] + ': <strong>' + Math.round(fertS) + ' kg/ha</strong>');
+    if (fertK > 0) partes.push('🧲 ' + fK.nombre.split(' ')[0] + ': <strong>' + Math.round(fertK) + ' kg/ha</strong>');
     infoEl.innerHTML = 'Datos del plan: ' + partes.join(' · ');
     infoEl.style.display = partes.length ? '' : 'none';
   }
@@ -1455,6 +1463,9 @@ window.ncBalanceCalcular = function() {
   var mo = null;
   if      (sd.mo && sd.mo.valor != null) mo = sd.mo.fuente === 'laboratorio' ? sd.mo.valor : Math.min(sd.mo.valor, 4.5);
   else if (window._sgDatos && window._sgDatos.soc) mo = Math.min(window._sgDatos.soc * 1.724 / 10, 4.5);
+
+  var repCos = typeof window.ncGetReposicionUltimaCosecha === 'function' ? window.ncGetReposicionUltimaCosecha() : null;
+  var credN = (!db.esFBN && repCos && repCos.creditoN_kgHa > 0) ? repCos.creditoN_kgHa : 0;
 
   var rastrojoQueda = rastrojo === 'campo';
   var ext = db.ext;
@@ -1469,10 +1480,11 @@ window.ncBalanceCalcular = function() {
     var extrTotal    = extrGrano + extrRastrojo;
     var aporteFert   = 0;
     if (nut === 'N')    aporteFert = (fertN * (fN.fracN || fN.fraccion) + fertP * (fP.fracN || 0) + fertS * (fS.fracN || 0)) * 0.65;
-    if (nut === 'P2O5') aporteFert = fertP * (fP.fracP2O5 || 0.52); // P no se lixivia: balance neto de masa en suelo
+    if (nut === 'P2O5') aporteFert = fertP * (fP.fracP2O5 || 0.52);
+    if (nut === 'K2O')  aporteFert = fertK * (fK.fracK2O || 0.60);
     if (nut === 'S')    aporteFert = (fertS * (fS.fracS || fS.fraccion) + fertP * (fP.fracS || 0) + fertN * (fN.fracS || 0)) * 0.70;
     var aporteNat    = 0;
-    if (nut === 'N') aporteNat = db.esFBN ? extrGrano * 0.70 : (mo ? mo * 20 : 40);
+    if (nut === 'N') aporteNat = db.esFBN ? extrGrano * 0.70 : ((mo ? mo * 20 : 40) + credN);
     if (nut === 'S') aporteNat = 8;
     var balNeto = aporteFert + aporteNat - extrTotal;
 
@@ -1487,17 +1499,17 @@ window.ncBalanceCalcular = function() {
     };
   });
 
-  // Recomendaciones
+  // Recomendaciones usando las fuentes activas elegidas y sus precios actuales
   var recs = [];
   var BN_F = {
-    N:    { nombre:'Urea (46-0-0)', riq:0.46, precioRef:380 },
-    P2O5: { nombre:'MAP (11-52-0)',  riq:0.52, precioRef:620 },
-    K2O:  { nombre:'KCl (60%)',      riq:0.60, precioRef:480 },
-    S:    { nombre:'SuMag (22% S)', riq:0.22, precioRef:280 },
+    N:    { nombre: fN.nombre, riq: fN.fracN || fN.fraccion, precioRef: ncGf(fN.idPrecio) || fN.precioRef },
+    P2O5: { nombre: fP.nombre, riq: fP.fracP2O5 || 0.52,     precioRef: ncGf(fP.idPrecio) || fP.precioRef },
+    K2O:  { nombre: fK.nombre, riq: fK.fracK2O || 0.60,      precioRef: ncGf(fK.idPrecio) || fK.precioRef },
+    S:    { nombre: fS.nombre, riq: fS.fracS || fS.fraccion, precioRef: ncGf(fS.idPrecio) || fS.precioRef },
   };
   function pushRec(nut, urgencia, titulo, texto, defVal, fert) {
     var rec = { nut:nut, urgencia:urgencia, titulo:titulo, texto:texto, dosis:Math.round(defVal || 0) };
-    if (fert && defVal > 0) {
+    if (fert && defVal > 0 && fert.riq > 0) {
       rec.cant    = Math.round(defVal / fert.riq);
       rec.costo   = Math.round(rec.cant * fert.precioRef / 1000);
       rec.fertNom = fert.nombre;
@@ -1508,14 +1520,14 @@ window.ncBalanceCalcular = function() {
   var defN = balance.N ? -balance.N.balNeto : 0;
   if      (defN > 60)                         pushRec('N','alta', 'Déficit de Nitrógeno significativo', 'Extracción: ' + (balance.N ? balance.N.extrTotal : '?') + ' kg N/ha. Para la próxima campaña: ' + Math.round(defN * 0.8) + '–' + Math.round(defN * 1.2) + ' kg N/ha.', defN, BN_F.N);
   else if (defN > 20)                         pushRec('N','media','Nitrógeno levemente negativo',        'Déficit moderado de ' + Math.round(defN) + ' kg N/ha. Monitorear MO a mediano plazo.', defN, BN_F.N);
-  else if (balance.N && balance.N.balNeto > 0) pushRec('N','ok',   'Balance N positivo',                 'Superávit de ' + balance.N.balNeto + ' kg N/ha. Disponible para la próxima campaña.', 0, null);
+  else if (balance.N && balance.N.balNeto > 0) pushRec('N','ok',   'Balance N positivo',                 'Superávit de +' + balance.N.balNeto + ' kg N/ha en el balance de campaña.', 0, null);
 
   var defP = balance.P2O5 ? -balance.P2O5.balNeto : 0;
   if      (defP > 15)                                  pushRec('P','alta','Déficit de Fósforo — reposición necesaria','Extracción: ' + (balance.P2O5 ? balance.P2O5.extrTotal : '?') + ' kg P₂O₅/ha. Para la próxima: ' + Math.round(defP * 0.9) + '–' + Math.round(defP * 1.1) + ' kg P₂O₅/ha.', defP, BN_F.P2O5);
-  else if (balance.P2O5 && balance.P2O5.balNeto >= 0)  pushRec('P','ok', 'Fósforo repuesto correctamente',           'La fertilización compensó la extracción. Continuar con plan de mantenimiento.', 0, null);
+  else if (balance.P2O5 && balance.P2O5.balNeto >= 0)  pushRec('P','ok', 'Fósforo repuesto correctamente',           'La fertilización compensó la extracción de P₂O₅. Continuar con mantenimiento.', 0, null);
 
   var defS = balance.S ? -balance.S.balNeto : 0;
-  if (defS > 5) pushRec('S','media','Déficit de Azufre','Para la próxima campaña: 15–25 kg S/ha según análisis.', defS, BN_F.S);
+  if (defS > 5) pushRec('S','media','Déficit de Azufre','Déficit de ' + Math.round(defS) + ' kg S/ha en el balance. Considerar fuente azufrada en la próxima campaña.', defS, BN_F.S);
 
   if (cultStr === 'Girasol' && balance.K2O && -balance.K2O.balNeto > 50) {
     pushRec('K','alta','Girasol: alta extracción de Potasio','Extracción total: ' + balance.K2O.extrTotal + ' kg K₂O/ha. En suelos con K < 150 ppm, considerar reposición.', -balance.K2O.balNeto, BN_F.K2O);
@@ -1524,7 +1536,7 @@ window.ncBalanceCalcular = function() {
     pushRec('MO','media','MO baja + déficit N: ciclo negativo','MO ' + mo.toFixed(1) + '% y balance N negativo. Priorizar retención de rastrojo y cultivos de cobertura.', 0, null);
   }
 
-  ncRenderBalance(balance, recs, { cultStr, rend, sup, rastrojoQueda, mo });
+  ncRenderBalance(balance, recs, { cultStr: cultStr, rend: rend, sup: sup, rastrojoQueda: rastrojoQueda, mo: mo, scroll: opts.scroll !== false });
 };
 
 // ── RENDER BALANCE ───────────────────────────────────────
@@ -1585,31 +1597,56 @@ function ncRenderBalance(balance, recs, ctx) {
     });
   }
 
-  // Estado del suelo
-  var sg = window._sgDatos;
-  if (sg && sg.ph) {
+  // Estado estimado del suelo post-cosecha (unidades agronómicas reales 0–20 cm)
+  var sdPost = window._sueloDatos || {};
+  var sg = window._sgDatos || {};
+  var phPost = (sdPost.ph && sdPost.ph.valor != null) ? sdPost.ph.valor : (sg.ph != null ? sg.ph : null);
+  var daPost = (sdPost.da && sdPost.da.valor != null) ? sdPost.da.valor : (sg.da || 1.30);
+  if (phPost != null || ctx.mo != null || sg.n != null) {
     var mo_val = ctx.mo != null ? ctx.mo.toFixed(1) + '%' : '—';
-    var nTotal = sg.n ? (sg.n * 1000).toFixed(0) + ' kg/ha' : '—';
+    var nMinKg = ctx.mo != null ? Math.round(ctx.mo * 20) : (sg.n != null ? Math.min(95, Math.round(sg.n * daPost * 38)) : null);
+    var nTotPct = (sdPost.n && sdPost.n.valor != null) ? (sdPost.n.valor / 10).toFixed(2) + '%' : (sg.n != null ? (sg.n / 10).toFixed(2) + '%' : '');
+    var nBalTxt = balance.N ? (balance.N.balNeto >= 0 ? 'Balance +' + balance.N.balNeto + ' kg/ha' : 'Déficit ' + Math.abs(balance.N.balNeto) + ' kg/ha') : '—';
+    var nSubTxt = (nTotPct ? 'N total ' + nTotPct + ' · ' : '') + nBalTxt;
+
+    var pInitPpm = (sdPost.p && sdPost.p.valor != null) ? sdPost.p.valor : (sg.p != null ? sg.p : null);
+    var pPostItem = null;
+    if (pInitPpm != null && balance.P2O5) {
+      // Regla agronómica Pampa: ~7 kg P2O5/ha neto cambian ~1 ppm P Bray (o exacto: balP_elem / (da * 2))
+      var deltaPpm = (balance.P2O5.balNeto / FACTOR_P_A_P2O5) / (daPost * 2);
+      var pPost = Math.max(1, pInitPpm + deltaPpm);
+      pPostItem = {
+        label: 'P Bray est. post-cosecha',
+        valor: pPost.toFixed(1) + ' ppm',
+        nota: 'Partió de ' + pInitPpm.toFixed(1) + ' ppm (' + (deltaPpm >= 0 ? '+' : '') + deltaPpm.toFixed(1) + ' ppm)'
+      };
+    }
+
+    var itemsSuelo = [
+      { label:'pH actual', valor: phPost != null ? phPost.toFixed(1) : '—', nota:'Sin cambio relevante en 1 campaña' },
+      { label:'MO calibrada (0–20 cm)', valor: mo_val, nota: balance.N && balance.N.balNeto < -50 ? '⚠️ tendencia en descenso' : 'estable' },
+      { label:'N mineralizable est.', valor: nMinKg != null ? ('~' + nMinKg + ' kg/ha') : '—', nota: nSubTxt },
+    ];
+    if (pPostItem) itemsSuelo.push(pPostItem);
+
     html += '<div class="card gap-top"><div class="card-title">🌍 Estado estimado del suelo post-cosecha</div>';
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem;margin-top:.5rem">';
-    [
-      { label:'pH actual',     valor: sg.ph.toFixed(1), nota:'No cambia por cosecha' },
-      { label:'MO estimada',   valor: mo_val,            nota: balance.N && balance.N.balNeto < -50 ? '⚠ en descenso' : 'estable' },
-      { label:'N total suelo', valor: nTotal,            nota: balance.N ? (balance.N.balNeto >= 0 ? 'repuesto' : 'déficit ' + Math.abs(balance.N.balNeto) + ' kg/ha') : '—' },
-    ].forEach(function(item) {
-      html += '<div class="nc-bal-item" style="background:#fbf6ec;border-radius:10px;padding:.7rem;border:1px solid var(--border)">';
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.6rem;margin-top:.5rem">';
+    itemsSuelo.forEach(function(item) {
+      html += '<div class="nc-bal-item" style="background:#fbf6ec;border-radius:10px;padding:.72rem;border:1px solid var(--border)">';
       html += '<div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:rgba(74,46,26,.4);margin-bottom:.2rem">' + item.label + '</div>';
-      html += '<div style="font-size:1.1rem;font-weight:600;color:var(--earth)">' + item.valor + '</div>';
-      html += '<div style="font-size:.67rem;color:rgba(74,46,26,.38);margin-top:.15rem">' + item.nota + '</div>';
+      html += '<div style="font-size:1.08rem;font-weight:700;color:var(--earth);font-family:\'DM Mono\',monospace">' + item.valor + '</div>';
+      html += '<div style="font-size:.67rem;color:rgba(74,46,26,.38);margin-top:.18rem">' + item.nota + '</div>';
       html += '</div>';
     });
     html += '</div></div>';
   }
 
-  html += '<div class="nc-met-box" style="margin-top:.8rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">📊 Tablas extracción: INTA Balcarce · Echeverría & García · FAO (2006) · Eficiencias N=65%, P=25%, K=40%, S=50%</div>';
+  html += '<div class="nc-met-box" style="margin-top:.8rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">📊 Tablas de extracción: INTA Balcarce · IPNI · Echeverría & García · Balance de masa: N (65% efic.), P₂O₅ y K₂O (100% masa en suelo), S (70% efic.).</div>';
 
   out.innerHTML = html;
-  out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (ctx.scroll && typeof out.scrollIntoView === 'function') {
+    try { out.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(_) {}
+  }
 }
 
   // Exposición global

@@ -1797,6 +1797,12 @@ test('Nutricion v2 (v243): tablas INTA kg/t, P2O5/P exacto, descuento N del MAP,
   // OT de fertilización funciona con resultados en formato Objeto
   ctx.ncEmitirOTFert();
   assert.ok(otPayload && otPayload.productos.length >= 3, 'ncEmitirOTFert debe abrir OT con los productos del plan');
+  // Balance post-cosecha muestra N mineralizable est. (nunca sg.n*1000 = 2690 kg/ha) y P Bray post-cosecha
+  ctx._sgDatos = { ph: 5.6, n: 2.69, da: 1.37, p: 18.0 };
+  ctx.ncBalanceCalcular({ scroll: false });
+  const htmlBal = getEl('nc-balance-resultado').innerHTML;
+  assert.ok(!htmlBal.includes('2690 kg/ha'), 'No debe convertir g/kg * 1000 en kg/ha');
+  assert.ok(htmlBal.includes('N mineralizable est.') && htmlBal.includes('P Bray est. post-cosecha'));
 
   // 4. ENSO crítico para Maíz sembrado oct 2027 no cae en Jun-Jul-Ago
   const enso = require(path.join(ROOT, 'js/enso.js'));

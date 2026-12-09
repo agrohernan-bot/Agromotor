@@ -271,69 +271,77 @@ function render() {
   var el = document.getElementById('nc-timing-panel');
   if (!el) return;
 
-  var cultivo   = _ls('am_siembra_cultivo') || (document.getElementById('s-cultivo') ? document.getElementById('s-cultivo').value : '') || (document.getElementById('nc-bn-cultivo') ? document.getElementById('nc-bn-cultivo').value : '');
-  var cultKey   = _normCultivo(cultivo);
-  var ventanas  = cultKey ? VENTANAS[cultKey] : null;
+  var lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  var ctxCamp = (lote && typeof window.amGetContextoCampania === 'function')
+    ? window.amGetContextoCampania(lote, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+    : null;
 
+  var cultivo = (ctxCamp && (ctxCamp.cultivoLabel || ctxCamp.cultivo))
+    || (lote && lote.data && lote.data.cultivo)
+    || _ls('am_siembra_cultivo')
+    || (document.getElementById('s-cultivo') ? document.getElementById('s-cultivo').value : '');
+  var cultKey = _normCultivo(cultivo);
+  var ventanas = cultKey ? VENTANAS[cultKey] : null;
   if (!ventanas) { el.innerHTML = ''; return; }
 
-  var fecha     = _ls('am_siembra_fecha') || (document.getElementById('s-fecha') ? document.getElementById('s-fecha').value : '');
-  var ciclo     = parseInt(_ls('am_fen_duracion_ciclo')) || 150;
-  var etapa     = _ls('am_fen_etapa_hoy') || '';
-  var dias      = _diasDesde(fecha);
-  var pctHoy    = (dias !== null && ciclo > 0) ? Math.min(100, Math.max(0, dias / ciclo * 100)) : null;
+  var fecha = (ctxCamp && ctxCamp.fechaSiembra)
+    || (lote && lote.data && lote.data.fechaSiembra)
+    || _ls('am_siembra_fecha')
+    || (document.getElementById('s-fecha') ? document.getElementById('s-fecha').value : '');
+  var dias = _diasDesde(fecha);
+  // Si el lote está en planificación (fecha futura o sin siembra real), ocultar timing de cultivo en pie
+  if (dias === null || dias < 0) { el.innerHTML = ''; return; }
 
-  var aguaMm    = parseFloat(_ls('am_hidrico_agua_actual_mm')) || 0;
-  var capMax    = parseFloat(_ls('am_hidrico_cap_max_mm'))     || 0;
-  var awcPct    = capMax > 0 ? Math.min(100, Math.round(aguaMm / capMax * 100)) : null;
+  var ciclo  = parseInt(_ls('am_fen_duracion_ciclo')) || 145;
+  var etapa  = _ls('am_fen_etapa_hoy') || '';
+  var pctHoy = ciclo > 0 ? Math.min(100, Math.max(0, dias / ciclo * 100)) : null;
 
-  // VPD del lote activo (sv-vpd o i-vpd)
+  var awcPct = (lote && lote._hidricoLive && typeof lote._hidricoLive.pct === 'number')
+    ? Math.round(lote._hidricoLive.pct)
+    : (function() {
+        var aguaMm = parseFloat(_ls('am_hidrico_agua_actual_mm')) || 0;
+        var capMax = parseFloat(_ls('am_hidrico_cap_max_mm')) || 0;
+        return capMax > 0 ? Math.min(100, Math.round(aguaMm / capMax * 100)) : null;
+      })();
+
   var elVpd = document.getElementById('sv-vpd') || document.getElementById('i-vpd');
   var vpdStr = elVpd ? (elVpd.textContent || '').replace(/[^0-9.]/g, '') : '';
-  var vpd    = parseFloat(vpdStr) || 0;
+  var vpd = parseFloat(vpdStr) || 0;
 
-  var html = '<div style="background:linear-gradient(135deg,rgba(109,191,130,.06),rgba(109,191,130,.03));border:1.5px solid rgba(109,191,130,.25);border-radius:12px;padding:.85rem 1rem;margin-bottom:0">';
-  html += '<div style="font-size:.72rem;font-weight:700;color:#6DBF82;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem">⏱️ Timing óptimo de fertilización · ' + (etapa || _escapeHtml(cultivo)) + (pctHoy !== null ? ' · Día ' + (dias || 0) + ' (' + Math.round(pctHoy) + '% ciclo)' : '') + '</div>';
+  var html = '<div style="background:linear-gradient(155deg,rgba(16,36,24,.92),rgba(11,25,17,.96));border:1px solid rgba(109,191,130,.28);border-radius:12px;padding:.85rem 1rem">';
+  html += '<div style="font-size:.7rem;font-weight:800;color:#8EE8A8;text-transform:uppercase;letter-spacing:.07em;margin-bottom:.55rem">⏱️ Timing de fertilización en pie · ' + _escapeHtml(etapa || cultivo) + ' · Día ' + dias + ' (' + Math.round(pctHoy) + '% ciclo)</div>';
 
-  // Condiciones del momento
-  html += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.6rem">';
+  html += '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.6rem">';
   if (awcPct !== null) {
-    var hC = awcPct >= 50 ? '#2A7A4A' : awcPct >= 30 ? '#C8A255' : '#D4522A';
-    var hTxt = awcPct >= 50 ? '✅ Suelo apto' : awcPct >= 30 ? '⚠️ Suelo seco · riesgo quemado' : '🔴 No aplicar · suelo sin agua';
-    html += '<span style="font-size:.65rem;color:' + hC + ';background:' + hC + '15;border:1px solid ' + hC + '44;padding:2px 7px;border-radius:4px;font-weight:700">💧 ' + awcPct + '% — ' + hTxt + '</span>';
+    var hC = awcPct >= 50 ? '#8EE8A8' : awcPct >= 30 ? '#F5D27E' : '#F6A08C';
+    var hTxt = awcPct >= 50 ? '✅ Suelo apto' : awcPct >= 30 ? '⚠️ Suelo seco · riesgo quemado' : '🔴 Sin agua · postergar';
+    html += '<span style="font-size:.66rem;color:' + hC + ';background:rgba(255,255,255,.06);border:1px solid ' + hC + '55;padding:2px 8px;border-radius:999px;font-weight:700">💧 ' + awcPct + '% perfil — ' + hTxt + '</span>';
   }
   if (vpd > 0) {
-    var vC = vpd < 1.5 ? '#2A7A4A' : vpd < 2.5 ? '#C8A255' : '#D4522A';
+    var vC = vpd < 1.5 ? '#8EE8A8' : vpd < 2.5 ? '#F5D27E' : '#F6A08C';
     var vTxt = vpd < 1.5 ? '✅ VPD óptimo' : vpd < 2.5 ? '⚠️ VPD moderado' : '🔴 VPD alto · no foliar';
-    html += '<span style="font-size:.65rem;color:' + vC + ';background:' + vC + '15;border:1px solid ' + vC + '44;padding:2px 7px;border-radius:4px;font-weight:700">🌬️ VPD ' + vpd.toFixed(1) + ' kPa — ' + vTxt + '</span>';
+    html += '<span style="font-size:.66rem;color:' + vC + ';background:rgba(255,255,255,.06);border:1px solid ' + vC + '55;padding:2px 8px;border-radius:999px;font-weight:700">🌬️ VPD ' + vpd.toFixed(1) + ' kPa — ' + vTxt + '</span>';
   }
   html += '</div>';
 
-  // Una fila por ventana de fertilización
-  html += '<div style="display:flex;flex-direction:column;gap:.35rem">';
+  html += '<div style="display:flex;flex-direction:column;gap:.38rem">';
   ventanas.forEach(function(v) {
     var estado, estColor, estBg, estIco;
-    if (pctHoy === null) {
-      estado = 'Sin fecha de siembra'; estColor = '#6b7280'; estBg = '#f3f4f6'; estIco = '❓';
-    } else if (pctHoy >= v.pctDesde && pctHoy <= v.pctHasta) {
-      estado = 'VENTANA ACTIVA — aplicar ahora'; estColor = '#2A7A4A'; estBg = 'rgba(42,122,74,.08)'; estIco = '🟢';
+    if (pctHoy >= v.pctDesde && pctHoy <= v.pctHasta) {
+      estado = 'VENTANA ACTIVA — aplicar ahora'; estColor = '#8EE8A8'; estBg = 'rgba(42,122,74,.2)'; estIco = '🟢';
     } else if (pctHoy < v.pctDesde) {
       var diasFalta = Math.round((v.pctDesde / 100 - pctHoy / 100) * ciclo);
-      estado = 'Próxima ventana en ~' + diasFalta + ' días'; estColor = '#C8A255'; estBg = 'rgba(200,160,85,.08)'; estIco = '⏳';
+      estado = 'Próxima ventana en ~' + diasFalta + ' días'; estColor = '#F5D27E'; estBg = 'rgba(232,184,75,.12)'; estIco = '⏳';
     } else {
-      estado = 'Ventana pasada (' + v.pctDesde + '-' + v.pctHasta + '% ciclo)'; estColor = '#9ca3af'; estBg = '#f9fafb'; estIco = '⬜';
+      estado = 'Ventana pasada (' + v.pctDesde + '–' + v.pctHasta + '% ciclo)'; estColor = 'rgba(237,224,196,.48)'; estBg = 'rgba(255,255,255,.03)'; estIco = '✓';
     }
-
-    var nutCol = NUT_COLOR[v.nut] || '#374151';
-    html += '<div style="display:flex;align-items:center;gap:.6rem;background:' + estBg + ';border-radius:7px;padding:.35rem .6rem;border:1px solid ' + estColor + '22">';
-    html += '<span style="font-size:.7rem;font-weight:800;color:' + nutCol + ';min-width:1.8rem">' + v.nut + '</span>';
-    html += '<span style="font-size:.65rem;color:#374151;font-weight:600;flex:1">' + _escapeHtml(v.label) + ' <span style="color:#6b7280;font-weight:400">— ' + _escapeHtml(v.desc) + '</span></span>';
-    html += '<span style="font-size:.62rem;font-weight:700;color:' + estColor + ';white-space:nowrap">' + estIco + ' ' + _escapeHtml(estado) + '</span>';
+    html += '<div style="display:flex;align-items:center;gap:.6rem;background:' + estBg + ';border-radius:8px;padding:.4rem .68rem;border:1px solid rgba(237,224,196,.1);flex-wrap:wrap">';
+    html += '<span style="font-size:.72rem;font-weight:800;color:#8EE8A8;min-width:1.8rem">' + v.nut + '</span>';
+    html += '<span style="font-size:.7rem;color:#F4EFE4;font-weight:600;flex:1">' + _escapeHtml(v.label) + ' <span style="color:rgba(237,224,196,.62);font-weight:400">— ' + _escapeHtml(v.desc) + '</span></span>';
+    html += '<span style="font-size:.66rem;font-weight:700;color:' + estColor + ';white-space:nowrap">' + estIco + ' ' + _escapeHtml(estado) + '</span>';
     html += '</div>';
   });
-  html += '</div>';
-
-  html += '</div>';
+  html += '</div></div>';
   el.innerHTML = html;
 }
 
