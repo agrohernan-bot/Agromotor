@@ -764,10 +764,10 @@ window.ncRenderUltimaCosechaBanner = function(lote) {
   html += '<button type="button" onclick="window.ncAplicarReposicionCosecha()" style="font-size:.7rem;font-weight:700;padding:.3rem .65rem;border-radius:7px;border:1px solid;cursor:pointer;' + activeCls + '">' + btnTxt + '</button>';
   html += '</div>';
   html += '<div style="display:flex;flex-wrap:wrap;gap:.35rem;font-size:.71rem;color:#2c3e2c">';
-  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">⚗️ Extrajo <strong>P: ' + rep.P_kgHa + ' kg/ha</strong> (' + rep.P2O5_kgHa + ' P₂O₅ ≈ ' + rep.MAP_kgHa + ' kg MAP)</span>';
-  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🌿 <strong>N: ' + rep.N_kgHa + ' kg/ha</strong></span>';
-  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🟡 <strong>S: ' + rep.S_kgHa + ' kg/ha</strong></span>';
-  html += '<span style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🧲 <strong>K: ' + rep.K_kgHa + ' kg/ha</strong></span>';
+  html += '<span class="nc-cosecha-chip" style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">⚗️ Extrajo <strong>P: ' + rep.P_kgHa + ' kg/ha</strong> (' + rep.P2O5_kgHa + ' P₂O₅ ≈ ' + rep.MAP_kgHa + ' kg MAP)</span>';
+  html += '<span class="nc-cosecha-chip" style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🌿 <strong>N: ' + rep.N_kgHa + ' kg/ha</strong></span>';
+  html += '<span class="nc-cosecha-chip" style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🟡 <strong>S: ' + rep.S_kgHa + ' kg/ha</strong></span>';
+  html += '<span class="nc-cosecha-chip" style="background:#fff;border:1px solid rgba(27,94,53,.18);border-radius:6px;padding:.18rem .45rem">🧲 <strong>K: ' + rep.K_kgHa + ' kg/ha</strong></span>';
   if (rep.esLeguminosa && rep.creditoN_kgHa > 0) {
     html += '<span style="background:rgba(74,140,92,.14);border:1px solid rgba(74,140,92,.3);color:#1b5e35;border-radius:6px;padding:.18rem .45rem;font-weight:600">🌱 Antecesor ' + esc(rep.cultivo) + ': crédito biológico +' + rep.creditoN_kgHa + ' kg N/ha</span>';
   }
@@ -826,9 +826,9 @@ function ncRenderSueloPanel() {
     var bdr   = esLab ? 'rgba(74,140,92,.22)' : esOLM ? 'rgba(42,110,58,.18)' : esIDEC ? 'rgba(26,90,140,.18)' : esDB ? 'rgba(122,92,58,.14)' : 'rgba(42,90,140,.12)';
     var val   = typeof v.valor === 'number'
       ? (v.valor < 10 ? v.valor.toFixed(2) : v.valor.toFixed(1)) : v.valor;
-    html += '<div style="background:' + bg + ';border:1px solid ' + bdr + ';border-radius:8px;padding:.45rem .6rem">'
+    html += '<div class="nc-suelo-cell" style="background:' + bg + ';border:1px solid ' + bdr + ';border-radius:8px;padding:.45rem .6rem">'
           + '<div style="font-size:.63rem;color:' + color + ';font-weight:700;white-space:nowrap;overflow:hidden;margin-bottom:.1rem">' + (labels[k] || k) + srcIco + '</div>'
-          + '<div style="font-size:.9rem;font-weight:700;color:#1A2A1A;font-family:\'DM Mono\',monospace">' + val + '</div>'
+          + '<div class="nc-suelo-val" style="font-size:.9rem;font-weight:700;color:#1A2A1A;font-family:\'DM Mono\',monospace">' + val + '</div>'
           + '</div>';
   });
   html += '</div>';
@@ -1126,7 +1126,7 @@ function ncRenderPlan(res, ctx) {
     }
 
     var bdrColor = r.dosisRec === 0 ? 'rgba(74,140,92,.3)' : (rentable ? 'rgba(74,140,92,.18)' : 'rgba(200,162,85,.3)');
-    html += '<div style="background:#fff;border-radius:12px;padding:.9rem 1rem;border:1.5px solid ' + bdrColor + '">';
+    html += '<div class="nc-nut-card" style="background:#fff;border-radius:12px;padding:.9rem 1rem;border:1.5px solid ' + bdrColor + '">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem">';
     html += '<div style="font-weight:700;font-size:.9rem;color:' + color + '">' + emoji + ' ' + nut + ' — ' + r.fertNombre + '</div>';
     if (r.dosisRec === 0) {
@@ -1174,9 +1174,9 @@ function ncRenderPlan(res, ctx) {
       ];
     }
     kpis.forEach(function(kpi) {
-      html += '<div style="background:#f9f7f2;border-radius:7px;padding:.42rem .6rem;border:1px solid rgba(74,46,26,.09)">';
-      html += '<div style="font-size:.63rem;text-transform:uppercase;letter-spacing:.04em;color:rgba(74,46,26,.52);margin-bottom:.12rem">' + kpi.lbl + (kpi.xtra || '') + '</div>';
-      html += '<div style="font-size:.86rem;font-weight:' + (kpi.bold ? '700' : '600') + ';color:' + (kpi.clr || '#1A2A1A') + ';font-family:\'DM Mono\',monospace">' + kpi.val + '</div>';
+      html += '<div class="nc-kpi-cell" style="background:#f9f7f2;border-radius:7px;padding:.42rem .6rem;border:1px solid rgba(74,46,26,.09)">';
+      html += '<div class="nc-kpi-lbl" style="font-size:.63rem;text-transform:uppercase;letter-spacing:.04em;color:rgba(74,46,26,.52);margin-bottom:.12rem">' + kpi.lbl + (kpi.xtra || '') + '</div>';
+      html += '<div class="nc-kpi-val" style="font-size:.86rem;font-weight:' + (kpi.bold ? '700' : '600') + ';color:' + (kpi.clr || '#1A2A1A') + ';font-family:\'DM Mono\',monospace">' + kpi.val + '</div>';
       html += '</div>';
     });
     html += '</div>';
@@ -1190,7 +1190,7 @@ function ncRenderPlan(res, ctx) {
     }
 
     if (r.dosisRec > 0 && ctx.sup > 0) {
-      html += '<div style="font-size:.71rem;color:rgba(74,46,26,.38);border-top:1px solid rgba(74,46,26,.07);padding-top:.38rem">';
+      html += '<div class="nc-nut-foot" style="font-size:.71rem;color:rgba(74,46,26,.38);border-top:1px solid rgba(74,46,26,.07);padding-top:.38rem">';
       html += 'Campaña (' + Math.round(ctx.sup) + ' ha): ' + Math.round(r.kgFert * ctx.sup / 1000) + ' t ' + r.fertNombre.split(' ')[0] + ' · USD ' + Math.round(r.costo * ctx.sup).toLocaleString('es-AR');
       html += '</div>';
     }
@@ -1211,7 +1211,7 @@ function ncRenderPlan(res, ctx) {
     equilibrada:  'Dosis equilibrio = extracción en grano − aportes naturales (mineralización/deposición). El exceso de P/K no se pierde del sistema: queda en suelo. Objetivo: balance neto ≈ 0 campaña a campaña.',
     regenerativa: 'Base = dosis equilibrio. Excedente calculado según calidad del suelo (MO) para recuperar reservas en forma gradual. Plazo de recuperación estimado por acumulación anual neta en suelo.',
   };
-  html += '<div style="margin-top:.9rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">';
+  html += '<div class="nc-met-box" style="margin-top:.9rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">';
   html += '📊 <strong>Metodología ' + (ctx.estrategia || 'productiva') + ':</strong> ' + (metodos[ctx.estrategia] || metodos.productiva);
   html += '</div>';
 
@@ -1381,7 +1381,7 @@ function ncRenderBalance(balance, recs, ctx) {
       var ico = r.urgencia === 'alta' ? '🔴' : r.urgencia === 'media' ? '🟡' : '✅';
       html += '<div class="alert ' + cls + '" style="margin-bottom:.6rem"><span class="ai">' + ico + '</span><div class="ac"><strong>' + r.titulo + '</strong><br>' + r.texto;
       if (r.cant > 0 && r.fertNom) {
-        html += '<div style="margin-top:.5rem;padding:.45rem .65rem;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:7px;font-size:.76rem">';
+        html += '<div class="nc-rec-pill" style="margin-top:.5rem;padding:.45rem .65rem;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:7px;font-size:.76rem">';
         html += '📦 ' + r.fertNom + ' · <strong>' + r.cant + ' kg/ha</strong> · USD ' + r.costo + '/ha estimado';
         html += '</div>';
       }
@@ -1401,7 +1401,7 @@ function ncRenderBalance(balance, recs, ctx) {
       { label:'MO estimada',   valor: mo_val,            nota: balance.N && balance.N.balNeto < -50 ? '⚠ en descenso' : 'estable' },
       { label:'N total suelo', valor: nTotal,            nota: balance.N ? (balance.N.balNeto >= 0 ? 'repuesto' : 'déficit ' + Math.abs(balance.N.balNeto) + ' kg/ha') : '—' },
     ].forEach(function(item) {
-      html += '<div style="background:#fbf6ec;border-radius:10px;padding:.7rem;border:1px solid var(--border)">';
+      html += '<div class="nc-bal-item" style="background:#fbf6ec;border-radius:10px;padding:.7rem;border:1px solid var(--border)">';
       html += '<div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:rgba(74,46,26,.4);margin-bottom:.2rem">' + item.label + '</div>';
       html += '<div style="font-size:1.1rem;font-weight:600;color:var(--earth)">' + item.valor + '</div>';
       html += '<div style="font-size:.67rem;color:rgba(74,46,26,.38);margin-top:.15rem">' + item.nota + '</div>';
@@ -1410,7 +1410,7 @@ function ncRenderBalance(balance, recs, ctx) {
     html += '</div></div>';
   }
 
-  html += '<div style="margin-top:.8rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">📊 Tablas extracción: INTA Balcarce · Echeverría & García · FAO (2006) · Eficiencias N=65%, P=25%, K=40%, S=50%</div>';
+  html += '<div class="nc-met-box" style="margin-top:.8rem;font-size:.7rem;color:#6b5b45;padding:.6rem .9rem;background:#fbf8f1;border:1px solid rgba(74,46,26,.12);border-radius:8px;line-height:1.5">📊 Tablas extracción: INTA Balcarce · Echeverría & García · FAO (2006) · Eficiencias N=65%, P=25%, K=40%, S=50%</div>';
 
   out.innerHTML = html;
   out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

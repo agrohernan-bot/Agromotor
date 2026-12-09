@@ -172,6 +172,7 @@
     if (_chart) { _chart.destroy(); _chart = null; }
 
     var ctx = canvas.getContext('2d');
+    var _darkExec = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
     _chart = new Chart(ctx, {
       data: {
         labels: labels,
@@ -262,17 +263,18 @@
             position: 'top',
             labels: {
               font:           { family:"'DM Sans',sans-serif", size:11 },
+              color:          _darkExec ? '#EDE0C4' : 'rgba(28,18,8,.72)',
               padding:        14,
               usePointStyle:  true,
               pointStyleWidth:10,
             },
           },
           tooltip: {
-            backgroundColor: 'rgba(252,249,242,.97)',
-            borderColor:     'rgba(60,34,16,.12)',
+            backgroundColor: _darkExec ? 'rgba(11,25,17,.96)' : 'rgba(252,249,242,.97)',
+            borderColor:     _darkExec ? 'rgba(109,191,130,.32)' : 'rgba(60,34,16,.12)',
             borderWidth:     1,
-            titleColor:      'rgba(28,18,8,.8)',
-            bodyColor:       'rgba(28,18,8,.65)',
+            titleColor:      _darkExec ? '#F4EFE4' : 'rgba(28,18,8,.8)',
+            bodyColor:       _darkExec ? 'rgba(237,224,196,.85)' : 'rgba(28,18,8,.65)',
             titleFont:       { family:"'DM Serif Display',serif", size:12 },
             bodyFont:        { family:"'DM Sans',sans-serif", size:11 },
             padding:         10,
@@ -285,23 +287,23 @@
         },
         scales: {
           x: {
-            grid:  { color:'rgba(60,34,16,.05)' },
-            ticks: { font:{ family:"'DM Sans',sans-serif", size:11 }, color:'rgba(28,18,8,.55)' },
+            grid:  { color: _darkExec ? 'rgba(109,191,130,.10)' : 'rgba(60,34,16,.05)' },
+            ticks: { font:{ family:"'DM Sans',sans-serif", size:11 }, color: _darkExec ? 'rgba(237,224,196,.72)' : 'rgba(28,18,8,.55)' },
           },
           y: {
             beginAtZero: true,
             suggestedMax: capMax * 1.15,
-            grid:  { color:'rgba(60,34,16,.06)' },
+            grid:  { color: _darkExec ? 'rgba(109,191,130,.12)' : 'rgba(60,34,16,.06)' },
             ticks: {
               font:     { family:"'DM Sans',sans-serif", size:11 },
-              color:    'rgba(28,18,8,.55)',
+              color:    _darkExec ? 'rgba(237,224,196,.72)' : 'rgba(28,18,8,.55)',
               callback: function(v) { return v + ' mm'; },
             },
             title: {
               display:true,
               text:   'Agua (mm)',
               font:   { family:"'DM Sans',sans-serif", size:10 },
-              color:  'rgba(28,18,8,.4)',
+              color:  _darkExec ? 'rgba(237,224,196,.62)' : 'rgba(28,18,8,.4)',
             },
           },
         },
@@ -558,6 +560,7 @@
       // ── Chart ─────────────────────────────────────────────
       if (_chartDiario) { _chartDiario.destroy(); _chartDiario = null; }
       var ctx = canvas.getContext('2d');
+      var _darkExecD = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
       _chartDiario = new Chart(ctx, {
         data: {
           labels: labels,
@@ -609,7 +612,7 @@
             legend: {
               position: 'top',
               labels: {
-                font: { family: "'DM Sans',sans-serif", size: 10 }, padding: 10,
+                font: { family: "'DM Sans',sans-serif", size: 10 }, color: _darkExecD ? '#EDE0C4' : 'rgba(28,18,8,.72)', padding: 10,
                 usePointStyle: true, pointStyleWidth: 8,
                 filter: function(item) {
                   return item.text !== 'Capacidad de campo' &&
@@ -619,9 +622,9 @@
               },
             },
             tooltip: {
-              backgroundColor: 'rgba(252,249,242,.97)',
-              borderColor: 'rgba(60,34,16,.12)', borderWidth: 1,
-              titleColor: 'rgba(28,18,8,.8)', bodyColor: 'rgba(28,18,8,.65)',
+              backgroundColor: _darkExecD ? 'rgba(11,25,17,.96)' : 'rgba(252,249,242,.97)',
+              borderColor: _darkExecD ? 'rgba(109,191,130,.32)' : 'rgba(60,34,16,.12)', borderWidth: 1,
+              titleColor: _darkExecD ? '#F4EFE4' : 'rgba(28,18,8,.8)', bodyColor: _darkExecD ? 'rgba(237,224,196,.85)' : 'rgba(28,18,8,.65)',
               titleFont: { family: "'DM Serif Display',serif", size: 11 },
               bodyFont:  { family: "'DM Sans',sans-serif", size: 11 },
               padding: 9,
@@ -649,18 +652,18 @@
           },
           scales: {
             x: {
-              grid: { color: 'rgba(60,34,16,.04)' },
+              grid: { color: _darkExecD ? 'rgba(109,191,130,.08)' : 'rgba(60,34,16,.04)' },
               ticks: {
                 font: { family: "'DM Sans',sans-serif", size: 9 },
-                color: 'rgba(28,18,8,.4)', maxTicksLimit: 16, maxRotation: 0,
+                color: _darkExecD ? 'rgba(237,224,196,.68)' : 'rgba(28,18,8,.4)', maxTicksLimit: 16, maxRotation: 0,
               },
             },
             y: {
               position: 'left', beginAtZero: true, suggestedMax: capMax * 1.12,
-              grid: { color: 'rgba(60,34,16,.05)' },
+              grid: { color: _darkExecD ? 'rgba(109,191,130,.10)' : 'rgba(60,34,16,.05)' },
               ticks: {
                 font: { family: "'DM Sans',sans-serif", size: 10 },
-                color: 'rgba(28,18,8,.5)',
+                color: _darkExecD ? 'rgba(237,224,196,.72)' : 'rgba(28,18,8,.5)',
                 callback: function(v) { return v + ' mm'; },
               },
             },
@@ -668,7 +671,7 @@
               position: 'right', beginAtZero: true, grid: { display: false },
               ticks: {
                 font: { family: "'DM Sans',sans-serif", size: 9 },
-                color: 'rgba(74,138,196,.55)',
+                color: _darkExecD ? 'rgba(122,186,238,.82)' : 'rgba(74,138,196,.55)',
                 callback: function(v) { return v + ' mm'; },
               },
             },

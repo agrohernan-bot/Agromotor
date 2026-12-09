@@ -1198,3 +1198,297 @@ select {
     padding: .65rem .9rem;
   }
 }
+
+/* ════════════════════════════════════════════════════════
+   Sprint C (v241): Sistema Visual Unificado Dark Executive
+   Tokens globales · Escala tipográfica · Módulos Core
+   ════════════════════════════════════════════════════════ */
+:root {
+  --am-exec-surface: #0D1E14;
+  --am-exec-card: linear-gradient(165deg, rgba(16, 36, 24, .95) 0%, rgba(11, 25, 17, .98) 100%);
+  --am-exec-card-subtle: rgba(255, 255, 255, .042);
+  --am-exec-border: rgba(109, 191, 130, .24);
+  --am-exec-border-soft: rgba(237, 224, 196, .12);
+  --am-exec-ink: #F4EFE4;
+  --am-exec-muted: rgba(237, 224, 196, .72);
+  --am-exec-faint: rgba(237, 224, 196, .52);
+  --am-exec-green: #6DBF82;
+  --am-exec-gold: #E8C56E;
+  --am-exec-sky: #7ABAEE;
+  /* Escala tipográfica unificada */
+  --text-xs: .70rem;
+  --text-sm: .78rem;
+  --text-base: .88rem;
+  --text-lg: 1.08rem;
+}
+
+/* Ocultar FAB flotante de Recorrida cuando ya estamos en Bitácora o Asistente IA */
+body:has(#mod-bitacora.active) #am-fab-recorrida,
+body:has(#mod-asistente.active) #am-fab-recorrida {
+  display: none;
+}
+
+/* ── Unificación Dark Executive en módulos core (Nutrición, Hídrico, Economía, Pulverización, Suelo) ── */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) {
+  color: var(--am-exec-ink);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(.card, .panel-card, .sem-card, .agua-med, .hrac-card, .hrac-modal) {
+  background: var(--am-exec-card) !important;
+  border: 1px solid var(--am-exec-border) !important;
+  color: var(--am-exec-ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(.card-title, .card-ttl) {
+  color: var(--am-exec-ink) !important;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .card .section-title {
+  color: var(--am-exec-gold) !important;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .card-sub {
+  color: var(--am-exec-muted) !important;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .card-hdr {
+  border-bottom-color: var(--am-exec-border-soft);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .divider {
+  border-top-color: var(--am-exec-border-soft);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .sl {
+  color: var(--am-exec-green);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .sl::after {
+  background: linear-gradient(90deg, rgba(109, 191, 130, .32), transparent);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .it {
+  background: rgba(109, 191, 130, .16);
+  color: #A8E6BB;
+}
+
+/* Formularios Dark Executive */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(label, .form-lbl) {
+  color: var(--am-exec-muted);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(select, input[type="number"], input[type="text"], input[type="date"], textarea, .form-sel, .form-inp) {
+  background-color: rgba(8, 20, 13, .92) !important;
+  color: var(--am-exec-ink) !important;
+  border-color: rgba(109, 191, 130, .3) !important;
+  color-scheme: dark;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(select, .form-sel) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23A8E6BB' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(input[readonly], select:disabled, .form-sel:disabled, .form-inp[readonly]) {
+  background-color: rgba(255, 255, 255, .055) !important;
+  color: rgba(237, 224, 196, .7) !important;
+  border-color: rgba(237, 224, 196, .16) !important;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) input[type="range"] {
+  background: rgba(109, 191, 130, .24);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .sv {
+  color: #8EE0A4;
+}
+
+/* Botones secundarios & mini-botones */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .btn-s {
+  background: rgba(255, 255, 255, .08);
+  color: var(--am-exec-ink);
+  border-color: rgba(109, 191, 130, .3);
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .btn-s:hover {
+  background: rgba(109, 191, 130, .18);
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .mini-btn {
+  background: rgba(122, 186, 238, .12);
+  border-color: rgba(122, 186, 238, .34);
+  color: #9ED0F8;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .mini-btn-danger {
+  background: rgba(212, 82, 42, .14);
+  border-color: rgba(212, 82, 42, .38);
+  color: #F6A08C;
+}
+
+/* Tablas Dark Executive */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(.dt th, .hist-tbl th) {
+  background: rgba(109, 191, 130, .1);
+  color: #A8E6BB;
+  border-bottom-color: rgba(109, 191, 130, .24);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(.dt td, .hist-tbl td) {
+  color: var(--am-exec-ink);
+  border-bottom-color: rgba(237, 224, 196, .09);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is(.dt tr:hover td, .hist-tbl tr:hover td) {
+  background: rgba(109, 191, 130, .08);
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .dt .hl td {
+  background: rgba(109, 191, 130, .14);
+}
+
+/* Alertas Dark Executive */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .alert.ok {
+  background: rgba(42, 122, 74, .18);
+  border-color: #6DBF82;
+  color: #C4F0D0;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .alert.warn {
+  background: rgba(184, 122, 32, .18);
+  border-color: #E8B84B;
+  color: #F7DF9F;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .alert.danger {
+  background: rgba(212, 82, 42, .18);
+  border-color: #E86A4A;
+  color: #F9C0B2;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .alert.info {
+  background: rgba(58, 122, 184, .16);
+  border-color: #6EAEE6;
+  color: #C4E2FC;
+}
+
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) .pb {
+  background: rgba(255, 255, 255, .1);
+}
+
+/* Pulverización: semáforo meteo, caldo, deriva, HRAC */
+body.dl-en-modulo #mod-pulverizacion .meteo-grd {
+  background: rgba(109, 191, 130, .14);
+  border-top-color: rgba(109, 191, 130, .2);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.meteo-cel, .meteo-cell) {
+  background: rgba(12, 28, 19, .96);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.meteo-cel:hover, .meteo-cell:hover) {
+  background: rgba(19, 44, 29, .98);
+}
+body.dl-en-modulo #mod-pulverizacion .meteo-var {
+  color: var(--am-exec-faint);
+}
+body.dl-en-modulo #mod-pulverizacion .meteo-val.neutral {
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-pulverizacion .meteo-val.ok {
+  color: #7EE09B;
+}
+body.dl-en-modulo #mod-pulverizacion .meteo-val.caution {
+  color: #F0C665;
+}
+body.dl-en-modulo #mod-pulverizacion .meteo-val.warn {
+  color: #F58B7A;
+}
+body.dl-en-modulo #mod-pulverizacion .alertas-l {
+  border-top-color: rgba(109, 191, 130, .18);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.hour-lbl, .hour-label, .hour-wind) {
+  color: rgba(237, 224, 196, .74);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.pulv-mix-empty, .pulv-mix-item, .caldo-detail-row, .caldo-order-note) {
+  background: rgba(255, 255, 255, .045);
+  border-color: rgba(109, 191, 130, .22);
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.pulv-mix-name, .caldo-detail-name, .caldo-order-step strong, .gauge-val, .hrac-nombre) {
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.pulv-mix-meta, .caldo-detail-meta, .caldo-qty span, .caldo-order-step, .caldo-order-step span, .gauge-lbl, .drift-f .df-lbl, .hrac-mecanismo) {
+  color: var(--am-exec-muted);
+}
+body.dl-en-modulo #mod-pulverizacion :is(.pulv-mix-meta span, .caldo-chip) {
+  color: #8FC8F5;
+}
+body.dl-en-modulo #mod-pulverizacion .caldo-qty strong {
+  color: #7EE09B;
+}
+body.dl-en-modulo #mod-pulverizacion .gauge-inner {
+  background: #0F2317;
+}
+body.dl-en-modulo #mod-pulverizacion .gauge-needle {
+  background: #F4EFE4;
+}
+body.dl-en-modulo #mod-pulverizacion .hrac-ia {
+  background: rgba(255, 255, 255, .08);
+  color: rgba(237, 224, 196, .82);
+}
+
+/* Nutrición: tarjetas dinámicas de suelo, cosecha y nutrientes */
+body.dl-en-modulo #mod-nutricion .nc-suelo-cell,
+body.dl-en-modulo #mod-nutricion .nc-nut-card,
+body.dl-en-modulo #mod-nutricion .nc-bal-item {
+  background: rgba(255, 255, 255, .042) !important;
+  border-color: rgba(109, 191, 130, .24) !important;
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-nutricion .nc-suelo-val,
+body.dl-en-modulo #mod-nutricion .nc-kpi-val {
+  color: var(--am-exec-ink);
+}
+body.dl-en-modulo #mod-nutricion .nc-kpi-cell,
+body.dl-en-modulo #mod-nutricion .nc-cosecha-chip,
+body.dl-en-modulo #mod-nutricion .nc-rec-pill {
+  background: rgba(8, 20, 13, .62) !important;
+  border-color: rgba(109, 191, 130, .2) !important;
+  color: var(--am-exec-ink) !important;
+}
+body.dl-en-modulo #mod-nutricion .nc-kpi-lbl,
+body.dl-en-modulo #mod-nutricion .nc-nut-foot {
+  color: var(--am-exec-muted) !important;
+  border-top-color: rgba(237, 224, 196, .1) !important;
+}
+body.dl-en-modulo #mod-nutricion .nc-met-box {
+  background: rgba(255, 255, 255, .035) !important;
+  border-color: rgba(237, 224, 196, .14) !important;
+  color: var(--am-exec-muted) !important;
+}
+body.dl-en-modulo #mod-nutricion .nc-cosecha-rep {
+  background: rgba(42, 122, 74, .14) !important;
+  border-color: rgba(109, 191, 130, .34) !important;
+  border-left-color: #6DBF82 !important;
+}
+
+/* Gráficos canvas dentro de Hídrico y Economía */
+body.dl-en-modulo :is(#mod-hidrico, #mod-economia) canvas {
+  background: rgba(7, 17, 11, .58);
+  border-radius: 10px;
+}
+
+/* Red de seguridad de contraste para estilos inline heredados dentro de los 5 módulos ejecutivos */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is([style*="background:#fff"], [style*="background:#fbf"], [style*="background:#f9f7f2"], [style*="background:#f3f7fd"], [style*="background:#f4faf6"], [style*="background:#f5f5f5"], [style*="background:rgba(74,46,26,.04)"], [style*="background:rgba(74,46,26,.05)"]) {
+  background: rgba(255, 255, 255, .045) !important;
+  border-color: rgba(109, 191, 130, .22) !important;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is([style*="color:rgba(74,46,26"], [style*="color:rgba(28,18,8"], [style*="color:#6b5b45"], [style*="color:#4a2e1a"], [style*="color:#5A3A10"], [style*="color:#555"], [style*="color:#2c3e2c"]) {
+  color: var(--am-exec-muted) !important;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :is([style*="color:#1A2A1A"], [style*="color:var(--earth)"], [style*="color:var(--ink)"]) {
+  color: var(--am-exec-ink) !important;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :not(button):is([style*="color:#1b5e35"], [style*="color:#2A6E3A"], [style*="color:var(--canopy)"]) {
+  color: #7EE09B !important;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :not(button):is([style*="color:#2A5A8C"], [style*="color:#1A5A8C"]) {
+  color: #7ABAEE !important;
+}
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo) :not(button)[style*="color:#C0392B"] {
+  color: #F58B7A !important;
+}

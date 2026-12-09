@@ -109,6 +109,9 @@
     const beData = precios.map(() => 0);
 
     if (chartMargen) { chartMargen.destroy(); chartMargen = null; }
+    const _darkExec = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
+    const _tickClr = _darkExec ? 'rgba(237,224,196,.74)' : '#555';
+    const _gridClr = _darkExec ? 'rgba(109,191,130,.12)' : 'rgba(0,0,0,0.06)';
 
     chartMargen = new Chart(canvas, {
       type: 'line',
@@ -141,7 +144,7 @@
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'top', labels: { boxWidth: 14, font: { size: fMd } } },
+          legend: { position: 'top', labels: { boxWidth: 14, font: { size: fMd }, color: _tickClr } },
           tooltip: {
             callbacks: {
               label: ctx => {
@@ -180,16 +183,18 @@
         },
         scales: {
           x: {
-            title: { display: !mobile, text: 'Precio (USD/t)', font: { size: fMd } },
-            ticks: { font: { size: fSm }, maxTicksLimit: mobile ? 6 : 10 },
+            title: { display: !mobile, text: 'Precio (USD/t)', font: { size: fMd }, color: _tickClr },
+            ticks: { font: { size: fSm }, color: _tickClr, maxTicksLimit: mobile ? 6 : 10 },
+            grid: { color: _gridClr },
           },
           y: {
-            title: { display: !mobile, text: 'Margen (USD/ha)', font: { size: fMd } },
+            title: { display: !mobile, text: 'Margen (USD/ha)', font: { size: fMd }, color: _tickClr },
             ticks: {
               font: { size: fSm },
+              color: _tickClr,
               callback: v => (v >= 0 ? '+' : '') + v.toFixed(0),
             },
-            grid: { color: 'rgba(0,0,0,0.06)' },
+            grid: { color: _gridClr },
           },
         },
       },
@@ -313,6 +318,9 @@
     });
 
     if (chartWaterfall) { chartWaterfall.destroy(); chartWaterfall = null; }
+    const _darkExecWf = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
+    const _tickClrWf = _darkExecWf ? 'rgba(237,224,196,.74)' : '#555';
+    const _gridClrWf = _darkExecWf ? 'rgba(109,191,130,.12)' : 'rgba(0,0,0,0.06)';
 
     chartWaterfall = new Chart(canvas, {
       type: 'bar',
@@ -352,12 +360,12 @@
           },
         },
         scales: {
-          x: { stacked: true, ticks: { font: { size: fSm } } },
+          x: { stacked: true, ticks: { font: { size: fSm }, color: _tickClrWf }, grid: { color: _gridClrWf } },
           y: {
             stacked: true,
-            title: { display: !mobile, text: 'USD/ha', font: { size: fMd } },
-            ticks: { font: { size: fSm }, callback: v => v.toFixed(0) },
-            grid: { color: 'rgba(0,0,0,0.06)' },
+            title: { display: !mobile, text: 'USD/ha', font: { size: fMd }, color: _tickClrWf },
+            ticks: { font: { size: fSm }, color: _tickClrWf, callback: v => v.toFixed(0) },
+            grid: { color: _gridClrWf },
           },
         },
       },

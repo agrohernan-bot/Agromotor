@@ -1575,3 +1575,29 @@ test('Sprint B (v240): Importador KML/GeoJSON multi-lote, Buscador en Mis Lotes,
   const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
   assert.ok(cssSrc.includes('.am-fab-recorrida') && cssSrc.includes('min-height: 44px'));
 });
+
+test('Sprint C (v241): Sistema Visual Unificado Dark Executive en modulos core y graficos adaptativos', () => {
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
+  // Tokens Dark Executive y escala tipográfica unificada
+  assert.ok(cssSrc.includes('--am-exec-card:') && cssSrc.includes('--am-exec-ink:'));
+  assert.ok(cssSrc.includes('--text-xs:') && cssSrc.includes('--text-sm:') && cssSrc.includes('--text-base:') && cssSrc.includes('--text-lg:'));
+  // Cobertura unificada de los 5 módulos core
+  ['#mod-nutricion', '#mod-hidrico', '#mod-economia', '#mod-pulverizacion', '#mod-suelo'].forEach((id) => {
+    assert.ok(cssSrc.includes(id), `unified-ux.css debe cubrir ${id}`);
+  });
+  // FAB de Recorrida se oculta automáticamente en Bitácora y Asistente IA
+  assert.ok(cssSrc.includes('body:has(#mod-bitacora.active) #am-fab-recorrida'));
+  assert.ok(cssSrc.includes('body:has(#mod-asistente.active) #am-fab-recorrida'));
+
+  // Tarjetas dinámicas de Nutrición tienen clases semánticas Dark Executive
+  const nutSrc = fs.readFileSync(path.join(ROOT, 'js/nutricion.js'), 'utf8');
+  ['nc-cosecha-chip', 'nc-suelo-cell', 'nc-suelo-val', 'nc-nut-card', 'nc-kpi-cell', 'nc-met-box'].forEach((cls) => {
+    assert.ok(nutSrc.includes(cls), `nutricion.js debe incluir clase semántica ${cls}`);
+  });
+
+  // Gráficos Chart.js de Hídrico y Economía adaptan ejes y tooltips a Dark Executive
+  const ghSrc = fs.readFileSync(path.join(ROOT, 'js/graficos-hidrico.js'), 'utf8');
+  const geSrc = fs.readFileSync(path.join(ROOT, 'js/graficos-economia.js'), 'utf8');
+  assert.ok(ghSrc.includes("classList.contains('dl-en-modulo')"), 'graficos-hidrico.js debe adaptar colores a dl-en-modulo');
+  assert.ok(geSrc.includes("classList.contains('dl-en-modulo')"), 'graficos-economia.js debe adaptar colores a dl-en-modulo');
+});
