@@ -35,7 +35,29 @@
                periodos:['Vegetativo','Pre-floración','Floración','Llenado','Madurez'],
                dias:[30,20,20,35,20], critico:'Floración-llenado',
                mmPorTon:100, nPorTon:20, pPorTon:3.5 },
+    Cebada:  { etcMin:340, etcMax:520, etcMed:420, ky:1.10, kc:[0.65,0.90,1.15,0.85,0.28],
+               periodos:['Implantación','Macollaje','Encañazón','Grano lechoso','Madurez'],
+               dias:[18,28,32,22,18], critico:'Espigazón-floración',
+               mmPorTon:110, nPorTon:25, pPorTon:4.5 },
   };
+
+  function bhNormalizarCultivo(cult) {
+    var raw = String(cult || '').trim();
+    var clean = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    var keys = Object.keys(BH_CULTIVOS);
+    for (var i = 0; i < keys.length; i++) {
+      var kClean = keys[i].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (kClean === clean) return { key: keys[i], cfg: BH_CULTIVOS[keys[i]] };
+    }
+    for (var j = 0; j < keys.length; j++) {
+      var kClean2 = keys[j].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (clean && clean.indexOf(kClean2) !== -1) return { key: keys[j], cfg: BH_CULTIVOS[keys[j]] };
+    }
+    return { key: 'Soja', cfg: BH_CULTIVOS.Soja };
+  }
+
+  window.BH_CULTIVOS = BH_CULTIVOS;
+  window.bhNormalizarCultivo = bhNormalizarCultivo;
 
   function bhEl(id) {
     return document.getElementById(id);
@@ -149,11 +171,11 @@
   // Fuente: análisis histórico INTA/ORA sobre 1970-2020
   // Zona núcleo pampeana. Ajuste en % vs. media histórica
   const BH_ENSO_AJUSTE = {
-    nino:  { var:+18, label:'El Niño', color:'#2A7A4A',
+    nino:  { var:+18, label:'El Niño', color:'#4EC97E',
              desc:'Las precipitaciones suelen superar el promedio histórico en un 15-20% en la región pampeana. Mayor riesgo de excesos hídricos en etapas vegetativas. Buen año para rendimientos de soja y maíz.' },
-    neutro:{ var:0,   label:'Neutro',  color:'#2A5A8C',
+    neutro:{ var:0,   label:'Neutro',  color:'#7ABAEE',
              desc:'Precipitaciones cercanas al promedio histórico. Alta variabilidad interanual. Las decisiones deben basarse principalmente en el pronóstico de corto plazo y la reserva de agua en el perfil.' },
-    nina:  { var:-18, label:'La Niña', color:'#C94A2A',
+    nina:  { var:-18, label:'La Niña', color:'#F07152',
              desc:'Las precipitaciones suelen estar un 15-20% por debajo del promedio. Lluvias con mayor variabilidad espacial entre lotes. Mayor riesgo de déficit hídrico en floración y llenado de granos.' },
   };
 
@@ -165,6 +187,7 @@
     Trigo:   [45,55,60,55,40,30,25,30,45,55,60,55],
     Girasol: [55,65,75,60,40,20,15,25,40,55,65,60],
     Sorgo:   [55,65,75,60,40,20,15,25,40,55,65,60],
+    Cebada:  [45,55,60,55,40,30,25,30,45,55,60,55],
   };
 
   // ── CONSULTA ENSO (NOAA) ──────────────────────────────
@@ -303,41 +326,98 @@
   }
 
   function renderENSO() {
-    if (typeof window.amEnsoRenderDetailedPanel === 'function') {
-      window.amEnsoRenderDetailedPanel();
-    } else {
-      const d = window.ENSO_DATA;
-      const colors = { nino:'#2A7A4A', neutro:'#2A5A8C', nina:'#C94A2A' };
-      const icons  = { nino:'🌧️', neutro:'⚖️', nina:'☀️' };
-      const col    = colors[d.fase] || colors.neutro;
-      const ts     = d.ts ? d.ts.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : 'Referencia NOAA mar-2026';
-      if ($('enso-ts')) $('enso-ts').textContent = ts;
+    const d = window.ENSO_DATA || { fase:'neutro', label:'Neutro', prob_nino:15, prob_neutro:55, prob_nina:30, sinopsis:'', ts:null };
+    const tsEl = $('enso-ts');
+    const panelEl = $('enso-panel');
 
-      const barra = (label, pct, color) => `
-        <div style="margin-bottom:.5rem">
-          <div style="display:flex;justify-content:space-between;font-size:.72rem;margin-bottom:.2rem">
-            <span>${label}</span><span style="font-weight:700">${pct}%</span>
+    const probSync = typeof window.amEnsoGetProbabilidadesSync === 'function' ? window.amEnsoGetProbabilidadesSync() : null;
+    const tsLabel = d.probabilidadesIssued || (probSync && probSync.issued)
+      || (d.ts && typeof d.ts.toLocaleString === 'function'
+          ? d.ts.toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
+          : 'NOAA/CPC');
+    if (tsEl) tsEl.textContent = tsLabel;
+
+    if (panelEl) {
+      const lote = bhLoteActivo();
+      const ctxCamp = lote && typeof window.amGetContextoCampania === 'function'
+        ? window.amGetContextoCampania(lote, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+        : null;
+      const cultNorm = bhNormalizarCultivo((ctxCamp && ctxCamp.cultivoLabel) || (lote && lote.data && lote.data.cultivo) || gv('s-cultivo') || 'Soja');
+      const fechaSiembra = gv('bh-fecha') || (ctxCamp && ctxCamp.fechaSiembra) || (lote && lote.data && (lote.data.fechaSiembraConf || lote.data.fechaSiembraPlan || lote.data.fechaSiembra)) || '';
+      const outlook = typeof window.amEnsoGetOutlookCampania === 'function'
+        ? window.amEnsoGetOutlookCampania(cultNorm.key, fechaSiembra)
+        : null;
+
+      const faseAct = (outlook && outlook.fase) || d.fase || 'neutro';
+      const faseInfo = BH_ENSO_AJUSTE[faseAct] || BH_ENSO_AJUSTE.neutro;
+      const phaseColors = { nino:'#E06342', neutro:'#D8B15B', nina:'#5B9BF0' };
+      const phaseIcons  = { nino:'🌧️', neutro:'⚖️', nina:'☀️' };
+      const col = phaseColors[faseAct] || phaseColors.neutro;
+      const pNino   = outlook ? outlook.nino   : (d.prob_nino ?? 20);
+      const pNeutro = outlook ? outlook.neutro : (d.prob_neutro ?? 55);
+      const pNina   = outlook ? outlook.nina   : (d.prob_nina ?? 25);
+      const confPct = outlook ? outlook.probabilidad : Math.max(pNino, pNeutro, pNina);
+      const critTxt = outlook && outlook.temporada
+        ? 'Período crítico ' + cultNorm.key + ' (' + outlook.temporada + ')'
+        : 'Período crítico ' + cultNorm.key + ': ' + cultNorm.cfg.critico;
+      const deptoLabel = lote && lote.data && lote.data.depto_nombre
+        ? (lote.data.depto_nombre + (lote.data.provincia_nombre ? ', ' + lote.data.provincia_nombre : ''))
+        : '';
+
+      const lecturaCorta = faseAct === 'nino'
+        ? 'Mayor probabilidad de lluvias por encima del promedio (+15–20%). Vigilar anegamiento, drenaje y ventanas operativas.'
+        : faseAct === 'nina'
+          ? 'Mayor probabilidad de lluvias por debajo del promedio (−15–20%). Cuidar agua útil inicial, fecha defensiva y densidad.'
+          : 'Escenario cercano a la media histórica. La reserva del perfil y el pronóstico de corto plazo mandan en la campaña.';
+
+      const chartHtml = typeof window.amEnsoRenderMonthlyOutlook === 'function'
+        ? window.amEnsoRenderMonthlyOutlook({
+            embedded: true,
+            limit: 7,
+            onlyUpcoming: true,
+            criticalSeason: outlook && outlook.season ? outlook.season : ''
+          })
+        : '';
+
+      panelEl.innerHTML = `
+        <div class="bh-enso-v2">
+          <div class="bh-enso-head">
+            <div class="bh-enso-pill" style="border-color:${col}66;background:${col}18;color:${col}">
+              <span>${phaseIcons[faseAct] || '⚖️'}</span>
+              <strong>${faseInfo.label} · ${confPct}%</strong>
+            </div>
+            <div class="bh-enso-crit">${bhEsc(critTxt)}${deptoLabel ? ' · ' + bhEsc(deptoLabel) : ''}</div>
           </div>
-          <div style="height:8px;background:rgba(74,46,26,.08);border-radius:4px">
-            <div style="height:100%;width:${pct}%;background:${color};border-radius:4px;transition:width .5s"></div>
+          <div class="bh-enso-desc">${bhEsc(lecturaCorta)}</div>
+          <div class="bh-enso-prob-bar" aria-label="Probabilidades ENSO">
+            ${pNino > 0 ? `<div style="width:${pNino}%;background:#E06342" title="El Niño ${pNino}%"></div>` : ''}
+            ${pNeutro > 0 ? `<div style="width:${pNeutro}%;background:#D8B15B" title="Neutro ${pNeutro}%"></div>` : ''}
+            ${pNina > 0 ? `<div style="width:${pNina}%;background:#5B9BF0" title="La Niña ${pNina}%"></div>` : ''}
           </div>
+          <div class="bh-enso-prob-nums">
+            <span><i style="background:#E06342"></i>El Niño <strong>${pNino}%</strong></span>
+            <span><i style="background:#D8B15B"></i>Neutro <strong>${pNeutro}%</strong></span>
+            <span><i style="background:#5B9BF0"></i>La Niña <strong>${pNina}%</strong></span>
+          </div>
+          <div id="bh-agroenso-depto"></div>
+          ${chartHtml ? `<div class="bh-enso-chart-box">${chartHtml}</div>` : ''}
         </div>`;
 
-      if ($('enso-panel')) $('enso-panel').innerHTML = `
-        <div style="display:flex;align-items:center;gap:.8rem;padding:.8rem;background:${col}18;border-radius:10px;border:1px solid ${col}44;margin-bottom:.8rem">
-          <div style="font-size:2rem">${icons[d.fase]}</div>
-          <div>
-            <div style="font-size:1rem;font-weight:700;color:${col}">${icons[d.fase]} ${d.label}</div>
-            <div style="font-size:.73rem;color:rgba(74,46,26,.55);margin-top:.2rem">Estado actual del ENSO · Fuente: NOAA/CPC</div>
-          </div>
-        </div>
-        ${barra('🌧️ El Niño', d.prob_nino, '#2A7A4A')}
-        ${barra('⚖️ Neutro', d.prob_neutro, '#2A5A8C')}
-        ${barra('☀️ La Niña', d.prob_nina, '#C94A2A')}
-        <div style="margin-top:.7rem;font-size:.75rem;color:rgba(74,46,26,.6);font-style:italic;line-height:1.5">
-          ${d.sinopsis.slice(0,250)}${d.sinopsis.length>250?'...':''}
-        </div>
-        ${typeof window.amEnsoRenderTimeline === 'function' ? window.amEnsoRenderTimeline({ limit: 9 }) : ''}`;
+      if (lote && lote.data && lote.data.provincia_id && lote.data.depto_id && typeof window.amEnsoGetImpacto === 'function') {
+        window.amEnsoGetImpacto(Number(lote.data.provincia_id), Number(lote.data.depto_id), cultNorm.key, fechaSiembra)
+          .then(function(impactos) {
+            const slot = $('bh-agroenso-depto');
+            if (!slot || !Array.isArray(impactos) || !impactos.length) return;
+            const dbFase = faseAct === 'nino' ? 'ElNino' : faseAct === 'nina' ? 'LaNina' : 'Neutral';
+            const cur = impactos.find(function(x) { return x.fase_enso === dbFase; });
+            if (!cur) return;
+            const dev = parseFloat(cur.rend_vs_promedio_pct);
+            if (!Number.isFinite(dev)) return;
+            const devTxt = (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%';
+            const devCol = dev >= 5 ? '#4EC97E' : dev <= -5 ? '#F07152' : '#E8B84B';
+            slot.innerHTML = `<div class="bh-agroenso-badge">📊 <strong>AgroENSO ${bhEsc(deptoLabel)}:</strong> histórico de ${bhEsc(cultNorm.key)} bajo ${bhEsc(faseInfo.label)}: <strong style="color:${devCol}">${devTxt}</strong> vs. media${cur.significativo ? ' ★' : ''}</div>`;
+          }).catch(function() {});
+      }
     }
 
     if (typeof window.amEnsoUpdateMacroCard === 'function') {
@@ -411,13 +491,42 @@
     const ctxCamp = loteActivo && typeof window.amGetContextoCampania === 'function'
       ? window.amGetContextoCampania(loteActivo, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
       : null;
-    const cult      = (ctxCamp && ctxCamp.cultivoLabel) || gv('s-cultivo') || 'Soja';
+    const cultRaw   = (ctxCamp && ctxCamp.cultivoLabel) || (loteActivo && loteActivo.data && loteActivo.data.cultivo) || gv('s-cultivo') || 'Soja';
+    const cultNorm  = bhNormalizarCultivo(cultRaw);
+    const cult      = cultNorm.key;
     if ($('bh-lbl-cult')) $('bh-lbl-cult').textContent = cult;
-    const suelo     = (ctxCamp && ctxCamp.suelo) || gv('s-suelo') || 'Molisol';
+
+    // Auto-hidratar fecha de siembra si está vacía
+    const fechaEl = $('bh-fecha');
+    if (fechaEl && !fechaEl.value) {
+      const fCtx = (ctxCamp && ctxCamp.fechaSiembra)
+        || (loteActivo && loteActivo.data && (loteActivo.data.fechaSiembraConf || loteActivo.data.fechaSiembraPlan || loteActivo.data.fechaSiembra || loteActivo.data.fecha))
+        || '';
+      if (fCtx) fechaEl.value = String(fCtx).slice(0, 10);
+    }
+
+    // Textura real USDA (Suelo v2) combinada con orden taxonómico si existe
+    let suelo = (ctxCamp && ctxCamp.suelo) || (loteActivo && loteActivo.data && loteActivo.data.suelo) || gv('s-suelo') || 'Molisol';
+    const sgActual = window._sgDatos || (loteActivo && loteActivo.data && loteActivo.data.soilgrids) || null;
+    const sgSand = sgActual ? Number(sgActual.sand ?? sgActual.arena) : NaN;
+    const sgSilt = sgActual ? Number(sgActual.silt ?? sgActual.limo) : NaN;
+    const sgClay = sgActual ? Number(sgActual.clay ?? sgActual.arcilla) : NaN;
+    const sgMo   = sgActual ? Number(sgActual.mo ?? (sgActual.soc != null ? sgActual.soc * 0.1724 : 3.0)) : 3.0;
+    if (Number.isFinite(sgSand) && Number.isFinite(sgClay) && typeof window.sueloClasificarUSDA === 'function') {
+      const usdaRaw = window.sueloClasificarUSDA(sgSand, Number.isFinite(sgSilt) ? sgSilt : Math.max(0, 100 - sgSand - sgClay), sgClay);
+      const usdaNombre = typeof usdaRaw === 'string' ? usdaRaw : (usdaRaw && usdaRaw.nombre ? usdaRaw.nombre : '');
+      if (usdaNombre) {
+        suelo = (suelo && suelo.toLowerCase() !== usdaNombre.toLowerCase()) ? (usdaNombre + ' · ' + suelo) : usdaNombre;
+      }
+    }
     if ($('bh-lbl-suelo')) $('bh-lbl-suelo').textContent = suelo;
+
     const rendEl    = $('bh-rend-obj');
     const rendObj   = (rendEl && rendEl._touched && gi('bh-rend-obj')) || (ctxCamp && ctxCamp.rendimientoObjetivo) || gi('bh-rend-obj') || 3.5;
-    // Auto-hidratar agua inicial y capacidad desde telemetría calibrada viva (_hidricoLive / hydricAutomation)
+    if (rendEl && !rendEl._touched && ctxCamp && ctxCamp.rendimientoObjetivo) {
+      rendEl.value = ctxCamp.rendimientoObjetivo;
+    }
+    // Auto-hidratar agua inicial y capacidad desde telemetría calibrada viva (_hidricoLive / hydricAutomation / Saxton & Rawls)
     const hydLive = loteActivo && loteActivo._hidricoLive;
     const hydAuto = loteActivo && loteActivo.data && loteActivo.data.hydricAutomation;
     const aguaEl  = $('bh-agua-perfil');
@@ -433,6 +542,13 @@
       const capAuto = hydAuto ? Number(hydAuto.capacidad_mm ?? hydAuto.cap_max_mm ?? hydAuto.awc_cap_mm) : NaN;
       if (Number.isFinite(capLive) && capLive > 40) capEl.value = Math.round(capLive);
       else if (Number.isFinite(capAuto) && capAuto > 40) capEl.value = Math.round(capAuto);
+      else if (Number.isFinite(sgSand) && Number.isFinite(sgClay) && typeof window.sueloEstimarHidrica === 'function') {
+        const hid = window.sueloEstimarHidrica(sgSand, sgClay, Math.min(4.5, Number.isFinite(sgMo) ? sgMo : 3.0));
+        const auMmM = hid ? Number(hid.auMmM ?? hid.aguaUtilMmM) : NaN;
+        if (Number.isFinite(auMmM) && auMmM > 40) {
+          capEl.value = Math.max(80, Math.min(300, Math.round(auMmM * 1.5)));
+        }
+      }
     }
     const aguaPerf  = gi('bh-agua-perfil') || 120;
     const capMax    = gi('bh-cap-max') || 180;
@@ -446,7 +562,7 @@
     const riegoAplicadoEfectivo = bhRiegoAplicadoCiclo(loteActivo);
     bhRenderRiegoAplicado(loteActivo);
 
-    const c = BH_CULTIVOS[cult] || BH_CULTIVOS.Soja;
+    const c = cultNorm.cfg;
 
     // ── 1. AGUA TOTAL DISPONIBLE ──────────────────────────
     // Agua inicial perfil + precipitación esperada del ciclo
@@ -505,21 +621,21 @@
     // ── RENDER ────────────────────────────────────────────
 
     // Gauge de cobertura hídrica
-    const gaugeColor = coberturaPorc >= 90 ? 'var(--ok)' : coberturaPorc >= 70 ? 'var(--caution)' : 'var(--warn)';
+    const gaugeColor = coberturaPorc >= 90 ? '#4EC97E' : coberturaPorc >= 70 ? '#E8B84B' : '#F07152';
     $('bh-gauge').innerHTML = `
       <div style="margin-bottom:.8rem">
-        <div style="display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:.3rem">
-          <span style="font-weight:600">Cobertura hídrica del ciclo</span>
-          <span style="font-weight:700;color:${gaugeColor}">${coberturaPorc.toFixed(0)}%</span>
+        <div style="display:flex;justify-content:space-between;font-size:.77rem;margin-bottom:.34rem">
+          <span style="font-weight:700;color:#F4EFE4">Cobertura hídrica del ciclo</span>
+          <span style="font-weight:800;font-family:'DM Mono',monospace;color:${gaugeColor}">${coberturaPorc.toFixed(0)}%</span>
         </div>
-        <div style="height:16px;background:rgba(74,46,26,.08);border-radius:8px;overflow:hidden">
+        <div style="height:16px;background:rgba(255,255,255,.09);border-radius:8px;overflow:hidden">
           <div style="height:100%;width:${Math.min(100,coberturaPorc)}%;background:${gaugeColor};border-radius:8px;transition:width .6s;display:flex;align-items:center;justify-content:flex-end;padding-right:6px">
-            <span style="font-size:.65rem;color:white;font-weight:700">${coberturaPorc.toFixed(0)}%</span>
+            <span style="font-size:.65rem;color:#0B1911;font-weight:800">${coberturaPorc.toFixed(0)}%</span>
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:.68rem;color:rgba(74,46,26,.45);margin-top:.2rem">
-          <span>Agua disponible: ${aguaTotalDisp.toFixed(0)} mm</span>
-          <span>Requerimiento: ${etcUsar.toFixed(0)} mm</span>
+        <div style="display:flex;justify-content:space-between;font-size:.7rem;color:rgba(237,224,196,.66);margin-top:.28rem">
+          <span>Agua disponible: <strong>${aguaTotalDisp.toFixed(0)} mm</strong></span>
+          <span>Requerimiento ETc ${cult}: <strong>${etcUsar.toFixed(0)} mm</strong></span>
         </div>
       </div>`;
 
@@ -554,7 +670,7 @@
 
     // Balance: desglose de agua
     $('bh-balance-tabla').innerHTML = `
-      <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--earth);margin-bottom:.5rem">Balance hídrico del ciclo</div>
+      <div class="bh-section-lbl">Balance hídrico del ciclo</div>
       <table class="dt">
         <tbody>
           <tr><td>Agua útil en perfil (inicio)</td><td class="mn">+ ${aguaPerf} mm</td></tr>
@@ -573,20 +689,39 @@
         </tbody>
       </table>`;
 
-    // Rendimiento alcanzable
+    // Rendimiento alcanzable + comparador 3 escenarios ENSO
     const rendDelta = rendAlcanzable - rendObj;
+    const escenarioCards = ['nina', 'neutro', 'nino'].map(function(fk) {
+      const fi = BH_ENSO_AJUSTE[fk];
+      const icon = fk === 'nina' ? '☀️' : fk === 'nino' ? '🌧️' : '⚖️';
+      const precEsc = Math.round(precipHist * (1 + fi.var / 100));
+      const aguaEsc = aguaPerf + precEsc * 0.75 + riegoAplicadoEfectivo;
+      const cobEsc  = Math.min(100, (aguaEsc / etcUsar) * 100);
+      const etaEsc  = Math.min(aguaEsc, etcUsar);
+      const defEsc  = Math.max(0, etcUsar - aguaEsc);
+      const supEsc  = Math.max(0, aguaEsc - etcUsar);
+      const rendEsc = Math.max(0, rendObj * (1 - c.ky * Math.max(0, 1 - etaEsc / etcUsar)));
+      const activo  = fk === ensoFase;
+      const toneCol = rendEsc >= rendObj * 0.95 ? '#4EC97E' : rendEsc >= rendObj * 0.8 ? '#E8B84B' : '#F07152';
+      return `<button type="button" class="bh-enso-comp-card${activo ? ' is-active' : ''}" onclick="bhSeleccionarEscenario('${fk}')" title="Activar escenario ${fi.label}">
+        <div class="bh-ecc-top"><span>${icon} ${fi.label}</span><span class="bh-ecc-var">${fi.var >= 0 ? '+' : ''}${fi.var}%</span></div>
+        <div class="bh-ecc-rend" style="color:${toneCol}">${rendEsc.toFixed(2)} <small>t/ha</small></div>
+        <div class="bh-ecc-meta">Cob. ${cobEsc.toFixed(0)}% · ${defEsc > 0 ? '−' + Math.round(defEsc) + ' mm' : '+' + Math.round(supEsc) + ' mm'}</div>
+      </button>`;
+    }).join('');
+
     $('bh-rendimiento').innerHTML = `
-      <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--earth);margin-bottom:.5rem">Rendimiento alcanzable (secano)</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:.6rem">
-        <div style="background:rgba(74,46,26,.05);border-radius:10px;padding:.9rem;text-align:center">
-          <div style="font-size:.7rem;color:rgba(74,46,26,.5);margin-bottom:.3rem">Objetivo</div>
-          <div style="font-size:1.8rem;font-weight:700;font-family:'DM Serif Display',serif;color:var(--earth)">${rendObj.toFixed(1)}</div>
-          <div style="font-size:.72rem;color:rgba(74,46,26,.5)">t/ha</div>
+      <div class="bh-section-lbl">Rendimiento alcanzable (secano)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:.7rem">
+        <div class="bh-rend-box">
+          <div class="bh-rend-k">Objetivo</div>
+          <div class="bh-rend-v">${rendObj.toFixed(1)}</div>
+          <div class="bh-rend-u">t/ha</div>
         </div>
-        <div style="background:${rendAlcanzable>=rendObj*0.95?'rgba(42,122,74,.08)':rendAlcanzable>=rendObj*0.8?'rgba(184,122,32,.08)':'rgba(201,74,42,.08)'};border-radius:10px;padding:.9rem;text-align:center;border:2px solid ${rendAlcanzable>=rendObj*0.95?'var(--ok)':rendAlcanzable>=rendObj*0.8?'var(--caution)':'var(--warn)'}">
-          <div style="font-size:.7rem;color:rgba(74,46,26,.5);margin-bottom:.3rem">Alcanzable (${ensoInfo.label})</div>
-          <div style="font-size:1.8rem;font-weight:700;font-family:'DM Serif Display',serif;color:${rendAlcanzable>=rendObj*0.95?'var(--ok)':rendAlcanzable>=rendObj*0.8?'var(--caution)':'var(--warn)'}">${rendAlcanzable.toFixed(2)}</div>
-          <div style="font-size:.72rem;color:rgba(74,46,26,.5)">t/ha · ${(rendAlcanzable/rendObj*100).toFixed(0)}% del objetivo</div>
+        <div class="bh-rend-box is-main" style="border-color:${rendAlcanzable>=rendObj*0.95?'#4EC97E':rendAlcanzable>=rendObj*0.8?'#E8B84B':'#F07152'}">
+          <div class="bh-rend-k">Alcanzable (${ensoInfo.label})</div>
+          <div class="bh-rend-v" style="color:${rendAlcanzable>=rendObj*0.95?'#4EC97E':rendAlcanzable>=rendObj*0.8?'#E8B84B':'#F07152'}">${rendAlcanzable.toFixed(2)}</div>
+          <div class="bh-rend-u">t/ha · ${(rendAlcanzable/rendObj*100).toFixed(0)}% del objetivo</div>
         </div>
       </div>
       <div class="alert ${rendAlcanzable>=rendObj*0.95?'ok':rendAlcanzable>=rendObj*0.8?'warn':'danger'}">
@@ -595,13 +730,35 @@
           <div style="font-size:.78rem;line-height:1.45">${rendAlcanzable>=rendObj*0.95 ? `<strong>Oferta hídrica suficiente para el objetivo</strong> (${rendAlcanzable.toFixed(2)} t/ha proyectado vs ${rendObj.toFixed(1)} t/ha objetivo bajo ${ensoInfo.label}).` : rendAlcanzable>=rendObj*0.8 ? `<strong>Brecha hídrica moderada (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Evaluar ajuste de densidad o nutrición.` : `<strong>Riesgo hídrico alto (${Math.round(Math.abs(rendDelta)*1000).toLocaleString('es-AR')} kg/ha de merma potencial)</strong> · Déficit estimado ${Math.round(deficit)} mm bajo ${ensoInfo.label}. Priorizar fecha/ciclo defensivo o riego suplementario.`}</div>
         </div>
       </div>
-      <div style="font-size:.72rem;color:rgba(74,46,26,.45);margin-top:.6rem">
-        ⚠️ Valores de referencia · Ajustar según análisis de suelo del lote y disponibilidad actual del perfil (SoilGrids N total: <span id="bh-n-suelo">—</span> g/kg)
+      <div class="bh-section-lbl" style="margin-top:.85rem">Comparación de 3 escenarios ENSO <span style="opacity:.55;font-weight:400;text-transform:none;letter-spacing:0">(clic para simular)</span></div>
+      <div class="bh-enso-comp-grid">${escenarioCards}</div>
+      <div class="bh-ref-foot">
+        SoilGrids N total: <span id="bh-n-suelo">—</span> · FAO Ky = ${c.ky} · Momento crítico: <strong>${c.critico}</strong>
       </div>`;
 
-  // Actualizar N del suelo si está disponible
+    // Riego suplementario (si está activo)
+    const riegoResEl = $('bh-riego-res');
+    if (riegoResEl) {
+      if (conRiego) {
+        riegoResEl.classList.remove('hidden');
+        riegoResEl.innerHTML = `
+          <div class="bh-subpanel">
+            <div class="bh-subpanel-title">💧 Proyección con riego suplementario</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem">
+              <div class="bh-gdd-card"><div class="bh-gdd-k">Lámina bruta</div><div class="bh-gdd-v">${Math.round(mmRiegoNecesario)} mm</div><div class="bh-gdd-s">${Math.round(volumenRiegoM3)} m³/ha</div></div>
+              <div class="bh-gdd-card"><div class="bh-gdd-k">Disp. a aplicar</div><div class="bh-gdd-v">${Math.round(mmRiegoDisp)} mm</div><div class="bh-gdd-s">Efic. ${Math.round(eficRiego*100)}%</div></div>
+              <div class="bh-gdd-card is-accent"><div class="bh-gdd-k">Rinde c/ riego</div><div class="bh-gdd-v" style="color:#4EC97E">${rendConRiego.toFixed(2)}</div><div class="bh-gdd-s">t/ha proyectado</div></div>
+            </div>
+          </div>`;
+      } else {
+        riegoResEl.classList.add('hidden');
+        riegoResEl.innerHTML = '';
+      }
+    }
+
+  // Actualizar N del suelo si está disponible (unidad única g/kg)
   const nSuelo = window._sgDatos?.n;
-  if (nSuelo && $('bh-n-suelo')) $('bh-n-suelo').textContent = nSuelo.toFixed(2)+' g/kg';
+  if (Number.isFinite(nSuelo) && $('bh-n-suelo')) $('bh-n-suelo').textContent = nSuelo.toFixed(2) + ' g/kg';
 
   // Si hay modulo de economia, actualizar el rendimiento
   if ($('ec-rend') && !conRiego) {
@@ -668,7 +825,19 @@
       }
     }
   } catch (_) {}
+
+  // Notificar a los gráficos del módulo (etapas + evolución diaria)
+  try {
+    document.dispatchEvent(new CustomEvent('am:hidrico-actualizado'));
+  } catch (_) {}
 }
+
+  function bhSeleccionarEscenario(fase) {
+    if (!BH_ENSO_AJUSTE[fase]) return;
+    const sel = $('bh-enso');
+    if (sel) sel.value = fase;
+    bhActualizar();
+  }
 
   // Exposición a global por retrocompatibilidad HTML
   async function bhRegistrarRiegoAplicado() {
@@ -763,6 +932,7 @@
   window.bhToggleRiego = bhToggleRiego;
   window.bhActualizarEnsoSelector = bhActualizarEnsoSelector;
   window.bhActualizar = bhActualizar;
+  window.bhSeleccionarEscenario = bhSeleccionarEscenario;
   window.bhRegistrarRiegoAplicado = bhRegistrarRiegoAplicado;
   window.bhRenderContextoRecorrida = bhRenderContextoRecorrida;
   window.bhRegistrarResolucion = function(decision) {

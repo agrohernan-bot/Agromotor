@@ -1212,15 +1212,15 @@
 
       <!-- PANEL ENSO -->
       <div class="card" style="border:1.5px solid rgba(42,90,140,.3);background:#f3f7fd">
-        <div class="card-title" style="color:#2A5A8C">
+        <div class="card-title">
           🌊 Estado ENSO — NOAA/CPC
-          <span id="enso-ts" style="margin-left:auto;font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4)">cargando...</span>
+          <span id="enso-ts" class="bh-enso-ts">NOAA/CPC</span>
         </div>
         <div id="enso-panel">
-          <div style="text-align:center;padding:1.5rem;color:rgba(74,46,26,.35);font-size:.85rem">⟳ Consultando NOAA...</div>
+          <div class="bh-loading-txt">⟳ Consultando NOAA/CPC…</div>
         </div>
-        <button class="btn btn-p" style="margin-top:.8rem;width:100%;background:linear-gradient(135deg,#1A3A6C,#2A5A8C)" onclick="consultarENSO()">
-          🌊 Actualizar estado ENSO
+        <button class="btn btn-s bh-enso-refresh-btn" onclick="consultarENSO()">
+          🔄 Actualizar estado ENSO
         </button>
       </div>
 
@@ -1229,10 +1229,8 @@
         <div class="card-title">🌾 Configuración del lote</div>
         <div class="grid-2">
           <div class="fg">
-            <label>Cultivo <span style="font-size:.65rem;color:rgba(74,46,26,.5);font-weight:normal">(Lote Activo)</span></label>
-            <div style="background:rgba(255,255,255,.5);border:1px solid rgba(42,90,140,.3);border-radius:6px;padding:.5rem .8rem;font-size:.85rem;color:#2A5A8C;font-weight:600" id="bh-lbl-cult">
-              Calculando...
-            </div>
+            <label>Cultivo <span class="bh-lbl-tag">(Lote activo)</span></label>
+            <div class="bh-readonly-pill" id="bh-lbl-cult">Calculando...</div>
           </div>
           <div class="fg">
             <label>Fecha de siembra</label>
@@ -1245,10 +1243,8 @@
             <input type="number" inputmode="decimal" id="bh-rend-obj" value="3.5" step="0.1" min="0.5" max="15" oninput="this._touched=true;bhActualizar()">
           </div>
           <div class="fg">
-            <label>Tipo de suelo <span style="font-size:.65rem;color:rgba(74,46,26,.5);font-weight:normal">(Lote Activo)</span></label>
-            <div style="background:rgba(255,255,255,.5);border:1px solid rgba(42,90,140,.3);border-radius:6px;padding:.5rem .8rem;font-size:.85rem;color:#2A5A8C;font-weight:600" id="bh-lbl-suelo">
-              Calculando...
-            </div>
+            <label>Tipo de suelo <span class="bh-lbl-tag">(Lote activo)</span></label>
+            <div class="bh-readonly-pill" id="bh-lbl-suelo">Calculando...</div>
           </div>
         </div>
 
@@ -1256,7 +1252,7 @@
         <div class="sl">Agua disponible inicial en el perfil</div>
         <div class="grid-2">
           <div class="fg">
-            <label>Agua útil actual (mm) <span class="it" title="Se puede autocompletar desde el módulo de Siembra si ya obtuviste datos de Open-Meteo">?</span></label>
+            <label>Agua útil actual (mm) <span class="it" title="Se sincroniza automáticamente desde telemetría satelital/Open-Meteo del lote">?</span></label>
             <input type="number" inputmode="decimal" id="bh-agua-perfil" value="120" min="0" max="400" oninput="this.dataset.userEdited='1';bhActualizar()">
           </div>
           <div class="fg">
@@ -1285,10 +1281,10 @@
           </div>
           <div class="fg">
             <label>Variación vs. promedio (%)</label>
-            <input type="text" id="bh-enso-var" readonly style="background:rgba(42,90,140,.06);font-weight:600">
+            <input type="text" id="bh-enso-var" readonly class="bh-readonly-mono">
           </div>
         </div>
-        <div id="bh-enso-info" style="margin-top:.5rem;font-size:.75rem;padding:.5rem .7rem;border-radius:6px;background:#fbf6ec"></div>
+        <div id="bh-enso-info" class="bh-enso-info"></div>
 
         <div class="divider"></div>
         <div class="sl">Precipitación histórica del lote (NASA POWER)</div>
@@ -1378,13 +1374,6 @@
           <!-- Fertilización ajustada -->
           <div id="bh-fertilizacion" style="margin-bottom:1rem"></div>
 
-          <!-- Nota -->
-          <div style="padding:.55rem .8rem;background:#fbf6ec;border-radius:8px;font-size:.7rem;color:rgba(74,46,26,.45)">
-            📊 <strong>Metodología:</strong> FAO-56 Penman-Monteith (Kc × ET₀) · Función respuesta rendimiento/agua FAO (Doorenbos & Kassam) ·
-            ENSO: NOAA/CPC · ET₀ histórica: NASA POWER · Datos de suelo: SoilGrids ISRIC
-          </div>
-          <div id="am-fuentes-health"></div>
-
           <!-- BOTONES ADICIONALES -->
           <div style="display:flex;gap:.6rem;margin-top:.9rem;flex-wrap:wrap">
             <button onclick="bhStressTest()" class="btn btn-s" style="flex:1;min-width:140px">
@@ -1401,25 +1390,37 @@
           <!-- GDD FLORACIÓN RESULTADO -->
           <div id="bh-gdd" class="hidden" style="margin-top:.9rem"></div>
 
+          <!-- Metodología y Salud de Fuentes (colapsable) -->
+          <details class="nc-met-details bh-met-details" style="margin-top:.95rem">
+            <summary>📊 Metodología FAO-56 y salud de fuentes de datos</summary>
+            <div class="bh-met-body">
+              <div class="bh-met-note">
+                <strong>Metodología:</strong> FAO-56 Penman-Monteith (Kc × ET₀) · Función respuesta rendimiento/agua FAO (Doorenbos &amp; Kassam) ·
+                ENSO: NOAA/CPC · ET₀ histórica: Open-Meteo ERA5 / NASA POWER · Suelo: SoilGrids ISRIC + Saxton &amp; Rawls.
+              </div>
+              <div id="am-fuentes-health"></div>
+            </div>
+          </details>
+
         </div>
       </div>
     </div>
   </div>
 
   <!-- ── PANEL EVOLUCIÓN DIARIA AGUA EN PERFIL ── -->
-  <div class="card" style="margin-top:1.2rem;border:1.5px solid rgba(42,90,140,.30);background:#f3f7fd">
-    <div class="card-title" style="color:#2A5A8C;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
-      📈 Agua en Perfil · Día a Día desde Siembra
-      <span style="font-size:.68rem;font-weight:400;background:rgba(42,90,140,.1);color:rgba(42,90,140,.8);border-radius:4px;padding:.1rem .4rem">ERA5 · automático</span>
-      <button onclick="_ghdRefrescar()" class="btn btn-s" style="margin-left:auto;font-size:.68rem;padding:.2rem .55rem;border:1px solid rgba(42,90,140,.3);background:rgba(42,90,140,.07);color:#2A5A8C">🔄 Actualizar</button>
+  <div class="card bh-chart-card" style="margin-top:1.2rem">
+    <div class="card-title bh-chart-head">
+      <span>📈 Agua en Perfil · Día a Día desde Siembra</span>
+      <span id="ghd-source-badge" class="bh-chart-badge">ERA5 · automático</span>
+      <button onclick="_ghdRefrescar()" class="btn btn-s bh-chart-btn" style="margin-left:auto">🔄 Actualizar</button>
     </div>
-    <div style="font-size:.71rem;color:rgba(74,46,26,.45);margin-bottom:.5rem">
-      Balance real día a día · datos históricos ERA5 (Open-Meteo) + pronóstico 10 días · CC, estrés reversible y PMP del lote
+    <div class="bh-chart-sub">
+      Balance diario del perfil · datos históricos ERA5 (Open-Meteo) + pronóstico 10 días (o proyección de campaña) · CC, estrés reversible y PMP
     </div>
-    <div id="ghd-loading" style="display:flex;align-items:center;justify-content:center;padding:1.4rem;font-size:.82rem;color:rgba(74,46,26,.45)">
+    <div id="ghd-loading" class="bh-loading-txt">
       ⟳ Cargando datos históricos…
     </div>
-    <div id="ghd-error" style="display:none;padding:.8rem;font-size:.8rem;color:#C94A2A;background:rgba(201,74,42,.06);border-radius:8px"></div>
+    <div id="ghd-error" class="bh-chart-err" style="display:none"></div>
     <div id="ghd-stats"></div>
     <div style="position:relative;height:270px" class="gh-chart-wrap">
       <canvas id="ghd-chart" style="display:none"></canvas>
@@ -1427,23 +1428,22 @@
   </div>
 
   <!-- ── PANEL GRÁFICO BALANCE HÍDRICO ── -->
-  <div class="card" style="margin-top:1.2rem;border:1.5px solid rgba(42,90,140,.25);background:#f3f7fd">
-    <div class="card-title" style="color:#2A5A8C;display:flex;align-items:center">
-      📊 Evolución del Balance Hídrico por Etapa Fenológica
-      <button onclick="ghExportar()" class="btn btn-s"
-        style="font-size:.68rem;padding:.18rem .55rem;border:1px solid #b0bec5;border-radius:5px;background:#f5f5f5;color:#555;cursor:pointer;line-height:1.4">⬇ PNG</button>
-      <button id="gh-toggle-btn" onclick="ghTogglePanel()" class="btn btn-s" style="margin-left:auto;font-size:.7rem;padding:.25rem .7rem">
-        Mostrar gráfico
+  <div class="card bh-chart-card" style="margin-top:1.2rem">
+    <div class="card-title bh-chart-head">
+      <span>📊 Evolución del Balance Hídrico por Etapa Fenológica</span>
+      <button onclick="ghExportar()" class="btn btn-s bh-chart-btn">⬇ PNG</button>
+      <button id="gh-toggle-btn" onclick="ghTogglePanel()" class="btn btn-s bh-chart-btn" style="margin-left:auto">
+        Ocultar gráfico
       </button>
     </div>
-    <div id="gh-hidrico-panel" style="display:none;margin-top:.8rem">
-      <div style="font-size:.72rem;color:rgba(74,46,26,.5);margin-bottom:.6rem">
-        Precipitación acumulada y ETc por etapa · Agua en perfil vs. Capacidad de Campo y Punto de Marchitez
+    <div id="gh-hidrico-panel" style="display:block;margin-top:.8rem">
+      <div class="bh-chart-sub">
+        Precipitación efectiva y ETc por etapa · Agua en perfil vs. Capacidad de Campo y Punto de Marchitez
       </div>
       <div style="position:relative;height:260px" class="gh-chart-wrap">
         <canvas id="gh-hidrico-chart"></canvas>
       </div>
-      <div id="gh-no-data" style="display:none;text-align:center;padding:2rem;color:rgba(74,46,26,.4);font-size:.85rem">
+      <div id="gh-no-data" class="bh-loading-txt" style="display:none">
         ⚠️ Calculá el balance hídrico primero para ver el gráfico.
       </div>
     </div>
@@ -5225,7 +5225,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=245"></script>
+<script src="js/config.js?v=246"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

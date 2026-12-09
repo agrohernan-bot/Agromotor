@@ -33,6 +33,9 @@
     Sorgo:   { kc:[0.35,0.70,1.10,0.90,0.55],
                periodos:['Vegetativo','Pre-floración','Floración','Llenado','Madurez'],
                dias:[30,20,20,35,20] },
+    Cebada:  { kc:[0.65,0.90,1.15,0.85,0.28],
+               periodos:['Implantación','Macollaje','Encañazón','Grano lechoso','Madurez'],
+               dias:[18,28,32,22,18] },
   };
 
   // Precipitación base mensual pampeana núcleo (mm/mes · ene-dic)
@@ -64,40 +67,117 @@
     try { return localStorage.getItem(k) || ''; } catch(e) { return ''; }
   }
 
+  function _sinAcentos(str) {
+    return String(str || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
   function normalizaCultivo(nombre) {
-    var n = (nombre || '').trim();
+    var n = _sinAcentos(nombre);
     var keys = Object.keys(CULTIVOS);
     for (var i = 0; i < keys.length; i++) {
-      if (keys[i].toLowerCase() === n.toLowerCase()) return CULTIVOS[keys[i]];
+      if (_sinAcentos(keys[i]) === n) return CULTIVOS[keys[i]];
     }
-    // Fallback: busca coincidencia parcial
     for (var j = 0; j < keys.length; j++) {
-      if (n.toLowerCase().indexOf(keys[j].toLowerCase()) !== -1) return CULTIVOS[keys[j]];
+      if (n && n.indexOf(_sinAcentos(keys[j])) !== -1) return CULTIVOS[keys[j]];
     }
     return CULTIVOS.Soja;
   }
 
-  // ── CÁLCULO POR ETAPAS ────────────────────────────────
-  function calcularEtapas() {
-    var cultNombre  = ls('am_siembra_cultivo') || ls('s-cultivo-val') || 'Soja';
-    var cult        = normalizaCultivo(cultNombre);
+  function _ghdResolverContexto() {
+    var lote = null;
+    var ctxCamp = null;
+    try {
+      if (typeof window.amGetLoteActivo === 'function') lote = window.amGetLoteActivo();
+      if (lote && typeof window.amGetContextoCampania === 'function') {
+        ctxCamp = window.amGetContextoCampania(lote, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' });
+      }
+    } catch (_) {}
+    var d = (lote && lote.data) || {};
 
-    // Capacidad de campo y agua inicial
-    var capMax   = parseFloat(ls('am_hidrico_cap_max_mm'))  || 180;
-    // Preferimos el dato post-cálculo; si no hay, leemos el input
-    var aguaIni  = parseFloat(ls('am_hidrico_agua_actual_mm'));
-    if (!aguaIni || aguaIni <= 0) {
-      aguaIni = parseFloat(ls('bh-agua-perfil') || '0') || 120;
+    // Coordenadas: lote activo > localStorage legado
+    var lat = NaN, lon = NaN;
+    if (Array.isArray(d.coord) && d.coord.length >= 2) {
+      lat = parseFloat(d.coord[0]);
+      lon = parseFloat(d.coord[1]);
+    } else if (d.coord && typeof d.coord === 'object') {
+      lat = parseFloat(d.coord.lat ?? d.coord.latitude);
+      lon = parseFloat(d.coord.lon ?? d.coord.lng ?? d.coord.longitude);
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      lat = parseFloat(d.lat);
+      lon = parseFloat(d.lon ?? d.lng);
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      lat = parseFloat(ls('am_siembra_lat'));
+      lon = parseFloat(ls('am_siembra_lon'));
     }
 
-    var ensoFase = ls('am_enso_fase') || 'neutro';
-    var ensoAdj  = ENSO_ADJ[ensoFase] || 1.0;
+    // Cultivo: DOM activo > contexto campaña > lote > legado
+    var lblCultEl = typeof document !== 'undefined' ? document.getElementById('bh-lbl-cult') : null;
+    var cultDom = lblCultEl && lblCultEl.textContent && !/calculando/i.test(lblCultEl.textContent)
+      ? lblCultEl.textContent.trim() : '';
+    var cultNombre = cultDom
+      || (ctxCamp && ctxCamp.cultivoLabel)
+      || d.cultivo
+      || ls('am_siembra_cultivo')
+      || ls('s-cultivo-val')
+      || 'Soja';
+
+    // Fecha de siembra: input #bh-fecha > contexto campaña > lote > legado
+    var fechaEl = typeof document !== 'undefined' ? document.getElementById('bh-fecha') : null;
+    var fechaSiembra = (fechaEl && fechaEl.value)
+      || (ctxCamp && ctxCamp.fechaSiembra)
+      || d.fechaSiembraConf
+      || d.fechaSiembraPlan
+      || d.fechaSiembra
+      || d.fecha
+      || ls('am_siembra_fecha')
+      || '';
+    if (fechaSiembra) fechaSiembra = String(fechaSiembra).slice(0, 10);
+
+    // Capacidad y agua inicial: DOM > localStorage > defaults
+    var capEl = typeof document !== 'undefined' ? document.getElementById('bh-cap-max') : null;
+    var capMax = parseFloat(capEl && capEl.value) || parseFloat(ls('am_hidrico_cap_max_mm')) || 180;
+    var aguaEl = typeof document !== 'undefined' ? document.getElementById('bh-agua-perfil') : null;
+    var aguaIni = parseFloat(aguaEl && aguaEl.value);
+    if (!Number.isFinite(aguaIni) || aguaIni < 0) {
+      aguaIni = parseFloat(ls('am_hidrico_agua_actual_mm'));
+    }
+    if (!Number.isFinite(aguaIni) || aguaIni < 0) {
+      aguaIni = parseFloat(ls('am_fen_agua_perfil')) || 120;
+    }
+
+    var ensoEl = typeof document !== 'undefined' ? document.getElementById('bh-enso') : null;
+    var ensoFase = (ensoEl && ensoEl.value) || ls('am_enso_fase') || 'neutro';
+
+    return {
+      lat: Number.isFinite(lat) ? lat : null,
+      lon: Number.isFinite(lon) ? lon : null,
+      fechaSiembra: fechaSiembra,
+      cultNombre: cultNombre,
+      capMax: capMax,
+      aguaIni: aguaIni,
+      ensoFase: ensoFase,
+      loteId: lote ? String(lote.id || '') : ''
+    };
+  }
+  window._ghdResolverContexto = _ghdResolverContexto;
+
+  // ── CÁLCULO POR ETAPAS ────────────────────────────────
+  function calcularEtapas() {
+    var ctx         = _ghdResolverContexto();
+    var cultNombre  = ctx.cultNombre;
+    var cult        = normalizaCultivo(cultNombre);
+    var capMax      = ctx.capMax;
+    var aguaIni     = ctx.aguaIni;
+    var ensoFase    = ctx.ensoFase;
+    var ensoAdj     = ENSO_ADJ[ensoFase] || 1.0;
 
     var wiltingMm = Math.round(capMax * WILTING_F);
     var criticalMm = Math.round(capMax * fraccionCritica(cultNombre, 5, 1));
 
     // Mes de inicio de siembra (0=ene … 11=dic)
-    var fechaSiembra = ls('am_siembra_fecha');
+    var fechaSiembra = ctx.fechaSiembra;
     var mesInicio = 9; // octubre por defecto (campaña de verano)
     if (fechaSiembra) {
       var dt = new Date(fechaSiembra + 'T12:00:00');
@@ -182,8 +262,8 @@
             type:            'bar',
             label:           'Precipitación efectiva (mm)',
             data:            precData,
-            backgroundColor: 'rgba(74,138,196,.30)',
-            borderColor:     'rgba(74,138,196,.65)',
+            backgroundColor: _darkExec ? 'rgba(90,180,240,.34)' : 'rgba(74,138,196,.30)',
+            borderColor:     _darkExec ? 'rgba(122,200,255,.80)' : 'rgba(74,138,196,.65)',
             borderWidth:     1,
             borderRadius:    4,
             order:           4,
@@ -192,8 +272,8 @@
             type:            'bar',
             label:           'ETc cultivo (mm)',
             data:            etcData,
-            backgroundColor: 'rgba(184,122,32,.22)',
-            borderColor:     'rgba(184,122,32,.60)',
+            backgroundColor: _darkExec ? 'rgba(232,184,75,.28)' : 'rgba(184,122,32,.22)',
+            borderColor:     _darkExec ? 'rgba(232,184,75,.78)' : 'rgba(184,122,32,.60)',
             borderWidth:     1,
             borderRadius:    4,
             order:           5,
@@ -203,12 +283,12 @@
             type:            'line',
             label:           'Agua en perfil (mm)',
             data:            aguaData,
-            borderColor:     '#2A5A8C',
-            backgroundColor: 'rgba(42,90,140,.09)',
+            borderColor:     _darkExec ? '#5AB4F0' : '#2A5A8C',
+            backgroundColor: _darkExec ? 'rgba(90,180,240,.14)' : 'rgba(42,90,140,.09)',
             borderWidth:     2.5,
             pointRadius:     5,
             pointHoverRadius:7,
-            pointBackgroundColor: '#2A5A8C',
+            pointBackgroundColor: _darkExec ? '#5AB4F0' : '#2A5A8C',
             fill:            true,
             tension:         0.35,
             order:           1,
@@ -217,7 +297,7 @@
             type:            'line',
             label:           'Capacidad de campo (CC)',
             data:            ccLine,
-            borderColor:     'rgba(42,122,74,.75)',
+            borderColor:     _darkExec ? 'rgba(78,201,126,.85)' : 'rgba(42,122,74,.75)',
             backgroundColor: 'transparent',
             borderWidth:     1.8,
             borderDash:      [7,4],
@@ -398,51 +478,126 @@
     return date.toISOString().split('T')[0];
   }
 
-  function _ghdCacheKey() {
-    var lat = ls('am_siembra_lat');
-    var lon = ls('am_siembra_lon');
-    var f   = ls('am_siembra_fecha');
-    return 'ghd_v2_' + parseFloat(lat).toFixed(2) + '_' + parseFloat(lon).toFixed(2) + '_' + f;
+  var ET0_MES_PAMPA = [5.8, 5.1, 3.9, 2.7, 1.8, 1.4, 1.5, 2.2, 3.2, 4.3, 5.2, 5.9];
+
+  function _ghdShiftDateStr(fechaStr, deltaYears) {
+    var d = new Date(fechaStr + 'T12:00:00');
+    d.setFullYear(d.getFullYear() + deltaYears);
+    return _ghdFmt(d);
+  }
+
+  function _ghdGenerarClimatologia(fechaStr, cult, ensoFase) {
+    var siembra = new Date(fechaStr + 'T12:00:00');
+    var diasCiclo = cult.dias.reduce(function(s, n) { return s + n; }, 0) || 130;
+    var ensoAdj = ENSO_ADJ[ensoFase] || 1.0;
+    var dias = [];
+    for (var i = 0; i < diasCiclo; i++) {
+      var cur = new Date(siembra);
+      cur.setDate(cur.getDate() + i);
+      var m = cur.getMonth();
+      var lluviaMes = PRECIP_MES[m] * ensoAdj;
+      // Simular eventos de lluvia cada ~7 días para ver dinámica realista de recarga/consumo
+      var precip = (i % 7 === 3) ? Math.round((lluviaMes / 4.2) * 10) / 10 : 0;
+      dias.push({
+        fecha: _ghdFmt(cur),
+        precip: precip,
+        et0: ET0_MES_PAMPA[m] || 4.0,
+        esPronos: false,
+        probLluvia: null
+      });
+    }
+    return { dias: dias, modo: 'climatologia', anioRef: null, anioFinRef: null };
+  }
+
+  function _ghdCacheKey(ctx) {
+    var c = ctx || _ghdResolverContexto();
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lon) || !c.fechaSiembra) return 'ghd_v3_none';
+    return 'ghd_v3_' + c.lat.toFixed(2) + '_' + c.lon.toFixed(2) + '_' + c.fechaSiembra + '_' + _sinAcentos(c.cultNombre);
   }
 
   function _ghdCacheInvalidar() {
     try { localStorage.removeItem(_ghdCacheKey()); } catch(e) {}
   }
 
-  async function _ghdFetchDatos() {
-    var lat  = parseFloat(ls('am_siembra_lat'));
-    var lon  = parseFloat(ls('am_siembra_lon'));
-    var fecha = ls('am_siembra_fecha');
-    if (!lat || !lon || !fecha) return null;
+  async function _ghdFetchDatos(ctx, cult) {
+    var lat = ctx.lat;
+    var lon = ctx.lon;
+    var fecha = ctx.fechaSiembra;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !fecha) return null;
 
-    // Caché 3h
-    var cKey = _ghdCacheKey();
+    var cKey = _ghdCacheKey(ctx);
     try {
       var cached = JSON.parse(localStorage.getItem(cKey) || 'null');
-      if (cached && (Date.now() - cached.ts) < 3 * 3600 * 1000) return cached.data;
+      if (cached && cached.data && (Date.now() - cached.ts) < 3 * 3600 * 1000) return cached.data;
     } catch(e) {}
 
     var siembra = new Date(fecha + 'T12:00:00');
     var hoy     = new Date();
-    if (siembra > hoy) return null;
-
-    var ayer = new Date(hoy); ayer.setDate(ayer.getDate() - 1);
+    var ayer    = new Date(hoy); ayer.setDate(ayer.getDate() - 2);
+    var diasCiclo = cult.dias.reduce(function(s, n) { return s + n; }, 0) || 130;
 
     var params = 'daily=precipitation_sum,et0_fao_evapotranspiration&timezone=America%2FArgentina%2FBuenos_Aires';
     var base   = '&latitude=' + lat + '&longitude=' + lon;
 
+    // ── MODO A: Siembra futura (Planificación) → simular ciclo completo con ERA5 histórico desplazado
+    if (siembra > ayer) {
+      var startReq = new Date(siembra);
+      var endReq   = new Date(siembra);
+      endReq.setDate(endReq.getDate() + diasCiclo);
+      var yearShift = 0;
+      while (endReq > ayer && yearShift < 5) {
+        yearShift++;
+        startReq.setFullYear(startReq.getFullYear() - 1);
+        endReq.setFullYear(endReq.getFullYear() - 1);
+      }
+      var urlArchFut = 'https://archive-api.open-meteo.com/v1/archive?' + params + base
+                     + '&start_date=' + _ghdFmt(startReq) + '&end_date=' + _ghdFmt(endReq);
+      var ctrlF = new AbortController();
+      var timerF = setTimeout(function() { ctrlF.abort(); }, 15000);
+      try {
+        var archF = (window.amOpenMeteo && typeof window.amOpenMeteo.fetchJson === 'function')
+          ? await window.amOpenMeteo.fetchJson(urlArchFut, { endpoint:'archive', signal:ctrlF.signal })
+          : await fetch(urlArchFut, { signal:ctrlF.signal }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+        clearTimeout(timerF);
+        var fDates = (archF.daily && archF.daily.time) || [];
+        var fPrec  = (archF.daily && archF.daily.precipitation_sum) || [];
+        var fEt0   = (archF.daily && archF.daily.et0_fao_evapotranspiration) || [];
+        if (!fDates.length) throw new Error('ERA5 vacío');
+        var diasF = [];
+        for (var k = 0; k < fDates.length; k++) {
+          diasF.push({
+            fecha: _ghdShiftDateStr(fDates[k], yearShift),
+            precip: fPrec[k] || 0,
+            et0: fEt0[k] || 4.0,
+            esPronos: false,
+            probLluvia: null
+          });
+        }
+        var resF = { dias: diasF, modo: 'proyeccion-era5', anioRef: startReq.getFullYear(), anioFinRef: endReq.getFullYear() };
+        try { localStorage.setItem(cKey, JSON.stringify({ ts: Date.now(), data: resF })); } catch(e) {}
+        return resF;
+      } catch(_) {
+        clearTimeout(timerF);
+        return _ghdGenerarClimatologia(fecha, cult, ctx.ensoFase);
+      }
+    }
+
+    // ── MODO B: Cultivo ya sembrado → ERA5 real + pronóstico 10 días
     var urlArch = 'https://archive-api.open-meteo.com/v1/archive?' + params + base
                 + '&start_date=' + _ghdFmt(siembra) + '&end_date=' + _ghdFmt(ayer);
     var paramsFore = 'daily=precipitation_sum,et0_fao_evapotranspiration,precipitation_probability_max&timezone=America%2FArgentina%2FBuenos_Aires';
     var urlFore = 'https://api.open-meteo.com/v1/forecast?' + paramsFore + base + '&forecast_days=10';
 
     var ctrl  = new AbortController();
-    var timer = setTimeout(function() { ctrl.abort(); }, 18000);
+    var timer = setTimeout(function() { ctrl.abort(); }, 15000);
 
     try {
+      var fetchFn = (window.amOpenMeteo && typeof window.amOpenMeteo.fetchJson === 'function')
+        ? function(u, ep) { return window.amOpenMeteo.fetchJson(u, { endpoint: ep, signal: ctrl.signal }); }
+        : function(u) { return fetch(u, { signal: ctrl.signal }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
       var results = await Promise.all([
-        window.amOpenMeteo.fetchJson(urlArch, { endpoint:'archive', signal:ctrl.signal }),
-        window.amOpenMeteo.fetchJson(urlFore, { endpoint:'forecast', signal:ctrl.signal }),
+        fetchFn(urlArch, 'archive'),
+        fetchFn(urlFore, 'forecast'),
       ]);
       clearTimeout(timer);
       var arch = results[0], fore = results[1];
@@ -468,12 +623,14 @@
         }
       }
       dias.sort(function(a, b) { return a.fecha.localeCompare(b.fecha); });
+      if (!dias.length) return _ghdGenerarClimatologia(fecha, cult, ctx.ensoFase);
 
-      try { localStorage.setItem(cKey, JSON.stringify({ ts: Date.now(), data: dias })); } catch(e) {}
-      return dias;
+      var resReal = { dias: dias, modo: 'real-era5', anioRef: null, anioFinRef: null };
+      try { localStorage.setItem(cKey, JSON.stringify({ ts: Date.now(), data: resReal })); } catch(e) {}
+      return resReal;
     } catch(e) {
       clearTimeout(timer);
-      throw e;
+      return _ghdGenerarClimatologia(fecha, cult, ctx.ensoFase);
     }
   }
 
@@ -482,36 +639,53 @@
     var errEl   = document.getElementById('ghd-error');
     var canvas  = document.getElementById('ghd-chart');
     var statsEl = document.getElementById('ghd-stats');
+    var badgeEl = document.getElementById('ghd-source-badge');
     if (!canvas) return;
     if (_ghdCargando) return;
     _ghdCargando = true;
 
-    if (loadEl)  { loadEl.style.display = 'flex'; loadEl.textContent = '⟳ Cargando datos ERA5…'; }
+    if (loadEl)  { loadEl.style.display = 'flex'; loadEl.textContent = '⟳ Cargando evolución diaria ERA5…'; }
     if (errEl)   errEl.style.display = 'none';
     canvas.style.display = 'none';
     if (statsEl) statsEl.innerHTML = '';
 
     try {
-      var cultNombre  = ls('am_siembra_cultivo') || ls('s-cultivo-val') || 'Soja';
+      var ctx         = _ghdResolverContexto();
+      var cultNombre  = ctx.cultNombre;
       var cult        = normalizaCultivo(cultNombre);
-      var capMax      = parseFloat(ls('am_hidrico_cap_max_mm')) || 180;
-      // Agua inicial al sembrar: barbecho > input > default
-      var aguaIni     = parseFloat(ls('am_fen_agua_perfil'))
-                     || parseFloat(ls('am_hidrico_agua_actual_mm'))
-                     || 120;
+      var capMax      = ctx.capMax;
+      var aguaIni     = ctx.aguaIni;
       var wiltMm      = 0;
-      var criticalMm  = Math.round(capMax * fraccionCritica(cultNombre, 5, 1));
-      var fechaSiembra = ls('am_siembra_fecha');
+      var fechaSiembra = ctx.fechaSiembra;
 
-      if (!ls('am_siembra_lat') || !fechaSiembra) {
-        if (loadEl) { loadEl.textContent = 'Consultá el módulo Siembra primero para ver la evolución diaria.'; }
+      if (!Number.isFinite(ctx.lat) || !Number.isFinite(ctx.lon) || !fechaSiembra) {
+        if (loadEl) {
+          loadEl.textContent = !fechaSiembra
+            ? 'Ingresá una fecha de siembra arriba para simular la curva diaria de agua en el perfil.'
+            : 'Ubicá el lote en el mapa para cargar la evolución diaria ERA5.';
+        }
         _ghdCargando = false; return;
       }
 
-      var dias = await _ghdFetchDatos();
-      if (!dias || dias.length === 0) {
+      var fetched = await _ghdFetchDatos(ctx, cult);
+      var dias = fetched && fetched.dias ? fetched.dias : [];
+      if (!dias.length) {
         if (loadEl) loadEl.textContent = 'Sin datos disponibles para este período.';
         _ghdCargando = false; return;
+      }
+
+      var modo = fetched.modo || 'real-era5';
+      if (badgeEl) {
+        if (modo === 'proyeccion-era5') {
+          var yrTag = fetched.anioRef === fetched.anioFinRef
+            ? String(fetched.anioRef)
+            : (String(fetched.anioRef) + '/' + String(fetched.anioFinRef).slice(-2));
+          badgeEl.textContent = 'ERA5 · proyección ref. ' + yrTag;
+        } else if (modo === 'climatologia') {
+          badgeEl.textContent = 'Climatología de referencia';
+        } else {
+          badgeEl.textContent = 'ERA5 · real + 10d pronóstico';
+        }
       }
 
       if (loadEl) loadEl.style.display = 'none';
@@ -519,7 +693,7 @@
 
       var siembraDate = new Date(fechaSiembra + 'T12:00:00');
       var labels = [], awcReal = [], awcPronos = [], precData = [], probData = [], criticalData = [];
-      var awc = aguaIni, stressDias = 0, totalPrecip = 0, diasReal = 0;
+      var awc = aguaIni, stressDias = 0, totalPrecip = 0, diasReal = 0, awcMin = aguaIni;
 
       for (var i = 0; i < dias.length; i++) {
         var d        = dias[i];
@@ -531,6 +705,7 @@
         awc = Math.min(capMax, Math.max(0, awc + pEfec - etc));
 
         var val = Math.round(awc * 10) / 10;
+        if (val < awcMin) awcMin = val;
         labels.push(d.fecha.slice(5).replace('-', '/'));  // MM/DD
         awcReal.push(d.esPronos   ? null : val);
         awcPronos.push(d.esPronos ? val  : null);
@@ -545,62 +720,69 @@
         }
       }
 
-      // ── Stats strip ──────────────────────────────────────
+      // ── Stats strip (Dark Executive) ─────────────────────
       var stressPct  = diasReal > 0 ? Math.round(stressDias / diasReal * 100) : 0;
-      var stressColor = stressPct > 25 ? '#C94A2A' : stressPct > 10 ? '#B87A20' : '#2A7A4A';
+      var stressColor = stressPct > 25 ? '#F07152' : stressPct > 10 ? '#E8B84B' : '#4EC97E';
+      var lblLluvia = modo === 'real-era5' ? 'Lluvia real acumulada' : 'Lluvia ciclo (ref.)';
+      var lblDias   = modo === 'real-era5' ? 'Días desde siembra' : 'Ciclo simulado';
       if (statsEl) {
         statsEl.innerHTML =
-          '<div style="display:flex;gap:.8rem;flex-wrap:wrap;font-size:.71rem;color:rgba(74,46,26,.6);margin:.5rem 0 .2rem">'
-          + '<span>🌧️ Lluvia real acumulada: <strong>' + Math.round(totalPrecip) + ' mm</strong></span>'
-          + '<span>📅 Días desde siembra: <strong>' + diasReal + '</strong></span>'
-          + '<span style="color:' + stressColor + '">⚠️ Días con estrés: <strong>' + stressDias + ' (' + stressPct + '%)</strong></span>'
+          '<div class="bh-ghd-stats">'
+          + '<span>🌧️ ' + lblLluvia + ': <strong>' + Math.round(totalPrecip) + ' mm</strong></span>'
+          + '<span>📅 ' + lblDias + ': <strong>' + diasReal + ' d</strong></span>'
+          + '<span>💧 Mín. en perfil: <strong>' + Math.round(awcMin) + ' mm</strong></span>'
+          + '<span style="color:' + stressColor + '">⚠️ Días bajo estrés: <strong>' + stressDias + ' (' + stressPct + '%)</strong></span>'
           + '</div>';
       }
 
       // ── Chart ─────────────────────────────────────────────
       if (_chartDiario) { _chartDiario.destroy(); _chartDiario = null; }
-      var ctx = canvas.getContext('2d');
+      if (typeof Chart === 'undefined') { _ghdCargando = false; return; }
+      var ctxCanvas = canvas.getContext('2d');
       var _darkExecD = typeof document !== 'undefined' && document.body && document.body.classList.contains('dl-en-modulo');
-      _chartDiario = new Chart(ctx, {
+      _chartDiario = new Chart(ctxCanvas, {
         data: {
           labels: labels,
           datasets: [
             {
               type: 'bar', label: 'Precipitación (mm)',
               data: precData,
-              backgroundColor: 'rgba(74,138,196,.25)', borderColor: 'rgba(74,138,196,.45)',
+              backgroundColor: _darkExecD ? 'rgba(90,180,240,.34)' : 'rgba(74,138,196,.25)',
+              borderColor: _darkExecD ? 'rgba(122,200,255,.70)' : 'rgba(74,138,196,.45)',
               borderWidth: 1, borderRadius: 2, yAxisID: 'yP', order: 6,
             },
             {
-              type: 'line', label: 'Agua en perfil (mm)',
+              type: 'line', label: modo === 'real-era5' ? 'Agua en perfil (mm)' : 'Agua proyectada en perfil (mm)',
               data: awcReal,
-              borderColor: '#2A5A8C', backgroundColor: 'rgba(42,90,140,.09)',
+              borderColor: _darkExecD ? '#5AB4F0' : '#2A5A8C',
+              backgroundColor: _darkExecD ? 'rgba(90,180,240,.14)' : 'rgba(42,90,140,.09)',
               borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4,
               fill: true, tension: 0.3, spanGaps: false, order: 1,
             },
             {
               type: 'line', label: 'Pronóstico (mm)',
               data: awcPronos,
-              borderColor: '#2A5A8C', backgroundColor: 'rgba(42,90,140,.04)',
+              borderColor: _darkExecD ? '#9CD6FA' : '#2A5A8C',
+              backgroundColor: _darkExecD ? 'rgba(90,180,240,.06)' : 'rgba(42,90,140,.04)',
               borderWidth: 2, borderDash: [6, 4], pointRadius: 0,
               fill: true, tension: 0.3, spanGaps: false, order: 2,
             },
             {
               type: 'line', label: 'Capacidad de campo',
               data: labels.map(function() { return capMax; }),
-              borderColor: 'rgba(42,122,74,.6)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(78,201,126,.78)' : 'rgba(42,122,74,.6)', borderWidth: 1.5,
               borderDash: [8, 4], pointRadius: 0, fill: false, order: 3,
             },
             {
               type: 'line', label: 'Umbral estrés reversible',
               data: criticalData,
-              borderColor: 'rgba(184,122,32,.6)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(232,184,75,.78)' : 'rgba(184,122,32,.6)', borderWidth: 1.5,
               borderDash: [4, 3], pointRadius: 0, fill: false, order: 4,
             },
             {
               type: 'line', label: 'Punto de marchitez permanente (PMP)',
               data: labels.map(function() { return wiltMm; }),
-              borderColor: 'rgba(201,74,42,.5)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(240,113,82,.72)' : 'rgba(201,74,42,.5)', borderWidth: 1.5,
               borderDash: [2, 2], pointRadius: 0, fill: false, order: 5,
             },
           ],
@@ -707,7 +889,11 @@
 
   document.addEventListener('am:modulo-activado', function (e) {
     if (e.detail && e.detail.mod === 'hidrico') {
-      setTimeout(window.ghDiarioRender, 400);
+      var panel = document.getElementById('gh-hidrico-panel');
+      if (panel && panel.style.display !== 'none') {
+        setTimeout(window.ghGraficoRender, 180);
+      }
+      setTimeout(window.ghDiarioRender, 320);
     }
   });
 

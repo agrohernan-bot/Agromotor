@@ -1933,3 +1933,127 @@ test('Fenologia v2 (v246): cero error 503 en siembras 2027, cascada ERA5->NASA->
   const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
   assert.ok(cssSrc.includes('body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg)') && cssSrc.includes('.fen-timeline'));
 });
+
+test('Balance Hidrico v2 (v247): Maiz sin tilde NO cae a Soja, Cebada, 3 escenarios ENSO, sin g/kg duplicado, graficos con herencia y proyeccion 2027', async () => {
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', checked: false,
+        dataset: {}, style: { display: '' },
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, toggle(c,f){if(f===undefined){this._s.has(c)?this._s.delete(c):this._s.add(c);}else{f?this._s.add(c):this._s.delete(c);}}, contains(c){return this._s.has(c);} },
+        getContext: () => ({}),
+        scrollIntoView() {},
+        addEventListener() {}
+      };
+    }
+    return els[id];
+  };
+  getEl('bh-rend-obj').value = '8.9';
+  getEl('bh-agua-perfil').value = '62';
+  getEl('bh-cap-max').value = '180';
+  getEl('bh-precip-hist').value = '527';
+  getEl('bh-enso').value = 'nino';
+  getEl('bh-fecha').value = '2027-10-08';
+
+  const loteElCoco = {
+    id: 'lote-coco',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maiz',
+      suelo: 'Molisol',
+      coord: [-31.39, -58.02],
+      fechaSiembraPlan: '2027-10-08'
+    }
+  };
+  const listeners = {};
+  const doc = {
+    getElementById: getEl,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    dispatchEvent(ev) { (listeners[ev.type] || []).forEach(fn => fn(ev)); },
+    body: { classList: { contains: () => true } }
+  };
+
+  let chartCalls = 0;
+  function MockChart(_ctx, cfg) {
+    chartCalls++;
+    this.cfg = cfg;
+    this.destroy = () => {};
+  }
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, Set, Promise,
+    parseFloat, parseInt, isNaN, isFinite, setTimeout, clearTimeout,
+    AbortController: globalThis.AbortController,
+    CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
+    localStorage: makeStorage(),
+    document: doc,
+    Chart: MockChart,
+    $: getEl,
+    gv: (id) => (getEl(id) ? getEl(id).value : ''),
+    gi: (id) => parseFloat(getEl(id) ? getEl(id).value : '') || 0,
+    _sgDatos: { n: 2.69, sand: 60, silt: 22, clay: 17, soc: 42.1 },
+    sueloClasificarUSDA: () => 'Franco Arenoso',
+    sueloEstimarHidrica: () => ({ ccPct: 24, pmpPct: 11, auMmM: 128, drenaje: 'Rápido' }),
+    amGetLoteActivo: () => loteElCoco,
+    amGetContextoCampania: () => ({ cultivoLabel: 'Maiz', suelo: 'Molisol', rendimientoObjetivo: 8.9, fechaSiembra: '2027-10-08' }),
+    amEnsoGetProbabilidadesSync: () => ({ issued: 'October 2026', rows: [{ season: 'DJF', year: 2027, centralMonth: 1, label: 'Dic-Ene-Feb', dominante: 'nino', confianza: 98, nino: 98, neutro: 2, nina: 0 }] }),
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 98, temporada: 'Dic-Ene-Feb', season: 'DJF', nino: 98, neutro: 2, nina: 0 }),
+    amEnsoRenderMonthlyOutlook: () => '<div class="am-enso-chart-wrap">outlook-v2</div>',
+    fetch: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+    addEventListener() {},
+    dispatchEvent() {},
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/hidrico.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/graficos-hidrico.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cultivares-extra.js'), 'utf8'), ctx);
+
+  // 1. Normalización sin tilde + Cebada
+  assert.equal(ctx.bhNormalizarCultivo('Maiz').key, 'Maíz');
+  assert.equal(ctx.bhNormalizarCultivo('Maiz').cfg.critico, 'VT-R2 (floración)');
+  assert.equal(ctx.bhNormalizarCultivo('Maiz').cfg.ky, 1.25);
+  assert.equal(ctx.bhNormalizarCultivo('Cebada').key, 'Cebada');
+  assert.equal(ctx.bhNormalizarCultivo('Cebada').cfg.critico, 'Espigazón-floración');
+
+  // 2. Ejecutar bhActualizar() sobre El Coco con 'Maiz' (sin tilde)
+  ctx.bhActualizar();
+  assert.equal(getEl('bh-lbl-cult').textContent, 'Maíz');
+  assert.ok(getEl('bh-lbl-suelo').textContent.includes('Franco Arenoso'), 'Debe mostrar textura USDA real');
+  assert.ok(getEl('bh-balance-tabla').innerHTML.includes('VT-R2 (floración)'), 'Maiz sin tilde debe mostrar VT-R2, nunca R3-R6 de Soja');
+  assert.ok(!getEl('bh-balance-tabla').innerHTML.includes('R3-R6'), 'Nunca debe caer al fallback de Soja');
+  assert.ok(getEl('bh-balance-tabla').innerHTML.includes('757 mm'), 'ETc de Maíz 8.9 t/ha debe ser 757 mm (85 mm/t), no 650 mm de Soja');
+
+  // 3. Sin g/kg duplicado y comparador de 3 escenarios ENSO
+  const rendHtml = getEl('bh-rendimiento').innerHTML;
+  assert.ok(!rendHtml.includes('g/kg g/kg') && getEl('bh-n-suelo').textContent === '2.69 g/kg');
+  assert.ok(rendHtml.includes('La Niña') && rendHtml.includes('Neutro') && rendHtml.includes('El Niño') && rendHtml.includes('bh-enso-comp-grid'));
+
+  // 4. ENSO v2 nunca deja 'actualizando...' ni alerta crema
+  ctx.renderENSO();
+  assert.equal(getEl('enso-ts').textContent, 'October 2026');
+  assert.ok(getEl('enso-panel').innerHTML.includes('outlook-v2') && !getEl('enso-panel').innerHTML.includes('Resolvé la ubicación'));
+
+  // 5. Stress Test y GDD leen cultivo activo (Maíz), no s-cultivo (Soja)
+  ctx.bhStressTest();
+  assert.ok(getEl('bh-stress').innerHTML.includes('Maíz') && getEl('bh-stress').innerHTML.includes('Ky=1.25'));
+  ctx.bhCalcularGDD();
+  assert.ok(getEl('bh-gdd').innerHTML.includes('Maíz') && getEl('bh-gdd').innerHTML.includes('base 8°C'));
+
+  // 6. Gráfico diario hereda lote activo y simula siembra futura 2027 sin pedir 'módulo Siembra'
+  await ctx.ghDiarioRender();
+  assert.ok(!getEl('ghd-loading').textContent.includes('módulo Siembra'), 'No debe pedir consultar módulo Siembra si el lote tiene coordenadas');
+  assert.equal(getEl('ghd-chart').style.display, 'block');
+  assert.ok(getEl('ghd-stats').innerHTML.includes('bh-ghd-stats'));
+  assert.ok(chartCalls >= 1, 'Debe renderizar el gráfico diario incluso en siembras futuras con fallback climatológico');
+
+  // 7. Contratos app.html y CSS
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('id="gh-hidrico-panel" style="display:block'), 'Gráfico por etapa debe iniciar visible');
+  assert.ok(htmlSrc.includes('bh-met-details') && htmlSrc.includes('id="am-fuentes-health"'), 'Salud de fuentes debe vivir en details colapsable');
+  assert.ok(htmlSrc.includes('id="ghd-source-badge"'));
+});

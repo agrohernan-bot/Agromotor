@@ -191,39 +191,65 @@ function cvRenderComparador() {
 // ════════════════════════════════════════════════════════
 // STRESS TEST HÍDRICO — Percentil 20 vs Promedio
 // ════════════════════════════════════════════════════════
+function _bhResolverCultivoActivo() {
+  var raw = '';
+  try {
+    var lbl = document.getElementById('bh-lbl-cult');
+    if (lbl && lbl.textContent && !/calculando/i.test(lbl.textContent)) raw = lbl.textContent.trim();
+    if (!raw && typeof window.amGetLoteActivo === 'function') {
+      var lote = window.amGetLoteActivo();
+      var ctx = lote && typeof window.amGetContextoCampania === 'function'
+        ? window.amGetContextoCampania(lote, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+        : null;
+      raw = (ctx && ctx.cultivoLabel) || (lote && lote.data && lote.data.cultivo) || '';
+    }
+  } catch (_) {}
+  if (!raw) raw = gv('s-cultivo') || 'Soja';
+  if (typeof window.bhNormalizarCultivo === 'function') {
+    return window.bhNormalizarCultivo(raw);
+  }
+  var clean = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  var map = { soja: 'Soja', maiz: 'Maíz', trigo: 'Trigo', cebada: 'Cebada', girasol: 'Girasol', sorgo: 'Sorgo' };
+  var key = map[clean] || Object.keys(map).find(function(k) { return clean.indexOf(k) >= 0; });
+  var canon = key ? map[key] : 'Soja';
+  var tabla = window.BH_CULTIVOS || (typeof BH_CULTIVOS !== 'undefined' ? BH_CULTIVOS : null) || {};
+  return { key: canon, cfg: tabla[canon] || tabla.Soja || { etcMin: 480, etcMax: 650, etcMed: 560, ky: 0.85, mmPorTon: 155 } };
+}
+
 function bhStressTest() {
-  const cultivo = gv('s-cultivo')||'Soja';
-  const rendObj = gi('bh-rend-obj')||3.5;
-  const aguaPerf = gi('bh-agua-perfil')||120;
-  const precipHist = gi('bh-precip-hist')||580;
-  const c = BH_CULTIVOS[cultivo]||BH_CULTIVOS.Soja;
-  const etcObj = Math.max(c.etcMin,Math.min(c.etcMax,c.mmPorTon*rendObj));
+  const resolved = _bhResolverCultivoActivo();
+  const cultivo = resolved.key;
+  const c = resolved.cfg;
+  const rendObj = gi('bh-rend-obj') || 3.5;
+  const aguaPerf = gi('bh-agua-perfil') || 120;
+  const precipHist = gi('bh-precip-hist') || 580;
+  const etcObj = Math.max(c.etcMin, Math.min(c.etcMax, c.mmPorTon * rendObj));
   const scenarios = [
-    {label:'Extremo seco',pct:20,factor:.65,color:'#C94A2A',icon:'🔴'},
-    {label:'Año seco',    pct:35,factor:.80,color:'#B87A20',icon:'🟡'},
-    {label:'Promedio',   pct:50,factor:1.0, color:'#2A5A8C',icon:'🔵'},
-    {label:'Año húmedo', pct:65,factor:1.18,color:'#2A7A4A',icon:'🟢'},
-    {label:'Muy húmedo', pct:80,factor:1.35,color:'#1A5A3A',icon:'💧'},
+    { label: 'Extremo seco', pct: 20, factor: .65, color: '#F07152', icon: '🔴' },
+    { label: 'Año seco',     pct: 35, factor: .80, color: '#E8B84B', icon: '🟡' },
+    { label: 'Promedio',     pct: 50, factor: 1.0, color: '#5AB4F0', icon: '🔵' },
+    { label: 'Año húmedo',   pct: 65, factor: 1.18, color: '#4EC97E', icon: '🟢' },
+    { label: 'Muy húmedo',   pct: 80, factor: 1.35, color: '#38B27A', icon: '💧' },
   ];
   const rows = scenarios.map(sc => {
-    const prec = Math.round(precipHist*sc.factor);
-    const aguaTot = aguaPerf+prec*.75;
-    const eta = Math.min(aguaTot,etcObj);
-    const rend = Math.max(0,rendObj*(1-c.ky*Math.max(0,1-eta/etcObj)));
-    const bw = Math.min(100,(rend/rendObj)*100).toFixed(0);
-    const cob = Math.min(100,(aguaTot/etcObj*100)).toFixed(0);
-    return `<tr style="border-bottom:1px solid rgba(74,46,26,.07)">
-      <td style="padding:.7rem .8rem"><div style="font-weight:600;font-size:.82rem">${sc.icon} ${sc.label}</div><div style="font-size:.68rem;color:rgba(74,46,26,.45)">Percentil ${sc.pct}</div></td>
-      <td style="padding:.7rem .8rem;text-align:center;font-family:'DM Mono',monospace">${prec} mm</td>
-      <td style="padding:.7rem .8rem;text-align:center">${cob}%</td>
-      <td style="padding:.7rem .8rem;min-width:120px">
+    const prec = Math.round(precipHist * sc.factor);
+    const aguaTot = aguaPerf + prec * .75;
+    const eta = Math.min(aguaTot, etcObj);
+    const rend = Math.max(0, rendObj * (1 - c.ky * Math.max(0, 1 - eta / etcObj)));
+    const bw = Math.min(100, (rend / rendObj) * 100).toFixed(0);
+    const cob = Math.min(100, (aguaTot / etcObj * 100)).toFixed(0);
+    return `<tr>
+      <td><div class="bh-st-lbl">${sc.icon} ${sc.label}</div><div class="bh-st-sub">Percentil ${sc.pct}</div></td>
+      <td class="bh-st-mono">${prec} mm</td>
+      <td class="bh-st-mono">${cob}%</td>
+      <td style="min-width:130px">
         <div style="display:flex;align-items:center;gap:.5rem">
-          <div style="flex:1;height:8px;background:rgba(74,46,26,.08);border-radius:4px;overflow:hidden">
+          <div class="bh-st-track">
             <div style="height:100%;width:${bw}%;background:${sc.color};border-radius:4px"></div>
           </div>
-          <span style="font-family:'DM Mono',monospace;font-size:.85rem;font-weight:700;color:${sc.color};min-width:40px">${rend.toFixed(2)}</span>
+          <span class="bh-st-val" style="color:${sc.color}">${rend.toFixed(2)}</span>
         </div>
-        <div style="font-size:.65rem;color:rgba(74,46,26,.4);margin-top:.1rem">${(rend/rendObj*100).toFixed(0)}% del obj.</div>
+        <div class="bh-st-sub">${(rend / rendObj * 100).toFixed(0)}% del obj.</div>
       </td>
     </tr>`;
   }).join('');
@@ -231,97 +257,104 @@ function bhStressTest() {
   const stressEl = $('bh-stress');
   if (!stressEl) return;
   stressEl.innerHTML = `
-    <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--earth);margin-bottom:.6rem">🧪 Stress Test — ${cultivo} · Objetivo ${rendObj} t/ha</div>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
-      <thead><tr style="background:rgba(74,46,26,.05)">
-        <th style="padding:.5rem .8rem;font-size:.65rem;text-transform:uppercase;color:rgba(74,46,26,.5);text-align:left">Escenario</th>
-        <th style="padding:.5rem .8rem;font-size:.65rem;text-transform:uppercase;color:rgba(74,46,26,.5);text-align:center">Precip.</th>
-        <th style="padding:.5rem .8rem;font-size:.65rem;text-transform:uppercase;color:rgba(74,46,26,.5);text-align:center">Cobertura</th>
-        <th style="padding:.5rem .8rem;font-size:.65rem;text-transform:uppercase;color:rgba(74,46,26,.5);text-align:left">Rend. (t/ha)</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-    <div style="margin-top:.5rem;font-size:.7rem;color:rgba(74,46,26,.4);padding:.4rem .7rem;background:rgba(74,46,26,.03);border-radius:6px">
-      Percentiles históricos NASA POWER 30 años · FAO Ky=${c.ky} · Agua útil perfil: ${aguaPerf} mm
+    <div class="bh-subpanel">
+      <div class="bh-subpanel-title">🧪 Stress Test hídrico — ${cultivo} · Objetivo ${rendObj.toFixed(1)} t/ha</div>
+      <div style="overflow-x:auto"><table class="bh-stress-tbl">
+        <thead><tr>
+          <th style="text-align:left">Escenario</th>
+          <th style="text-align:center">Precip.</th>
+          <th style="text-align:center">Cobertura</th>
+          <th style="text-align:left">Rend. (t/ha)</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="bh-subpanel-foot">
+        Percentiles históricos NASA POWER 30 años · FAO Ky=${c.ky} · Agua útil perfil: ${aguaPerf} mm
+      </div>
     </div>`;
   stressEl.classList.remove('hidden');
-  stressEl.scrollIntoView({behavior:'smooth',block:'nearest'});
+  stressEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ════════════════════════════════════════════════════════
 // GDD Y FECHA DE FLORACIÓN ESTIMADA
 // ════════════════════════════════════════════════════════
 const GDD_CULTIVOS_FL = {
-  Soja:    {base:10, gddFlor:850,  gddMad:1700, label:'IV largo (ref.)'},
-  Maíz:    {base: 8, gddFlor:950,  gddMad:1500, label:'Intermedio (ref.)'},
-  Trigo:   {base: 0, gddFlor:900,  gddMad:1500, label:'—'},
-  Girasol: {base: 6, gddFlor:700,  gddMad:1200, label:'—'},
-  Sorgo:   {base:10, gddFlor:800,  gddMad:1400, label:'—'},
+  Soja:    { base: 10, gddFlor: 850, gddMad: 1700, label: 'IV largo (ref.)' },
+  Maíz:    { base:  8, gddFlor: 950, gddMad: 1500, label: 'Intermedio (ref.)' },
+  Trigo:   { base:  0, gddFlor: 900, gddMad: 1500, label: 'Ciclo intermedio' },
+  Cebada:  { base:  0, gddFlor: 820, gddMad: 1380, label: 'Cervecera/forrajera' },
+  Girasol: { base:  6, gddFlor: 700, gddMad: 1200, label: 'Intermedio' },
+  Sorgo:   { base: 10, gddFlor: 800, gddMad: 1400, label: 'Granífero' },
 };
 // GDD mensual histórico pampa base 10°C (NASA POWER 1991-2020)
-const GDD_MES_B10 = [310,270,210,115,55,18,20,40,85,165,235,295];
-const GDD_MES_B8  = [340,300,240,145,75,32,35,58,108,190,262,322];
-const GDD_MES_B0  = [527,490,430,345,265,205,200,225,295,390,465,518];
+const GDD_MES_B10 = [310, 270, 210, 115, 55, 18, 20, 40, 85, 165, 235, 295];
+const GDD_MES_B8  = [340, 300, 240, 145, 75, 32, 35, 58, 108, 190, 262, 322];
+const GDD_MES_B0  = [527, 490, 430, 345, 265, 205, 200, 225, 295, 390, 465, 518];
 
 // Ventanas de siembra típicas pampa argentina (meses 0-based)
 const GDD_ESTACION = {
-  Soja:    {meses:[9,10,11,0,1],  label:'Oct–Feb'},
-  Maíz:    {meses:[8,9,10,11,0,1],label:'Sep–Feb'},
-  Trigo:   {meses:[4,5,6],        label:'May–Jul'},
-  Girasol: {meses:[9,10,11],      label:'Oct–Dic'},
-  Sorgo:   {meses:[9,10,11,0,1],  label:'Oct–Feb'},
+  Soja:    { meses: [9, 10, 11, 0, 1],    label: 'Oct–Feb' },
+  Maíz:    { meses: [8, 9, 10, 11, 0, 1], label: 'Sep–Feb' },
+  Trigo:   { meses: [4, 5, 6],            label: 'May–Jul' },
+  Cebada:  { meses: [4, 5, 6],            label: 'May–Jul' },
+  Girasol: { meses: [9, 10, 11],          label: 'Oct–Dic' },
+  Sorgo:   { meses: [9, 10, 11, 0, 1],    label: 'Oct–Feb' },
 };
 
 function bhCalcularGDD() {
-  const cultivo  = gv('s-cultivo')||'Soja';
-  const fechaStr = gv('bh-fecha')||new Date().toISOString().split('T')[0];
-  const cfg = GDD_CULTIVOS_FL[cultivo]; if(!cfg) return;
-  const fechaSiem = new Date(fechaStr);
+  const cultivo  = _bhResolverCultivoActivo().key;
+  const fechaStr = gv('bh-fecha') || new Date().toISOString().split('T')[0];
+  const cfg = GDD_CULTIVOS_FL[cultivo] || GDD_CULTIVOS_FL.Soja;
+  const fechaSiem = new Date(fechaStr + 'T12:00:00');
+  if (isNaN(fechaSiem.getTime())) return;
   const mesIni = fechaSiem.getMonth();
   const diaIni = fechaSiem.getDate();
-  const tab = cfg.base>=10?GDD_MES_B10:cfg.base>=8?GDD_MES_B8:GDD_MES_B0;
-  let gddAcum=0, mesAct=mesIni, diasAcum=0;
-  while(gddAcum<cfg.gddFlor && diasAcum<365){
-    const dm = new Date(fechaSiem.getFullYear(),mesAct+1,0).getDate();
-    const frac = mesAct===mesIni?(dm-diaIni+1)/dm:1;
-    gddAcum += tab[mesAct%12]*frac;
-    diasAcum += Math.round(dm*frac);
-    if(gddAcum<cfg.gddFlor) mesAct++;
+  const tab = cfg.base >= 10 ? GDD_MES_B10 : cfg.base >= 8 ? GDD_MES_B8 : GDD_MES_B0;
+  let gddAcum = 0, mesAct = mesIni, diasAcum = 0;
+  while (gddAcum < cfg.gddFlor && diasAcum < 365) {
+    const dm = new Date(fechaSiem.getFullYear(), mesAct + 1, 0).getDate();
+    const frac = mesAct === mesIni ? (dm - diaIni + 1) / dm : 1;
+    gddAcum += tab[mesAct % 12] * frac;
+    diasAcum += Math.round(dm * frac);
+    if (gddAcum < cfg.gddFlor) mesAct++;
   }
   const fechaFlor = new Date(fechaSiem);
-  fechaFlor.setDate(fechaFlor.getDate()+diasAcum);
+  fechaFlor.setDate(fechaFlor.getDate() + diasAcum);
   const mesFlor = fechaFlor.getMonth();
   const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  const riesgoCalor  = [0,1,11].includes(mesFlor);
-  const riesgoHelada = [5,6,7].includes(mesFlor);
+  const riesgoCalor  = [0, 1, 11].includes(mesFlor);
+  const riesgoHelada = [5, 6, 7].includes(mesFlor);
   const estacion = GDD_ESTACION[cultivo];
   const fueraEstacion = estacion && !estacion.meses.includes(mesIni);
 
-  const gddEl = $('bh-gdd'); if(!gddEl) return;
+  const gddEl = $('bh-gdd'); if (!gddEl) return;
   gddEl.innerHTML = `
-    <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--earth);margin-bottom:.6rem">📅 Floración estimada — ${cultivo} (GDD base ${cfg.base}°C · ${cfg.label})</div>
-    ${fueraEstacion?`<div class="alert warn" style="margin-bottom:.7rem"><span class="ai">⚠️</span><div class="ac"><strong>Fecha fuera de la época de siembra típica</strong> — ${cultivo} se siembra normalmente entre ${estacion.label} en la región pampeana. El resultado puede no reflejar condiciones reales de cultivo.</div></div>`:''}
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;margin-bottom:.8rem">
-      <div style="background:linear-gradient(145deg,#0E2016,#173325);border-radius:12px;padding:.9rem;color:white;border:1px solid rgba(109,191,130,.12)">
-        <div style="font-size:.6rem;opacity:.6;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.3rem">Siembra</div>
-        <div style="font-size:.95rem;font-weight:700">${fechaSiem.toLocaleDateString('es-AR',{day:'2-digit',month:'short'})}</div>
+    <div class="bh-subpanel">
+      <div class="bh-subpanel-title">📅 Floración estimada — ${cultivo} (GDD base ${cfg.base}°C · ${cfg.label})</div>
+      ${fueraEstacion ? `<div class="alert warn" style="margin-bottom:.7rem"><span class="ai">⚠️</span><div class="ac"><strong>Fecha fuera de la época de siembra típica</strong> — ${cultivo} se siembra normalmente entre ${estacion.label} en la región pampeana.</div></div>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:.75rem">
+        <div class="bh-gdd-card">
+          <div class="bh-gdd-k">Siembra</div>
+          <div class="bh-gdd-v">${fechaSiem.toLocaleDateString('es-AR', { day: '2-digit', month: 'short' })}</div>
+        </div>
+        <div class="bh-gdd-card is-accent">
+          <div class="bh-gdd-k">Floración estimada</div>
+          <div class="bh-gdd-v" style="color:#E8B84B">${fechaFlor.toLocaleDateString('es-AR', { day: '2-digit', month: 'short' })}</div>
+          <div class="bh-gdd-s">${diasAcum} días · ${cfg.gddFlor} GDD</div>
+        </div>
+        <div class="bh-gdd-card">
+          <div class="bh-gdd-k">Mes de floración</div>
+          <div class="bh-gdd-v" style="color:#7AAEF5">${meses[mesFlor]}</div>
+        </div>
       </div>
-      <div style="background:linear-gradient(145deg,#1A2A0A,#2A4A15);border-radius:12px;padding:.9rem;color:white;border:1px solid rgba(200,162,85,.2)">
-        <div style="font-size:.6rem;opacity:.6;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.3rem">Floración estimada</div>
-        <div style="font-size:.95rem;font-weight:700;color:var(--amber)">${fechaFlor.toLocaleDateString('es-AR',{day:'2-digit',month:'short'})}</div>
-        <div style="font-size:.68rem;opacity:.5">${diasAcum} días · ${cfg.gddFlor} GDD</div>
-      </div>
-      <div style="background:linear-gradient(145deg,#0A1A2A,#122A4A);border-radius:12px;padding:.9rem;color:white;border:1px solid rgba(74,138,196,.15)">
-        <div style="font-size:.6rem;opacity:.6;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.3rem">Mes de floración</div>
-        <div style="font-size:.95rem;font-weight:700;color:#7AAEF5">${meses[mesFlor]}</div>
-      </div>
-    </div>
-    ${riesgoCalor?`<div class="alert danger"><span class="ai">🌡️</span><div class="ac"><strong>Riesgo de estrés térmico en floración</strong> — ${meses[mesFlor]} tiene alta frecuencia histórica de días con T°>35°C. El estrés térmico en floración puede reducir fijación de granos 30-60%. Considerá anticipar la siembra.</div></div>`:''}
-    ${riesgoHelada?`<div class="alert warn"><span class="ai">❄️</span><div class="ac"><strong>Posible exposición a heladas</strong> — floración en ${meses[mesFlor]} tiene riesgo de heladas en zonas del sur pampeano. Verificar histórico local.</div></div>`:''}
-    ${!riesgoCalor&&!riesgoHelada?`<div class="alert ok"><span class="ai">✅</span><div class="ac"><strong>Ventana de floración favorable</strong> — ${meses[mesFlor]} se ubica fuera de los períodos históricos de mayor estrés térmico y heladas en la región pampeana.</div></div>`:''}
-    <div style="margin-top:.5rem;font-size:.7rem;color:rgba(74,46,26,.4);padding:.4rem .7rem;background:rgba(74,46,26,.03);border-radius:6px">GDD calculados con promedios NASA POWER 1991-2020 · Zona pampeana núcleo · Para ajuste preciso usar estación meteorológica local</div>`;
+      ${riesgoCalor ? `<div class="alert danger"><span class="ai">🌡️</span><div class="ac"><strong>Riesgo de estrés térmico en floración</strong> — ${meses[mesFlor]} tiene alta frecuencia histórica de días con T°&gt;35°C. El estrés térmico en floración puede reducir fijación de granos 30–60%. Considerá anticipar la siembra.</div></div>` : ''}
+      ${riesgoHelada ? `<div class="alert warn"><span class="ai">❄️</span><div class="ac"><strong>Posible exposición a heladas</strong> — floración en ${meses[mesFlor]} tiene riesgo de heladas en zonas del sur pampeano.</div></div>` : ''}
+      ${!riesgoCalor && !riesgoHelada ? `<div class="alert ok"><span class="ai">✅</span><div class="ac"><strong>Ventana de floración favorable</strong> — ${meses[mesFlor]} se ubica fuera de los períodos históricos de mayor estrés térmico y heladas en la región pampeana.</div></div>` : ''}
+      <div class="bh-subpanel-foot">GDD calculados con promedios NASA POWER 1991–2020 · Zona pampeana núcleo · Abrí <strong>Fenología</strong> para la curva térmica diaria de tu lote.</div>
+    </div>`;
   gddEl.classList.remove('hidden');
-  gddEl.scrollIntoView({behavior:'smooth',block:'nearest'});
+  gddEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ── DENSIDAD DE SIEMBRA — dsRender() ─────────────────────
