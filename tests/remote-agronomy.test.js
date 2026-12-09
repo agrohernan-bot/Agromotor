@@ -2080,6 +2080,15 @@ test('Balance Hidrico v2 (v247): Maiz sin tilde NO cae a Soja, Cebada, 3 escenar
   assert.ok(getEl('ghd-stats').innerHTML.includes('bh-ghd-stats'));
   assert.ok(chartCalls >= 1, 'Debe renderizar el gráfico diario incluso en siembras futuras con fallback climatológico');
 
+  // 8b. Gráfico por etapa prorratea exactamente al total de precipitación efectiva y ETc del diagnóstico
+  getEl('bh-precip').value = '622';
+  getEl('bh-rend-obj').value = '8.5';
+  const calcEt = ctx._ghCalcularEtapas();
+  const sumPrecEt = calcEt.etapas.reduce((s, e) => s + e.precEfec, 0);
+  const sumEtcEt  = calcEt.etapas.reduce((s, e) => s + e.etcMm, 0);
+  assert.equal(sumPrecEt, Math.round(622 * 0.80), 'La suma de barras azules debe coincidir al mm con la precipitación efectiva (498 mm)');
+  assert.equal(sumEtcEt, Math.round(8.5 * 65), 'La suma de barras de ETc debe coincidir al mm con el requerimiento del cultivo (553 mm)');
+
   // 9. Contratos app.html y CSS
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
   assert.ok(htmlSrc.includes('id="gh-hidrico-panel" style="display:block'), 'Gráfico por etapa debe iniciar visible');

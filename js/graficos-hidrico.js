@@ -188,7 +188,63 @@
   }
   window._ghdResolverContexto = _ghdResolverContexto;
 
-  // ── CÁLCULO POR ETAPAS ────────────────────────────────
+  function _ghdCoefPrecipEfec() {
+    var sg = window._sgDatos || {};
+    var sand = Number(sg.sand ?? sg.arena);
+    var clay = Number(sg.clay ?? sg.arcilla);
+    if (Number.isFinite(sand) && sand >= 55) return 0.80;
+    if (Number.isFinite(clay) && clay >= 40) return 0.72;
+    var lblSuelo = typeof document !== 'undefined' && document.getElementById('bh-lbl-suelo')
+      ? document.getElementById('bh-lbl-suelo').textContent : '';
+    if (/arenoso/i.test(lblSuelo)) return 0.80;
+    if (/vertisol|arcill/i.test(lblSuelo)) return 0.72;
+    return 0.77;
+  }
+
+  // Etiquetas discretas sobre las líneas punteadas (CC verde y Umbral estrés amarillo)
+  function _ghdBuildRefLabelPlugin(capMax, stressVal, darkExec) {
+    return {
+      id: 'amRefLineLabels',
+      afterDatasetsDraw: function(chart) {
+        var area = chart.chartArea;
+        var yScale = chart.scales && chart.scales.y;
+        if (!area || !yScale) return;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.font = "700 10px 'DM Sans', sans-serif";
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        var padX = area.right - 6;
+
+        // Etiqueta CC (verde)
+        var yCC = yScale.getPixelForValue(capMax);
+        if (yCC >= area.top + 8 && yCC <= area.bottom - 4) {
+          var txtCC = 'CC · ' + Math.round(capMax) + ' mm';
+          var wCC = ctx.measureText(txtCC).width + 10;
+          ctx.fillStyle = darkExec ? 'rgba(11,25,17,.84)' : 'rgba(255,255,255,.88)';
+          ctx.fillRect(padX - wCC + 4, yCC - 15, wCC, 13);
+          ctx.fillStyle = darkExec ? '#6EE09A' : '#2A7A4A';
+          ctx.fillText(txtCC, padX, yCC - 3);
+        }
+
+        // Etiqueta Umbral estrés (amarillo)
+        if (Number.isFinite(stressVal) && stressVal > 0) {
+          var ySt = yScale.getPixelForValue(stressVal);
+          if (ySt >= area.top + 18 && ySt <= area.bottom - 4 && Math.abs(ySt - yCC) > 18) {
+            var txtSt = 'Umbral estrés · ' + Math.round(stressVal) + ' mm';
+            var wSt = ctx.measureText(txtSt).width + 10;
+            ctx.fillStyle = darkExec ? 'rgba(11,25,17,.84)' : 'rgba(255,255,255,.88)';
+            ctx.fillRect(padX - wSt + 4, ySt - 15, wSt, 13);
+            ctx.fillStyle = darkExec ? '#F2CC6B' : '#B87A20';
+            ctx.fillText(txtSt, padX, ySt - 3);
+          }
+        }
+        ctx.restore();
+      }
+    };
+  }
+
+  // ── CÁLCULO POR ETAPAS (prorrateado al diagnóstico activo del lote) ──
   function calcularEtapas() {
     var ctx         = _ghdResolverContexto();
     var cultNombre  = ctx.cultNombre;
@@ -197,6 +253,7 @@
     var aguaIni     = ctx.aguaIni;
     var ensoFase    = ctx.ensoFase;
     var ensoAdj     = ENSO_ADJ[ensoFase] || 1.0;
+    var coefEfec    = _ghdCoefPrecipEfec();
 
     var wiltingMm = Math.round(capMax * WILTING_F);
     var criticalMm = Math.round(capMax * fraccionCritica(cultNombre, 5, 1));
@@ -209,33 +266,71 @@
       if (!isNaN(dt)) mesInicio = dt.getMonth();
     }
 
+    var nEtapas  = Math.min(cult.periodos.length, cult.dias.length, cult.kc.length);
+    var pesosPrec = [];
+    var pesosEtc  = [];
+    var sumPrecPeso = 0;
+    var sumEtcPeso  = 0;
+    var diaAcum = 0;
+
+    for (var p = 0; p < nEtapas; p++) {
+      var diasP = cult.dias[p];
+      var kcP   = cult.kc[p];
+      var etcBaseP = kcP * ET0_DIA * diasP;
+      pesosEtc.push(etcBaseP);
+      sumEtcPeso += etcBaseP;
+
+      var precBaseP = 0;
+      for (var d = 0; d < diasP; d++) {
+        var mes = (mesInicio + Math.floor((diaAcum + d) / 30)) % 12;
+        precBaseP += PRECIP_MES[mes] / 30;
+      }
+      pesosPrec.push(precBaseP);
+      sumPrecPeso += precBaseP;
+      diaAcum += diasP;
+    }
+
+    // Prorrateo exacto al total del diagnóstico (#bh-precip y ETc del cultivo objetivo)
+    var precipEl = typeof document !== 'undefined' ? document.getElementById('bh-precip') : null;
+    var precipCicloDom = parseFloat(precipEl && precipEl.value);
+    var totalPrecEfecObj = (Number.isFinite(precipCicloDom) && precipCicloDom > 0)
+      ? (precipCicloDom * coefEfec)
+      : (sumPrecPeso * ensoAdj * coefEfec);
+
+    var totalEtcObj = sumEtcPeso;
+    var rendEl = typeof document !== 'undefined' ? document.getElementById('bh-rend-obj') : null;
+    var rendObj = parseFloat(rendEl && rendEl.value);
+    if (Number.isFinite(rendObj) && rendObj > 0 && typeof window.bhNormalizarCultivo === 'function') {
+      var cNorm = window.bhNormalizarCultivo(cultNombre);
+      if (cNorm && cNorm.cfg) {
+        totalEtcObj = Math.max(cNorm.cfg.etcMin, Math.min(cNorm.cfg.etcMax, cNorm.cfg.mmPorTon * rendObj));
+      }
+    }
+
     var etapas   = [];
     var aguaHoy  = aguaIni;
-    var diaAcum  = 0;
-    var nEtapas  = Math.min(cult.periodos.length, cult.dias.length, cult.kc.length);
+    var precAcum = 0;
+    var etcAcum  = 0;
+    var totalPrecRound = Math.round(totalPrecEfecObj);
+    var totalEtcRound  = Math.round(totalEtcObj);
 
     for (var i = 0; i < nEtapas; i++) {
-      var dias = cult.dias[i];
-      var kc   = cult.kc[i];
-
-      // ETc de la etapa
-      var etcMm = Math.round(kc * ET0_DIA * dias);
-
-      // Precipitación efectiva de la etapa (75 % de la lluvia cae al perfil)
-      var precBruta = 0;
-      for (var d = 0; d < dias; d++) {
-        var mes = (mesInicio + Math.floor((diaAcum + d) / 30)) % 12;
-        precBruta += PRECIP_MES[mes] / 30;
-      }
-      var precEfec = Math.round(precBruta * ensoAdj * 0.75);
+      var isLast = (i === nEtapas - 1);
+      var etcMm = isLast
+        ? Math.max(0, totalEtcRound - etcAcum)
+        : Math.round((pesosEtc[i] / (sumEtcPeso || 1)) * totalEtcObj);
+      var precEfec = isLast
+        ? Math.max(0, totalPrecRound - precAcum)
+        : Math.round((pesosPrec[i] / (sumPrecPeso || 1)) * totalPrecEfecObj);
+      etcAcum += etcMm;
+      precAcum += precEfec;
 
       var aguaInicio = Math.round(aguaHoy);
       aguaHoy = Math.max(0, Math.min(capMax, aguaHoy + precEfec - etcMm));
-      diaAcum += dias;
 
       etapas.push({
         label:      cult.periodos[i],
-        dias:       dias,
+        dias:       cult.dias[i],
         precEfec:   precEfec,
         etcMm:      etcMm,
         aguaInicio: aguaInicio,
@@ -245,6 +340,7 @@
 
     return { etapas, capMax, wiltingMm, criticalMm, cultNombre };
   }
+  window._ghCalcularEtapas = calcularEtapas;
 
   // ── RENDER DEL GRÁFICO ────────────────────────────────
   window.ghGraficoRender = window.bhGraficoRender = function () {
@@ -320,7 +416,7 @@
           },
           {
             type:            'line',
-            label:           'Capacidad de campo (CC)',
+            label:           '┄ Capacidad de campo (CC)',
             data:            ccLine,
             borderColor:     _darkExec ? 'rgba(78,201,126,.85)' : 'rgba(42,122,74,.75)',
             backgroundColor: 'transparent',
@@ -333,9 +429,9 @@
           },
           {
             type:            'line',
-            label:           'Umbral estrés reversible',
+            label:           '┄ Umbral estrés hídrico',
             data:            criticalLine,
-            borderColor:     'rgba(184,122,32,.70)',
+            borderColor:     _darkExec ? 'rgba(232,184,75,.85)' : 'rgba(184,122,32,.70)',
             backgroundColor: 'transparent',
             borderWidth:     1.8,
             borderDash:      [4,3],
@@ -346,9 +442,9 @@
           },
           {
             type:            'line',
-            label:           'Punto de marchitez permanente (PMP)',
+            label:           '┄ Marchitez (PMP)',
             data:            wiltLine,
-            borderColor:     'rgba(212,82,42,.65)',
+            borderColor:     _darkExec ? 'rgba(240,113,82,.78)' : 'rgba(212,82,42,.65)',
             backgroundColor: 'transparent',
             borderWidth:     1.8,
             borderDash:      [4,3],
@@ -413,6 +509,7 @@
           },
         },
       },
+      plugins: [_ghdBuildRefLabelPlugin(capMax, critical, _darkExec)],
     });
   };
 
@@ -720,12 +817,15 @@
       var labels = [], awcReal = [], awcPronos = [], precData = [], probData = [], criticalData = [];
       var awc = aguaIni, stressDias = 0, totalPrecip = 0, diasReal = 0, awcMin = aguaIni;
 
+      var coefEfecD = _ghdCoefPrecipEfec();
+      var hayPronos = false;
       for (var i = 0; i < dias.length; i++) {
         var d        = dias[i];
+        if (d.esPronos) hayPronos = true;
         var diaN     = Math.round((new Date(d.fecha + 'T12:00:00') - siembraDate) / 86400000);
         var kc       = _ghdKc(cult, diaN);
         var etc      = (d.et0 || 3.5) * kc;
-        var pEfec    = (d.precip || 0) * 0.75;
+        var pEfec    = (d.precip || 0) * coefEfecD;
         var criticalDia = Math.round(capMax * fraccionCritica(cultNombre, d.et0 || 3.5, kc) * 10) / 10;
         awc = Math.min(capMax, Math.max(0, awc + pEfec - etc));
 
@@ -793,21 +893,21 @@
               fill: true, tension: 0.3, spanGaps: false, order: 2,
             },
             {
-              type: 'line', label: 'Capacidad de campo',
+              type: 'line', label: '┄ Capacidad de campo (CC)',
               data: labels.map(function() { return capMax; }),
-              borderColor: _darkExecD ? 'rgba(78,201,126,.78)' : 'rgba(42,122,74,.6)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(78,201,126,.85)' : 'rgba(42,122,74,.65)', borderWidth: 1.8,
               borderDash: [8, 4], pointRadius: 0, fill: false, order: 3,
             },
             {
-              type: 'line', label: 'Umbral estrés reversible',
+              type: 'line', label: '┄ Umbral estrés hídrico',
               data: criticalData,
-              borderColor: _darkExecD ? 'rgba(232,184,75,.78)' : 'rgba(184,122,32,.6)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(232,184,75,.85)' : 'rgba(184,122,32,.65)', borderWidth: 1.8,
               borderDash: [4, 3], pointRadius: 0, fill: false, order: 4,
             },
             {
-              type: 'line', label: 'Punto de marchitez permanente (PMP)',
+              type: 'line', label: '┄ Marchitez (PMP)',
               data: labels.map(function() { return wiltMm; }),
-              borderColor: _darkExecD ? 'rgba(240,113,82,.72)' : 'rgba(201,74,42,.5)', borderWidth: 1.5,
+              borderColor: _darkExecD ? 'rgba(240,113,82,.76)' : 'rgba(201,74,42,.55)', borderWidth: 1.5,
               borderDash: [2, 2], pointRadius: 0, fill: false, order: 5,
             },
           ],
@@ -822,9 +922,8 @@
                 font: { family: "'DM Sans',sans-serif", size: 10 }, color: _darkExecD ? '#EDE0C4' : 'rgba(28,18,8,.72)', padding: 10,
                 usePointStyle: true, pointStyleWidth: 8,
                 filter: function(item) {
-                  return item.text !== 'Capacidad de campo' &&
-                    item.text !== 'Umbral estrés reversible' &&
-                    item.text !== 'Punto de marchitez permanente (PMP)';
+                  if (!hayPronos && item.text === 'Pronóstico (mm)') return false;
+                  return true;
                 },
               },
             },
@@ -884,6 +983,7 @@
             },
           },
         },
+        plugins: [_ghdBuildRefLabelPlugin(capMax, criticalData.length ? criticalData[criticalData.length - 1] : 0, _darkExecD)],
       });
 
     } catch(e) {
