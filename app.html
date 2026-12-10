@@ -470,163 +470,164 @@
   <div class="module-title">Diagnóstico de <em>Siembra</em>
     <span id="mod-lote-badge-siembra" class="am-lote-badge" style="display:none"></span>
   </div>
-  <div class="module-subtitle">Análisis de compactación, humedad y pronóstico del lote seleccionado</div>
+  <div class="module-subtitle">Línea de humedad 0–15 cm · Profundidad vs. fuerza de emergencia · Compactación · Ventana 16 días · Calibrador de sembradora</div>
 
   <div id="siembra-ya-sembrado-card" style="display:none"></div>
 
-  <div class="grid-2">
-    <!-- INPUTS -->
-    <div>
-      <div class="card">
-        <div class="sl">Identificación del lote</div>
-        <div class="grid-3">
-          <div class="fg"><label>Cultivo</label>
-            <select id="s-cultivo">
-              <option>Maíz</option><option selected>Soja</option><option>Girasol</option>
-              <option>Trigo</option><option>Cebada</option><option>Sorgo</option><option>Colza</option>
-            </select>
-          </div>
-          <div class="fg"><label>Tipo de suelo <span id="s-sbadge" style="font-size:.63rem;color:var(--leaf);font-weight:600;text-transform:none;letter-spacing:0"></span></label>
-            <select id="s-suelo">
-              <option>Molisol</option><option>Vertisol</option><option>Alfisol</option><option>Entisol</option><option>Oxisol</option>
-            </select>
-          </div>
-          <div class="fg"><label>Fecha siembra</label>
-            <input type="date" id="s-fecha" style="font-size:.83rem">
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Humedad del suelo por horizonte</div>
-        <div class="fg"><label>3–9 cm — zona superficial (%) <span class="it" title="Volumétrica. Autocompleta con Open-Meteo.">?</span></label>
-          <div class="sw"><input type="range" id="s-h1" min="0" max="50" value="22" oninput="sv('sv-h1',this.value+'%')"><span class="sv" id="sv-h1">22%</span></div>
-        </div>
-        <div class="fg"><label>9–27 cm — zona radicular activa (%) <span class="it" title="Mayor absorción de agua y nutrientes">?</span></label>
-          <div class="sw"><input type="range" id="s-h2" min="0" max="50" value="25" oninput="sv('sv-h2',this.value+'%')"><span class="sv" id="sv-h2">25%</span></div>
-        </div>
-        <div class="fg"><label>27–81 cm — reserva profunda (%)</label>
-          <div class="sw"><input type="range" id="s-h3" min="0" max="50" value="29" oninput="sv('sv-h3',this.value+'%')"><span class="sv" id="sv-h3">29%</span></div>
-        </div>
-        <div class="fg"><label>Prob. lluvia 72h (%)</label>
-          <div class="sw"><input type="range" id="s-lluv" min="0" max="100" value="40" oninput="sv('sv-lluv',this.value+'%')"><span class="sv" id="sv-lluv">40%</span></div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Temperatura y rastrojo</div>
-        <div class="grid-2">
-          <div class="fg"><label>T° suelo 6 cm (°C)</label>
-            <div class="sw"><input type="range" id="s-t6" min="0" max="40" value="18" oninput="sv('sv-t6',this.value+'°')"><span class="sv" id="sv-t6">18°</span></div>
-          </div>
-          <div class="fg"><label>T° suelo 18 cm (°C)</label>
-            <div class="sw"><input type="range" id="s-t18" min="0" max="40" value="17" oninput="sv('sv-t18',this.value+'°')"><span class="sv" id="sv-t18">17°</span></div>
-          </div>
-        </div>
-        <div class="fg"><label>Rastrojo en superficie</label>
-          <select id="s-rast"><option value="no">Sin rastrojo</option><option value="si">Con rastrojo (~1.5°C menos)</option></select>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Estrés hídrico atmosférico</div>
-        <div class="grid-2">
-          <div class="fg"><label>ET₀ (mm/día) <span class="it" title="Evapotranspiración FAO-56. Open-Meteo lo calcula.">?</span></label>
-            <div class="sw"><input type="range" id="s-et0" min="0" max="12" step="0.1" value="4.0" oninput="sv('sv-et0',parseFloat(this.value).toFixed(1)+' mm')"><span class="sv" id="sv-et0">4.0 mm</span></div>
-          </div>
-          <div class="fg"><label>VPD (kPa) <span class="it" title="&lt;0.4 sin estrés · 0.4-1.6 normal · &gt;1.6 alto estrés">?</span></label>
-            <div class="sw"><input type="range" id="s-vpd" min="0" max="4" step="0.05" value="1.0" oninput="sv('sv-vpd',parseFloat(this.value).toFixed(2)+' kPa')"><span class="sv" id="sv-vpd">1.00 kPa</span></div>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Condiciones operativas</div>
-        <div class="grid-2">
-          <div class="fg"><label>Viento (km/h)</label>
-            <div class="sw"><input type="range" id="s-viento" min="0" max="60" value="12" oninput="sv('sv-viento',this.value+' km/h')"><span class="sv" id="sv-viento">12 km/h</span></div>
-          </div>
-          <div class="fg"><label>Tránsito reciente de maquinaria <span class="it" title="Afecta el riesgo de compactación calculado">?</span></label>
-            <select id="s-trafico">
-              <option value="0">Sin tránsito reciente</option>
-              <option value="1">Maquinaria liviana (cosechadora pequeña, tractor)</option>
-              <option value="2">Maquinaria pesada (cosechadora grande, camión)</option>
-              <option value="3">Tránsito intensivo o repetido</option>
-            </select>
-          </div>
-        </div>
-        <!-- Compactación: ahora calculada automáticamente, pero editable -->
-        <div style="background:rgba(74,140,92,.05);border-radius:10px;padding:.9rem;border:1px solid rgba(74,140,92,.15);margin-top:.5rem">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem">
-            <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--leaf)">🔬 Compactación</div>
-            <div id="compact-source" style="font-size:.65rem;color:rgba(74,46,26,.45)">ajuste manual</div>
-          </div>
-          <div class="fg" style="margin-bottom:.5rem">
-            <label>Resistencia penetrómetro (MPa) <span class="it" title="Se calcula automáticamente con datos de SoilGrids + Open-Meteo. Podés ajustarlo si tenés medición propia.">?</span></label>
-            <div class="sw"><input type="range" id="s-compact" min="0" max="5" step="0.1" value="1.5" oninput="sv('sv-compact',parseFloat(this.value).toFixed(1)+' MPa');$('compact-source').textContent='ajustado manualmente'"><span class="sv" id="sv-compact">1.5 MPa</span></div>
-          </div>
-          <div id="compact-calc-info" style="font-size:.75rem;color:rgba(74,46,26,.55);line-height:1.5">
-            Ingresá las coordenadas para calcular automáticamente con SoilGrids + Open-Meteo
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <button class="btn btn-p btn-full btn-lg" onclick="if(typeof calcSiembra==='function')calcSiembra();else alert('Cargando... intentá de nuevo en un segundo')">🔍 Analizar condiciones de siembra</button>
+  <!-- BARRA SUPERIOR DE CONTEXTO EDITABLE (recalcula al vuelo) -->
+  <div class="card s-context-bar">
+    <div class="s-ctx-grid">
+      <div class="fg"><label>Cultivo</label>
+        <select id="s-cultivo" onchange="if(typeof calcSiembra==='function')calcSiembra()">
+          <option>Maíz</option><option selected>Soja</option><option>Girasol</option>
+          <option>Trigo</option><option>Cebada</option><option>Sorgo</option><option>Colza</option>
+        </select>
       </div>
-    </div>
-
-    <!-- RESULTADOS -->
-    <div>
-      <div class="card">
-        <div class="card-title">📊 Diagnóstico del lote</div>
-        <div id="s-ph" style="text-align:center;padding:3rem 1rem;color:rgba(74,46,26,.4)">
-          <div style="font-size:3rem;margin-bottom:1rem">🌾</div>
-          <div style="font-size:.88rem">Ingresá coordenadas para datos reales<br>o ajustá los sliders manualmente y presioná<br><strong>Analizar condiciones</strong></div>
-        </div>
-        <div id="s-res" class="hidden">
-          <div id="s-banner"></div>
-          <div id="s-linea-humedad" class="s-linea-box"></div>
-          <div class="rg" id="s-kpis"></div>
-          <div style="margin-top:1.1rem"><div class="sl">Variables clave</div><div id="s-inds"></div></div>
-          <div style="margin-top:.8rem"><div class="sl">Recomendaciones técnicas</div><div id="s-recs"></div></div>
-          <div id="s-registrar-btn"></div>
-        </div>
+      <div class="fg"><label>Suelo <span id="s-sbadge" style="font-size:.63rem;color:#8EE8A8;font-weight:600;text-transform:none;letter-spacing:0"></span></label>
+        <select id="s-suelo" onchange="if(typeof calcSiembra==='function')calcSiembra()">
+          <option>Molisol</option><option>Vertisol</option><option>Alfisol</option><option>Entisol</option><option>Oxisol</option>
+        </select>
       </div>
-
-      <div class="card gap-top hidden" id="pron-card">
-        <div class="card-title">📅 Pronóstico Extendido 16 días — datos reales Open-Meteo
-          <span style="font-size:.68rem;font-weight:400;color:rgba(74,46,26,.4);margin-left:auto">por coordenada del lote</span>
-        </div>
-        <div id="pron-tabla"></div>
+      <div class="fg"><label>Fecha siembra</label>
+        <input type="date" id="s-fecha" onchange="if(typeof calcSiembra==='function')calcSiembra()">
       </div>
-
-      <!-- NASA POWER: CONTEXTO CLIMÁTICO HISTÓRICO -->
-      <div class="card gap-top hidden" id="nasa-card">
-        <div class="card-title" style="color:#2A5A8C">
-          🚀 Contexto climático histórico — NASA POWER
-          <span style="font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4);margin-left:auto">30 años ERA5 · por coordenada</span>
-        </div>
-        <div id="nasa-contenido"></div>
+      <div class="fg"><label>Rastrojo</label>
+        <select id="s-rast" onchange="if(typeof calcSiembra==='function')calcSiembra()">
+          <option value="no">Sin rastrojo</option>
+          <option value="si">Con rastrojo (−1.5 °C)</option>
+        </select>
       </div>
-
-      <!-- SOILGRIDS: PROPIEDADES REALES DEL SUELO -->
-      <div class="card gap-top hidden" id="sg-card">
-        <div class="card-title" style="color:#7A4A10">
-          🌍 Propiedades reales del suelo — SoilGrids ISRIC
-          <span style="font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4);margin-left:auto">250 m · 6 profundidades · CC BY 4.0</span>
-        </div>
-        <div id="sg-contenido"></div>
+      <div class="fg"><label>Tránsito reciente</label>
+        <select id="s-trafico" onchange="if(typeof calcSiembra==='function')calcSiembra()">
+          <option value="0">Sin tránsito</option>
+          <option value="1">Maq. liviana</option>
+          <option value="2">Maq. pesada</option>
+          <option value="3">Tránsito intensivo</option>
+        </select>
       </div>
-
-      <!-- RIESGO DE COMPACTACIÓN -->
-      <div class="card gap-top hidden" id="compact-card">
-        <div class="card-title" style="color:#7A1A0A">
-          🚜 Riesgo de Compactación — Modelo AgroMotor
-          <span style="font-size:.67rem;font-weight:400;color:rgba(74,46,26,.4);margin-left:auto">Índice S · PTF · SoilGrids + Open-Meteo</span>
-        </div>
-        <div id="compact-contenido"></div>
+      <div class="fg s-ctx-act">
+        <label>&nbsp;</label>
+        <button type="button" class="btn btn-p btn-full" onclick="if(typeof buscarAPI==='function')buscarAPI();else if(typeof calcSiembra==='function')calcSiembra()">🔄 Actualizar clima</button>
       </div>
     </div>
   </div>
 
-  <!-- CALIBRADOR DE SIEMBRA Y SEMBRADORA (full-width, sincronizado con Cultivares y Maquinaria) -->
+  <!-- HERO EJECUTIVO FULL-WIDTH: SEMÁFORO + LÍNEA DE HUMEDAD SVG + RECOMENDACIONES -->
+  <div class="card gap-top">
+    <div class="card-title">📊 Diagnóstico de Cama de Siembra y Profundidad</div>
+    <div id="s-ph" class="bh-loading-txt">
+      ⟳ Analizando humedad superficial, temperatura y compactación del lote…
+    </div>
+    <div id="s-res" class="hidden">
+      <div id="s-banner"></div>
+      <div id="s-linea-humedad" class="s-linea-box"></div>
+      <div class="rg bh-kpis-grid" id="s-kpis"></div>
+      <div class="grid-2" style="margin-top:.95rem;align-items:start">
+        <div>
+          <div class="sl" style="margin-top:0">Variables clave</div>
+          <div id="s-inds"></div>
+        </div>
+        <div>
+          <div class="sl" style="margin-top:0">Recomendaciones técnicas y guardrails de surco</div>
+          <div id="s-recs"></div>
+        </div>
+      </div>
+      <div id="s-registrar-btn"></div>
+    </div>
+  </div>
+
+  <!-- FILA 2 BALANCEADA: PRONÓSTICO VENTANA 16 DÍAS + COMPACTACIÓN -->
+  <div class="grid-2 gap-top" style="align-items:start">
+    <div class="card hidden" id="pron-card">
+      <div class="card-title" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <span>📅 Ventana de Siembra — Próximos 16 días</span>
+        <span class="bh-chart-badge" style="margin-left:auto">Open-Meteo real</span>
+      </div>
+      <div id="pron-tabla"></div>
+    </div>
+
+    <div class="card hidden" id="compact-card">
+      <div class="card-title" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <span>🚜 Riesgo de Compactación</span>
+        <span class="bh-chart-badge" style="margin-left:auto">Índice S · PTF</span>
+      </div>
+      <div id="compact-contenido"></div>
+    </div>
+  </div>
+
+  <!-- FILA 3 FULL-WIDTH: CALIBRADOR DE SIEMBRA Y SEMBRADORA -->
   <div id="s-calibrador-siembra" class="card gap-top"></div>
+
+  <!-- FILA 4 COLAPSABLE: AJUSTE MANUAL DE SENSORES (BARRENO / PENETRÓMETRO) -->
+  <details class="nc-met-details gap-top" id="s-ajuste-manual">
+    <summary>🎛️ Ajuste manual o simulación de sensores (barreno, T° suelo, penetrómetro)</summary>
+    <div class="s-sliders-panel">
+      <div class="grid-2">
+        <div>
+          <div class="sl" style="margin-top:0">Humedad del suelo por horizonte (% vol.)</div>
+          <div class="fg"><label>3–9 cm — zona superficial (%)</label>
+            <div class="sw"><input type="range" id="s-h1" min="0" max="50" value="22" oninput="sv('sv-h1',this.value+'%');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-h1">22%</span></div>
+          </div>
+          <div class="fg"><label>9–27 cm — zona radicular activa (%)</label>
+            <div class="sw"><input type="range" id="s-h2" min="0" max="50" value="25" oninput="sv('sv-h2',this.value+'%');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-h2">25%</span></div>
+          </div>
+          <div class="fg"><label>27–81 cm — reserva profunda (%)</label>
+            <div class="sw"><input type="range" id="s-h3" min="0" max="50" value="29" oninput="sv('sv-h3',this.value+'%');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-h3">29%</span></div>
+          </div>
+          <div class="fg"><label>Prob. lluvia 72h (%)</label>
+            <div class="sw"><input type="range" id="s-lluv" min="0" max="100" value="40" oninput="sv('sv-lluv',this.value+'%');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-lluv">40%</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="sl" style="margin-top:0">Temperatura, atmósfera y penetrómetro</div>
+          <div class="grid-2">
+            <div class="fg"><label>T° suelo 6 cm (°C)</label>
+              <div class="sw"><input type="range" id="s-t6" min="0" max="40" value="18" oninput="sv('sv-t6',this.value+'°');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-t6">18°</span></div>
+            </div>
+            <div class="fg"><label>T° suelo 18 cm (°C)</label>
+              <div class="sw"><input type="range" id="s-t18" min="0" max="40" value="17" oninput="sv('sv-t18',this.value+'°');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-t18">17°</span></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="fg"><label>ET₀ (mm/día)</label>
+              <div class="sw"><input type="range" id="s-et0" min="0" max="12" step="0.1" value="4.0" oninput="sv('sv-et0',parseFloat(this.value).toFixed(1)+' mm');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-et0">4.0 mm</span></div>
+            </div>
+            <div class="fg"><label>VPD (kPa)</label>
+              <div class="sw"><input type="range" id="s-vpd" min="0" max="4" step="0.05" value="1.0" oninput="sv('sv-vpd',parseFloat(this.value).toFixed(2)+' kPa');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-vpd">1.00 kPa</span></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="fg"><label>Viento (km/h)</label>
+              <div class="sw"><input type="range" id="s-viento" min="0" max="60" value="12" oninput="sv('sv-viento',this.value+' km/h');if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-viento">12 km/h</span></div>
+            </div>
+            <div class="fg"><label>Penetrómetro (MPa) <span id="compact-source" style="font-size:.63rem;opacity:.6">auto</span></label>
+              <div class="sw"><input type="range" id="s-compact" min="0" max="5" step="0.1" value="1.5" oninput="sv('sv-compact',parseFloat(this.value).toFixed(1)+' MPa');$('compact-source').textContent='manual';if(typeof calcSiembra==='function')calcSiembra()"><span class="sv" id="sv-compact">1.5 MPa</span></div>
+            </div>
+          </div>
+          <div id="compact-calc-info" style="font-size:.71rem;color:rgba(237,224,196,.62);line-height:1.45"></div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-p" style="margin-top:.7rem" onclick="if(typeof calcSiembra==='function')calcSiembra()">🔍 Recalcular diagnóstico con valores manuales</button>
+    </div>
+  </details>
+
+  <!-- FILA 5 COLAPSABLE: CLIMATOLOGÍA HISTÓRICA NASA POWER Y REFERENCIA SOILGRIDS -->
+  <details class="nc-met-details gap-top" id="s-soporte-historico">
+    <summary>🚀 Climatología histórica NASA POWER (30 años) y referencia edáfica SoilGrids</summary>
+    <div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.85rem">
+      <div class="card hidden" id="nasa-card">
+        <div class="card-title">🚀 Contexto climático histórico — NASA POWER (30 años)</div>
+        <div id="nasa-contenido"></div>
+      </div>
+      <div class="card hidden" id="sg-card">
+        <div class="card-title" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <span>🌍 Referencia SoilGrids ISRIC</span>
+          <button type="button" class="btn btn-s" style="margin-left:auto;font-size:.72rem;padding:.24rem .65rem" onclick="if(typeof dlAbrirModulo==='function')dlAbrirModulo('suelo');else if(typeof switchMod==='function')switchMod('suelo')">🌍 Abrir módulo Suelo completo →</button>
+        </div>
+        <div id="sg-contenido"></div>
+      </div>
+    </div>
+  </details>
 
   <!-- GESTIÓN DE SIEMBRA EN CURSO (full-width, solo si fase en-curso) -->
   <div id="siembra-curso" class="hidden"></div>
@@ -5333,7 +5334,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=252"></script>
+<script src="js/config.js?v=253"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

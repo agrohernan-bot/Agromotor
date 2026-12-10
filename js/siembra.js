@@ -7,6 +7,17 @@
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
+  function _normCultSiembra(raw) {
+    var clean = String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    var mapa = { maiz:'Maíz', soja:'Soja', girasol:'Girasol', trigo:'Trigo', cebada:'Cebada', sorgo:'Sorgo', colza:'Colza' };
+    if (mapa[clean]) return mapa[clean];
+    var keys = Object.keys(mapa);
+    for (var i = 0; i < keys.length; i++) {
+      if (clean && clean.indexOf(keys[i]) !== -1) return mapa[keys[i]];
+    }
+    return 'Soja';
+  }
+
   async function buscarAPI(){
     const[lat,lon]=parsCoord(gv('s-coord'));
     if(lat===null){alert('Formato no reconocido.\nEjemplos:\n• 33°23\'42.55"S 60°11\'29.87"W\n• -33.395, -60.192');return}
@@ -191,6 +202,7 @@
       $('api-info').classList.remove('hidden');
 
       renderPron(dias,fselStr);
+      try{ calcSiembra(); }catch(_){}
       try{ renderGestionSiembra(); }catch(_){}
       const avisoFechaApi=fechaFueraRango?' con fecha actual (la fecha elegida queda fuera del pronóstico disponible)':'';
       setStatus('Actualizado: Open-Meteo'+avisoFechaApi+' - consultando NASA POWER (historico 30 anos)...',true);
@@ -251,6 +263,7 @@
           `Índice S: ${calcCompSG.indiceS.toFixed(3)} · DA: ${datosInternos.da?.toFixed(2)||'—'} g/cm³ · Arcilla: ${datosInternos.clay?.toFixed(0)||'—'}% · MO: ${calcCompSG.mo?.toFixed(1)||'—'}%`;
         renderCompactacion(calcCompSG, datosInternos);
       }
+      try{ calcSiembra(); }catch(_){}
       if (typeof window.amEnsoUpdateMacroCard === 'function') {
         window.amEnsoUpdateMacroCard();
       }
@@ -289,10 +302,10 @@
         else if(!wOk){est='⚠️ Viento';ch='warn-chip'}
         else{est='⚠️ Humedad';ch='warn-chip'}
       }
-      const ec=d.et0d!=null?(d.et0d>6?'color:#C94A2A':d.et0d>4?'color:#B87A20':'color:#2A7A4A'):'';
-      const wc=d.windMax!=null?(d.windMax>25?'color:#C94A2A':d.windMax>15?'color:#B87A20':''):'';
+      const ec=d.et0d!=null?(d.et0d>6?'color:#F07152':d.et0d>4?'color:#E8B84B':'color:#6EE09A'):'';
+      const wc=d.windMax!=null?(d.windMax>25?'color:#F07152':d.windMax>15?'color:#E8B84B':''):'';
       return`<div class="pr ${esR?'today':''}">
-        <div><span style="font-size:.65rem;color:rgba(74,46,26,.4)">${lbl}</span><br>${d.fecha.slice(5).replace('-','/')}</div>
+        <div><span class="pr-day-lbl">${lbl}</span><br>${d.fecha.slice(5).replace('-','/')}</div>
         <div class="mn">${d.st6!=null?d.st6.toFixed(1)+'°':'—'}</div>
         <div class="mn">${d.sm39!=null?d.sm39.toFixed(1)+'%':'—'}</div>
         <div class="mn" style="${ec}">${d.et0d!=null?d.et0d.toFixed(1):'—'}</div>
@@ -308,7 +321,15 @@
 
   // ── DIAGNÓSTICO SIEMBRA ──
   function calcSiembra(){
-    const cult=gv('s-cultivo'),suelo=gv('s-suelo');
+    const loteActS = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const ctxCampS = loteActS && typeof window.amGetContextoCampania === 'function'
+      ? window.amGetContextoCampania(loteActS, { grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' })
+      : null;
+    const rawCult = gv('s-cultivo') || (ctxCampS && ctxCampS.cultivoLabel) || (loteActS && loteActS.data && loteActS.data.cultivo) || 'Soja';
+    const cult = _normCultSiembra(rawCult);
+    if ($('s-cultivo') && $('s-cultivo').value !== cult) $('s-cultivo').value = cult;
+    const rawSuelo = gv('s-suelo') || (ctxCampS && ctxCampS.suelo) || 'Molisol';
+    const suelo = DB.suelo[rawSuelo] ? rawSuelo : 'Molisol';
     const h1=+gv('s-h1'),h2=+gv('s-h2'),h3=+gv('s-h3');
     const lluv=+gv('s-lluv'),t6=+gv('s-t6'),t18=+gv('s-t18');
     const rast=gv('s-rast')==='si',comp=+gv('s-compact');

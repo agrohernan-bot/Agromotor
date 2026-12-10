@@ -2280,7 +2280,24 @@ test('Maquinaria v2 + Siembra v2 (v253): #mod-maquinaria restaurado, Linea de Hu
   const spHtml = ctx.spRender(lote, 'verano');
   assert.ok(spHtml.includes('100% en ventana'), 'Maíz tardío/2ª el 17/12 en NEA debe mostrar 100% en ventana');
 
-  // 5. Planificación incluye Condiciones de siembra y estado vivo de Maquinaria
+  // 5. Planificación incluye Condiciones de siembra y estado vivo de Maquinaria + Siembra v3 (Maiz sin tilde revela #s-res + SVG)
   const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
   assert.ok(dlSrc.includes("mod: 'siembra'") && dlSrc.includes("modKey === 'maquinaria'"));
+  getEl('s-cultivo').value = 'Maiz';
+  getEl('s-suelo').value = 'Molisol';
+  getEl('s-h1').value = '22';
+  getEl('s-h2').value = '25';
+  getEl('s-h3').value = '28';
+  getEl('s-t6').value = '20';
+  getEl('s-t18').value = '19';
+  getEl('s-et0').value = '4.2';
+  getEl('s-vpd').value = '1.1';
+  getEl('s-viento').value = '10';
+  getEl('s-compact').value = '1.5';
+  getEl('s-res').classList.add('hidden');
+  ctx.calcSiembra();
+  assert.equal(getEl('s-cultivo').value, 'Maíz', 'calcSiembra debe normalizar Maiz sin tilde a Maíz');
+  assert.equal(getEl('s-res').classList.contains('hidden'), false, 'calcSiembra debe mostrar #s-res automáticamente');
+  assert.ok(getEl('s-linea-humedad').innerHTML.includes('<svg'), 'calcSiembra debe renderizar el perfil SVG 0-15 cm');
+  assert.ok(htmlSrc.includes('id="s-ajuste-manual"') && htmlSrc.includes('id="s-soporte-historico"'), 'Sliders manuales y tablas históricas deben ir en details colapsables');
 });
