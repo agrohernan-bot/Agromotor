@@ -168,6 +168,7 @@
         };
         if(dRef.st6!=null)setR('s-t6',dRef.st6);
         if(dRef.st18!=null)setR('s-t18',dRef.st18);
+        var _sm1Raw = dRef.sm39;
         var _sm1 = dRef.sm39, _sm2 = dRef.sm927, _sm3 = dRef.sm2781;
         if (typeof window.amReconcileOpenMeteoForLote === 'function' && (_sm1 != null || _sm2 != null || _sm3 != null)) {
           var _recSm = window.amReconcileOpenMeteoForLote({
@@ -180,6 +181,14 @@
             if (_recSm.current.soil_moisture_9_to_27cm != null) _sm2 = _recSm.current.soil_moisture_9_to_27cm * 100;
             if (_recSm.current.soil_moisture_27_to_81cm != null) _sm3 = _recSm.current.soil_moisture_27_to_81cm * 100;
           }
+        }
+        window._siembraSm1Delta = (_sm1 != null && _sm1Raw != null) ? (_sm1 - _sm1Raw) : 0;
+        if (window._siembraCapas && _sm1 != null) {
+          var _dlt = window._siembraSm1Delta;
+          window._siembraCapas.sm39 = _sm1;
+          if (window._siembraCapas.sm01 != null) window._siembraCapas.sm01 = Math.max(0, Math.min(50, window._siembraCapas.sm01 + _dlt * 0.7));
+          if (window._siembraCapas.sm13 != null) window._siembraCapas.sm13 = Math.max(0, Math.min(50, window._siembraCapas.sm13 + _dlt * 0.85));
+          if (_sm2 != null) window._siembraCapas.sm927 = _sm2;
         }
         if(_sm1!=null)setR('s-h1',Math.min(50,_sm1));
         if(_sm2!=null)setR('s-h2',Math.min(50,_sm2));
@@ -280,12 +289,13 @@
 
   // ── PRONÓSTICO ──
   function renderPron(dias,fRef){
-    const cult=gv('s-cultivo'),suelo=gv('s-suelo');
+    const cult=_normCultSiembra(gv('s-cultivo')),suelo=DB.suelo[gv('s-suelo')]?gv('s-suelo'):'Molisol';
     const tMinC=DB.tMin[cult]||10,hRef=DB.hum[suelo]?.[cult];
     const hoy=new Date().toISOString().split('T')[0];
+    const smDelta = Number(window._siembraSm1Delta) || 0;
     const dias17=dias.filter(d=>{const df=(new Date(d.fecha+'T12:00')-new Date(fRef+'T12:00'))/86400e3;return df>=-2&&df<=16});
 
-    const hdr=`<div class="pr hdr">
+    const hdr=`<div class="pr hdr pr-hdr">
       <div>Fecha</div><div class="mn">T°sue.</div><div class="mn">Hum%</div>
       <div class="mn">ET₀</div><div class="mn">Viento</div><div class="mn">Lluv%</div><div>Estado</div>
     </div>`;
@@ -293,9 +303,10 @@
     const rows=dias17.map(d=>{
       const esR=d.fecha===fRef,diff=Math.round((new Date(d.fecha+'T12:00')-new Date(fRef+'T12:00'))/86400e3);
       const lbl=esR?'📌 Siembra':d.fecha===hoy?'Hoy':diff>0?`+${diff}d`:`${diff}d`;
+      const smAdj = d.sm39 != null ? Math.max(0, Math.min(50, d.sm39 + smDelta)) : null;
       let est='—',ch='';
-      if(d.st6!=null&&d.sm39!=null){
-        const hOk=hRef?d.sm39>=hRef.n&&d.sm39<=hRef.x:true,tOk=d.st6>=tMinC,wOk=!d.windMax||d.windMax<25;
+      if(d.st6!=null&&smAdj!=null){
+        const hOk=hRef?smAdj>=hRef.n&&smAdj<=hRef.x:true,tOk=d.st6>=tMinC,wOk=!d.windMax||d.windMax<25;
         if(hOk&&tOk&&wOk){est='✅ Apto';ch='ok-chip'}
         else if(!tOk&&!hOk){est='🚫 T°+H°';ch='danger-chip'}
         else if(!tOk){est='⚠️ T° baja';ch='warn-chip'}
@@ -307,7 +318,7 @@
       return`<div class="pr ${esR?'today':''}">
         <div><span class="pr-day-lbl">${lbl}</span><br>${d.fecha.slice(5).replace('-','/')}</div>
         <div class="mn">${d.st6!=null?d.st6.toFixed(1)+'°':'—'}</div>
-        <div class="mn">${d.sm39!=null?d.sm39.toFixed(1)+'%':'—'}</div>
+        <div class="mn">${smAdj!=null?smAdj.toFixed(1)+'%':'—'}</div>
         <div class="mn" style="${ec}">${d.et0d!=null?d.et0d.toFixed(1):'—'}</div>
         <div class="mn" style="${wc}">${d.windMax!=null?d.windMax.toFixed(0):'—'}</div>
         <div class="mn">${d.precP!=null?d.precP+'%':'—'}</div>
@@ -467,34 +478,39 @@
       }
     }catch(_){}
 
-    // ÉPOCA DE SIEMBRA — verificar ventana antes de mostrar el diagnóstico
+    // ÉPOCA DE SIEMBRA — usa amEvaluarModalidadFecha con lat+lon y antecesor (reconoce 2ª época / Maíz tardío)
     let epocaHtml = '';
     try {
       const fechaSb = gv('s-fecha');
-      const coordSb = parsCoord(gv('s-coord'));
-      const latSb   = coordSb[0] !== null ? coordSb[0] : null;
-      const zonaSb  = (typeof window.detectarZona === 'function') ? window.detectarZona(latSb) : null;
-      if (fechaSb && zonaSb && typeof window.calcScoreFecha === 'function') {
-        const ep = window.calcScoreFecha(cult, zonaSb, fechaSb);
-        if (ep.pts === 0) {
-          epocaHtml = `<div style="background:#7A1A0A;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.9rem;display:flex;align-items:flex-start;gap:.8rem">
-            <span style="font-size:1.6rem;line-height:1">⏰</span>
-            <div>
-              <div style="font-family:'DM Serif Display',serif;font-size:1.05rem;color:white;font-weight:700">FUERA DE ÉPOCA DE SIEMBRA</div>
-              <div style="font-size:.74rem;color:rgba(255,255,255,.8);margin-top:.25rem">${cult} · ${ep.label} · Revisá el calendario de siembra para tu zona antes de sembrar.</div>
-            </div>
-          </div>`;
-        } else if (ep.pts < 18) {
-          const epTitulo = ep.label.toLowerCase().includes('temprana') ? 'FECHA TEMPRANA — Riesgo leve'
-                         : ep.label.toLowerCase().includes('tard')     ? 'FECHA TARDÍA — Menor potencial'
-                         : 'FECHA FUERA DE VENTANA ÓPTIMA';
-          epocaHtml = `<div style="background:#7A4A10;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.9rem;display:flex;align-items:flex-start;gap:.8rem">
-            <span style="font-size:1.6rem;line-height:1">⚠️</span>
-            <div>
-              <div style="font-family:'DM Serif Display',serif;font-size:1.05rem;color:white;font-weight:700">${epTitulo}</div>
-              <div style="font-size:.74rem;color:rgba(255,255,255,.8);margin-top:.25rem">${cult} · ${ep.label} · El diagnóstico aplica igual si decidís sembrar.</div>
-            </div>
-          </div>`;
+      const rawCoordSb = gv('s-coord') || (loteActS && loteActS.data && loteActS.data.coord) || '';
+      const coordSb = typeof parsCoord === 'function' ? parsCoord(rawCoordSb) : [null, null];
+      const latSb = coordSb[0], lonSb = coordSb[1];
+      let zonaSb = null;
+      if (latSb != null && lonSb != null) {
+        if (lonSb > -60.5 && latSb >= -34.0 && latSb <= -25.0) zonaSb = 'nea';
+        else if (latSb > -29.0 && lonSb <= -60.5) zonaSb = 'noa';
+        else if (lonSb <= -63.5 && latSb < -29.0 && latSb >= -38.5) zonaSb = 'semiarida';
+        else if (latSb < -35.5) zonaSb = 'pampeana_sur';
+        else zonaSb = 'pampeana_norte';
+      } else if (typeof window.detectarZona === 'function') {
+        zonaSb = window.detectarZona(latSb, lonSb);
+      }
+      const antSb = (loteActS && loteActS.data && loteActS.data.antecesor) || '';
+      const esPostFinaSb = /^(trigo|cebada|colza)$/i.test(String(antSb).trim())
+        || !!(loteActS && loteActS.data && loteActS.data.planificacionSiembra && loteActS.data.planificacionSiembra.invierno && loteActS.data.planificacionSiembra.invierno.cultivo && loteActS.data.planificacionSiembra.invierno.cultivo !== 'ninguno');
+      if (fechaSb && zonaSb && typeof window.amEvaluarModalidadFecha === 'function') {
+        const modSb = window.amEvaluarModalidadFecha(cult, zonaSb, fechaSb, esPostFinaSb, 'actual');
+        if (modSb && modSb.cerrada) {
+          epocaHtml = `<div class="alert danger" style="margin-bottom:.85rem"><span class="ai">⏰</span><div class="ac">
+            <strong>Fuera de ventana de siembra (${esc(cult)})</strong> — ${esc(modSb.notaAgro || 'Revisá el calendario para tu zona.')}
+          </div></div>`;
+        } else if (modSb && modSb.clase && modSb.clase !== 'primera') {
+          const icoMod = modSb.alertaChicharrita ? '🦟' : '📅';
+          const toneMod = modSb.clase === 'muy-tardia' ? 'warn' : 'info';
+          const extraChich = (modSb.alertaChicharrita && !/chicharrita/i.test(modSb.notaAgro || '')) ? ' · Priorizar híbridos tolerantes a Spiroplasma/Chicharrita.' : '';
+          epocaHtml = `<div class="alert ${toneMod}" style="margin-bottom:.85rem"><span class="ai">${icoMod}</span><div class="ac">
+            <strong>Modalidad activa: ${esc(modSb.badge || modSb.modalidad)}</strong> — ${esc(modSb.notaAgro || '')}${extraChich}
+          </div></div>`;
         }
       }
     } catch(_) {}
@@ -509,50 +525,6 @@
         <div style="font-size:.74rem;color:rgba(255,255,255,.65);margin-top:.2rem">${cult} · ${suelo} · Score: ${sg}/100${gddTxt}</div>
       </div>
     </div>`;
-
-    $('s-kpis').innerHTML=`
-      <div class="kc ${sg<50?'danger':sg<75?'warn':''}"><div class="kl">Score global</div><div class="kv">${sg}</div><div class="ku">/ 100</div></div>
-      <div class="kc ${eE==='r'?'danger':eE==='a'?'warn':''}"><div class="kl">Autonomía sin estrés</div><div class="kv">${diasRLabel}</div><div class="ku">días · ETc + pronóstico</div></div>
-      <div class="kc ${eV==='r'?'danger':eV==='a'?'warn':''}"><div class="kl">VPD</div><div class="kv">${vpd.toFixed(1)}</div><div class="ku">kPa</div></div>
-      <div class="kc ${eW==='r'?'danger':eW==='a'?'warn':''}"><div class="kl">Viento</div><div class="kv">${viento}</div><div class="ku">km/h</div></div>
-      <div class="kc neutral"><div class="kl">Agua útil</div><div class="kv">${auMm.toFixed(0)}</div><div class="ku">mm perfil</div></div>
-      ${perfilAgua?`<div class="kc neutral"><div class="kl">Humedad volumétrica</div><div class="kv">${(perfilAgua.thetaVolumetrica*100).toFixed(1)}</div><div class="ku">% vol · Open-Meteo</div></div>`:''}
-      ${perfilAgua?`<div class="kc ${perfilAgua.estado==='estres'||perfilAgua.estado==='pmp'?'warn':'neutral'}"><div class="kl">Disponibilidad útil</div><div class="kv">${perfilAgua.pct.toFixed(0)}</div><div class="ku">% · estrés &lt;${perfilAgua.pctCritico.toFixed(0)}%</div></div>`:''}
-      <div class="kc blue"><div class="kl">Prof. rec.</div><div class="kv">${prof[1]}</div><div class="ku">cm</div></div>`;
-
-    const inds=[
-      {l:'Humedad zona activa (3-9 cm)',s:sH,e:eH,v:`${h1}%`,r:`${hRef.n}-${hRef.x}%`},
-      {l:'Temperatura suelo (6 cm)',s:sT,e:eT,v:`${tEf.toFixed(1)}°C`,r:`≥${tMin}°C`},
-      {l:'Autonomía hídrica',s:sE,e:eE,v:`${diasRLabel} días`,r:'hasta inicio de estrés'},
-      {l:'VPD atmosférico',s:sV,e:eV,v:`${vpd.toFixed(2)} kPa`,r:'0.4–1.6 kPa'},
-      {l:'Compactación',s:sC,e:eC,v:`${comp} MPa`,r:'<2.0 MPa'},
-      {l:'Viento operativo',s:sW,e:eW,v:`${viento} km/h`,r:'<20 km/h'},
-    ];
-    $('s-inds').innerHTML=inds.map(x=>`
-      <div style="margin-bottom:.8rem">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.22rem">
-          <div style="font-size:.79rem;font-weight:600;color:var(--earth)">${x.l}</div>
-          <div class="sema ${x.e}"><div class="sema-dot"></div>${x.v} · ${x.r}</div>
-        </div>
-        <div class="pb"><div class="pf ${x.s<50?'danger':x.s<70?'warn':''}" style="width:${x.s}%"></div></div>
-      </div>`).join('');
-
-    const tipos={v:'ok',a:'warn',r:'danger'};
-    const iconos={v:'✅',a:'⚠️',r:'🚫'};
-    const msgs=[[mH,eH],[mT,eT],[mE,eE],[mV,eV],[mC,eC],[mW,eW]];
-    let surcoHtml = '';
-    try {
-      const loteSurco = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
-      const planSurco = loteSurco && loteSurco.data ? loteSurco.data.nutricionPlan : null;
-      if (planSurco && window.AM && window.AM.surcoGuardrails) {
-        const surcoEval = planSurco.surcoGuardrails || window.AM.surcoGuardrails.evaluateNutritionPlan(planSurco, { modulo: 'siembra' });
-        if (surcoEval && surcoEval.alerts && surcoEval.alerts.length) {
-          surcoHtml = window.AM.surcoGuardrails.renderAlerts(surcoEval.alerts, { compact: true });
-        }
-      }
-    } catch(_) {}
-    $('s-recs').innerHTML=msgs.map(([m,e])=>`<div class="alert ${tipos[e]}"><span class="ai">${iconos[e]}</span><div class="ac">${m}</div></div>`).join('')+surcoHtml+
-      `<div class="alert info"><span class="ai">📏</span><div class="ac"><strong>Profundidad de siembra:</strong> ${profRec} para ${cult} en ${suelo}</div></div>`;
 
     // ── Perfil 0-15 cm: Línea de Humedad vs Fuerza de Emergencia (SVG) ──
     let lineaRes = null;
@@ -572,6 +544,50 @@
         window.siembraRenderCalibrador();
       }
     } catch(_) {}
+
+    const profKpiVal = lineaRes ? lineaRes.profRecCm.toFixed(1) : String(prof[1]);
+    $('s-kpis').innerHTML=`
+      <div class="kc ${sg<50?'danger':sg<75?'warn':''}"><div class="kl">Score global</div><div class="kv">${sg}</div><div class="ku">/ 100</div></div>
+      <div class="kc ${eE==='r'?'warn':eE==='a'?'warn':'neutral'}"><div class="kl">Autonomía sin estrés</div><div class="kv">${diasRLabel}</div><div class="ku">días · ETc + pronóstico</div></div>
+      <div class="kc ${eV==='r'?'danger':eV==='a'?'warn':'neutral'}"><div class="kl">VPD</div><div class="kv">${vpd.toFixed(1)}</div><div class="ku">kPa</div></div>
+      <div class="kc ${eW==='r'?'danger':eW==='a'?'warn':'neutral'}"><div class="kl">Viento</div><div class="kv">${viento}</div><div class="ku">km/h</div></div>
+      <div class="kc neutral"><div class="kl">Agua útil (0–81 cm)</div><div class="kv">${auMm.toFixed(0)}</div><div class="ku">mm en perfil</div></div>
+      ${perfilAgua?`<div class="kc neutral"><div class="kl">Humedad volumétrica</div><div class="kv">${(perfilAgua.thetaVolumetrica*100).toFixed(1)}</div><div class="ku">% vol · Open-Meteo</div></div>`:''}
+      ${perfilAgua?`<div class="kc ${perfilAgua.estado==='estres'||perfilAgua.estado==='pmp'?'warn':'neutral'}"><div class="kl">Disponibilidad útil</div><div class="kv">${perfilAgua.pct.toFixed(0)}</div><div class="ku">% · estrés &lt;${perfilAgua.pctCritico.toFixed(0)}%</div></div>`:''}
+      <div class="kc blue"><div class="kl">Prof. recomendada</div><div class="kv">${profKpiVal}</div><div class="ku">cm (línea de humedad)</div></div>`;
+
+    const inds=[
+      {l:'Humedad cama de siembra (3–9 cm)',s:sH,e:eH,v:`${h1}%`,r:`${hRef.n}-${hRef.x}%`},
+      {l:'Temperatura suelo (6 cm)',s:sT,e:eT,v:`${tEf.toFixed(1)}°C`,r:`≥${tMin}°C`},
+      {l:'Autonomía hídrica (0–81 cm)',s:sE,e:eE,v:`${diasRLabel} días`,r:'hasta umbral de estrés'},
+      {l:'VPD atmosférico',s:sV,e:eV,v:`${vpd.toFixed(2)} kPa`,r:'0.4–1.6 kPa'},
+      {l:'Compactación',s:sC,e:eC,v:`${comp} MPa`,r:'<2.0 MPa'},
+      {l:'Viento operativo',s:sW,e:eW,v:`${viento} km/h`,r:'<20 km/h'},
+    ];
+    $('s-inds').innerHTML=inds.map(x=>`
+      <div style="margin-bottom:.8rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.22rem">
+          <div style="font-size:.79rem;font-weight:600;color:#EDE0C4">${x.l}</div>
+          <div class="sema ${x.e}"><div class="sema-dot"></div>${x.v} · ${x.r}</div>
+        </div>
+        <div class="pb"><div class="pf ${x.s<50?'danger':x.s<70?'warn':''}" style="width:${x.s}%"></div></div>
+      </div>`).join('');
+
+    const tipos={v:'ok',a:'warn',r:'danger'};
+    const iconos={v:'✅',a:'⚠️',r:'🚫'};
+    const msgs=[[mH,eH],[mT,eT],[mE,eE],[mV,eV],[mC,eC],[mW,eW]];
+    let surcoHtml = '';
+    try {
+      const loteSurco = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+      const planSurco = loteSurco && loteSurco.data ? loteSurco.data.nutricionPlan : null;
+      if (planSurco && window.AM && window.AM.surcoGuardrails) {
+        const surcoEval = planSurco.surcoGuardrails || window.AM.surcoGuardrails.evaluateNutritionPlan(planSurco, { modulo: 'siembra' });
+        if (surcoEval && surcoEval.alerts && surcoEval.alerts.length) {
+          surcoHtml = window.AM.surcoGuardrails.renderAlerts(surcoEval.alerts, { compact: true, summaryMode: true });
+        }
+      }
+    } catch(_) {}
+    $('s-recs').innerHTML=msgs.map(([m,e])=>`<div class="alert ${tipos[e]}"><span class="ai">${iconos[e]}</span><div class="ac">${m}</div></div>`).join('')+surcoHtml;
 
     // Exponer resultado para captura en dlRegistrarSiembra y tarjeta viva en Planificación
     try {

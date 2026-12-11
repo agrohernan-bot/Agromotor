@@ -2285,6 +2285,8 @@ test('Maquinaria v2 + Siembra v2 (v253): #mod-maquinaria restaurado, Linea de Hu
   assert.ok(dlSrc.includes("mod: 'siembra'") && dlSrc.includes("modKey === 'maquinaria'"));
   getEl('s-cultivo').value = 'Maiz';
   getEl('s-suelo').value = 'Molisol';
+  getEl('s-fecha').value = '2026-12-17';
+  getEl('s-coord').value = '-31.39, -58.02';
   getEl('s-h1').value = '22';
   getEl('s-h2').value = '25';
   getEl('s-h3').value = '28';
@@ -2300,4 +2302,11 @@ test('Maquinaria v2 + Siembra v2 (v253): #mod-maquinaria restaurado, Linea de Hu
   assert.equal(getEl('s-res').classList.contains('hidden'), false, 'calcSiembra debe mostrar #s-res automáticamente');
   assert.ok(getEl('s-linea-humedad').innerHTML.includes('<svg'), 'calcSiembra debe renderizar el perfil SVG 0-15 cm');
   assert.ok(htmlSrc.includes('id="s-ajuste-manual"') && htmlSrc.includes('id="s-soporte-historico"'), 'Sliders manuales y tablas históricas deben ir en details colapsables');
+
+  // 6. Siembra v3.1 (v255): sin falso "FUERA DE ÉPOCA" en Maíz 2ª/tardío dic, guardrails resumidos y humedad reconciliada en pronóstico
+  assert.ok(!getEl('s-banner').innerHTML.includes('FUERA DE ÉPOCA'), 'Maíz tardío/2ª el 17/12 en NEA no debe mostrar falso cartel rojo FUERA DE ÉPOCA');
+  assert.ok(getEl('s-banner').innerHTML.includes('Maíz de 2ª') && getEl('s-banner').innerHTML.includes('Modalidad activa'), 'Debe mostrar banner de modalidad activa Maíz de 2ª con alerta chicharrita');
+  const siembraSrc = fs.readFileSync(path.join(ROOT, 'js/siembra.js'), 'utf8');
+  assert.ok(siembraSrc.includes('summaryMode: true'), 'Guardrails de surco en Siembra deben renderizarse en summaryMode compacto');
+  assert.ok(siembraSrc.includes('_siembraSm1Delta'), 'Pronóstico 16 días debe reconciliar sm39 con la humedad del lote');
 });

@@ -3254,13 +3254,22 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   margin-bottom: .32rem;
   font-size: .78rem;
 }
-#mod-siembra .pr-hdr {
-  background: rgba(109, 191, 130, .12) !important;
+#mod-siembra .pr-hdr,
+#mod-siembra .pr.hdr {
+  background: rgba(109, 191, 130, .14) !important;
   color: #A8E6BB !important;
   font-size: .64rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .06em;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#pron-tabla {
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 #mod-siembra .pr {
   background: rgba(255, 255, 255, .038) !important;
