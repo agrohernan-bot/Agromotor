@@ -65,6 +65,7 @@ const ASSETS_LOCAL = [
   './js/cosecha.js',
   './js/seguimiento.js',
   './js/mapa.js',
+  './js/donde-comprar.js',
   './js/mapa-ndvi.js',
   './js/fuentes-health.js',
   './js/siembra-variable.js',

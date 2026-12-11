@@ -2409,3 +2409,124 @@ test('Planificacion Multi-Campana + Comparador de Secuencias 2 Campanas (v256): 
   assert.deepEqual(Array.from(lote.data.rotacion.slice(0, 4)), ['Trigo', 'Maíz', 'Barbecho', 'Girasol']);
   assert.ok(saved >= 2);
 });
+
+test('Donde Comprar v2 (v257): carrito automatico del lote, cero telefonos ficticios, alta gratuita pendiente, leads y Supabase RLS', async () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('/cdn-cgi/l/email-protection'), 'No debe quedar link roto /cdn-cgi/l/email-protection en app.html');
+  assert.ok(htmlSrc.includes('id="dc-carrito-box"') && htmlSrc.includes('id="dc-modal-alta"') && htmlSrc.includes('value="Contratista"'));
+
+  const sqlSrc = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211150000_donde_comprar_directorio_y_leads.sql'), 'utf8');
+  assert.ok(sqlSrc.includes('CREATE TABLE IF NOT EXISTS public.distribuidores') && sqlSrc.includes('CREATE TABLE IF NOT EXISTS public.distribuidor_leads'));
+  assert.ok(sqlSrc.includes('ENABLE ROW LEVEL SECURITY') && sqlSrc.includes('app_private.is_admin()'));
+
+  const mapaSrc = fs.readFileSync(path.join(ROOT, 'js/mapa.js'), 'utf8');
+  assert.ok(!mapaSrc.includes('421100') && !mapaSrc.includes('421200'), 'DC_DB no debe contener teléfonos ficticios');
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', checked: false,
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, toggle(){}, contains(c){return this._s.has(c);} },
+        reset() {}
+      };
+    }
+    return els[id];
+  };
+  getEl('dc-alta-nombre').value = 'Agronomía El Litoral';
+  getEl('dc-alta-tipo').value = 'Agronomía';
+  getEl('dc-alta-loc').value = 'Concordia';
+  getEl('dc-alta-prov').value = 'Entre Ríos';
+  getEl('dc-alta-wa').value = '345 412-3456';
+  getEl('dc-alta-marcas').value = 'Don Mario, Yara';
+  getEl('dc-alta-partner').checked = true;
+
+  const inserts = [];
+  const lote = {
+    id: 'coco-1',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      coord: '-31.39, -58.02',
+      'geo-lugar': 'Concordia, Entre Ríos',
+      planificacionSiembra: {
+        verano: {
+          cultivo: 'Maíz',
+          fechaSiembraPlan: '2026-12-17',
+          cultivarElegido: { nombre: 'P2089 VYHR', empresa: 'Pioneer' }
+        }
+      },
+      calibracionSiembra: { 'Maíz': { surco: 0.525, dens: 72000, pg: 90, pms: 320 } },
+      nutricionPlan: {
+        superficie: 11.1,
+        resultados: {
+          N: { fertNombre: 'Urea (46-0-0)', kgFert: 130, unidadProd: 'kg/ha' },
+          P: { fertNombre: 'MAP (11-52-0)', kgFert: 70, unidadProd: 'kg/ha' }
+        }
+      },
+      pulverizacion: { ultimaAplicacion: { producto: 'Atrazina 90%', dosis: 1.5, unidad: 'kg/ha' } }
+    }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, Promise, encodeURIComponent, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    AM_SESION: { id: 'usr-1', nombre: 'Ing. Hernán Ferrari' },
+    AM_SB: {
+      from: (tbl) => ({
+        select: () => ({
+          eq: () => ({
+            limit: () => Promise.resolve({
+              error: null,
+              data: [{
+                id: 'partner-concordia', nombre: 'Agro Concordia Partner', tipo: 'Agronomía',
+                provincia: 'Entre Ríos', localidad: 'Concordia', lat: -31.39, lon: -58.02,
+                whatsapp: '5493454111222', telefono: '345-411-1222', email: 'ventas@agroconcordia.com',
+                rubros: ['Semillas', 'Fertilizantes'], especies: ['Maíz', 'Soja'], empresas: ['Pioneer', 'Yara'],
+                servicios: ['Canje', 'Financiación'], promo_texto: 'Canje soja 0%', tier: 'partner'
+              }]
+            })
+          })
+        }),
+        insert: (row) => { inserts.push({ tbl, row }); return Promise.resolve({ error: null }); }
+      })
+    },
+    amGetLoteActivo: () => lote,
+    amToast: () => {},
+    document: {
+      getElementById: getEl,
+      querySelectorAll: (sel) => sel.includes('dc-alta-rubro') ? [{ value: 'Semillas' }, { value: 'Fertilizantes' }] : [{ value: 'Canje' }]
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/mapa.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/donde-comprar.js'), 'utf8'), ctx);
+
+  // 1. Carrito automático hereda semilla (11 bolsas), fertilizantes y fitosanitarios
+  const cart = ctx.dcConstruirCarritoLote(lote);
+  assert.ok(cart.items.some(i => i.rubro === 'Semillas' && i.nombre.includes('P2089 VYHR') && i.cantidad.includes('12 bolsas') || i.cantidad.includes('11 bolsas')));
+  assert.ok(cart.items.some(i => i.rubro === 'Fertilizantes' && i.nombre.includes('Urea')));
+  assert.ok(cart.items.some(i => i.rubro === 'Fitosanitarios' && i.nombre.includes('Atrazina')));
+  const txt = ctx.dcTextoPedido('Agro Concordia Partner');
+  assert.ok(txt.includes('P2089 VYHR') && txt.includes('Urea') && txt.includes('agromotor.com.ar'));
+
+  // 2. Catálogo carga Partner desde Supabase y trackea leads
+  await ctx.dcCargarCatalogoSupabase(true);
+  const cat = ctx.dcObtenerCatalogo();
+  const partner = cat.find(d => d.id === 'partner-concordia');
+  assert.ok(partner && partner.tier === 'partner' && partner.contactoVerificado === true);
+  ctx.dcRegistrarLead(partner, 'cotizar_wa');
+  assert.ok(inserts.some(i => i.tbl === 'distribuidor_leads' && i.row.accion === 'cotizar_wa' && i.row.distribuidor_id === 'partner-concordia'));
+
+  // 3. Alta gratuita inserta en Supabase siempre como estado='pendiente' y tier='free'
+  await ctx.dcEnviarAltaDistribuidor();
+  const alta = inserts.find(i => i.tbl === 'distribuidores');
+  assert.ok(alta, 'Debe insertar solicitud en tabla distribuidores');
+  assert.equal(alta.row.estado, 'pendiente');
+  assert.equal(alta.row.tier, 'free');
+  assert.equal(alta.row.whatsapp, '5493454123456');
+  assert.equal(alta.row.interes_partner, true);
+});

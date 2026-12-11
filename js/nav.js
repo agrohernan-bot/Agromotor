@@ -69,7 +69,7 @@ function switchMod(mod) {
     'hidrico':       ['hidrico.js'],
     'cultivares':    ['densidad-retaa-db.js', 'densidad-retaa.js', 'cultivares.js', 'cultivares-extra.js'],
     'mapa':          ['mapa.js', 'mapa-ndvi.js'],
-    'donde-comprar': ['mapa.js'],
+    'donde-comprar': ['mapa.js', 'donde-comprar.js'],
     'pulverizacion': ['pulverizacion.js'],
     'decision':      ['decision.js'],
     'nutricion':     ['nutricion.js'],
@@ -607,7 +607,7 @@ function _activarModulo(mod) {
     if (typeof mapaSatelitalInit === 'function') mapaSatelitalInit();
     if (typeof mapaSatAnalizar === 'function') mapaSatAnalizar();
   }, 100);
-  if (mod === 'donde-comprar') setTimeout(function() { if (typeof mapaFiltrar === 'function') mapaFiltrar(); }, 100);
+  if (mod === 'donde-comprar') setTimeout(function() { if (typeof window.dcInit === 'function') window.dcInit(); else if (typeof mapaFiltrar === 'function') mapaFiltrar(); }, 100);
   if (mod === 'pulverizacion') {
     _syncCultivo('pulv-cultivo');
     if (typeof window.pulvPrepararAutoLote === 'function') window.pulvPrepararAutoLote();

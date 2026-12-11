@@ -1969,126 +1969,238 @@
 </div>
 
 <div id="mod-donde-comprar" class="module-panel">
-  <div class="module-title">🗺️ Dónde <em>Comprar</em></div>
-  <div class="module-subtitle">Mapa interactivo de distribuidores · Distancia desde tu lote · Contacto directo · Listing verificado</div>
-
-  <div class="grid-2" style="gap:1.2rem">
-
-    <!-- COLUMNA IZQUIERDA: FILTROS + LISTA -->
+  <div class="dc-header-top">
     <div>
-      <!-- Filtros -->
-      <div class="card" style="padding:.9rem">
-        <div class="card-title">🔍 Buscar distribuidores</div>
-        <div class="fg">
-          <label>Cultivo / Especie</label>
-          <select id="mp-especie" onchange="mapaFiltrar()">
-            <option value="">Todos</option>
-            <option value="Soja">Soja</option>
-            <option value="Maíz">Maíz</option>
-            <option value="Trigo">Trigo</option>
-            <option value="Girasol">Girasol</option>
-          </select>
-        </div>
-        <div class="fg">
-          <label>Empresa semillera</label>
-          <select id="mp-empresa" onchange="mapaFiltrar()">
-            <option value="">Todas</option>
-            <option value="Don Mario">Don Mario</option>
-            <option value="Nidera/BASF">Nidera / BASF</option>
-            <option value="ACA">ACA</option>
-            <option value="Brevant">Brevant / Pioneer</option>
-            <option value="Stine">Stine</option>
-            <option value="Syngenta">Syngenta / NK</option>
-            <option value="Buck">Buck</option>
-            <option value="Klein">Klein</option>
-            <option value="Baguette">Baguette</option>
-          </select>
-        </div>
-        <div class="fg">
-          <label>Tipo</label>
-          <select id="mp-tipo" onchange="mapaFiltrar()">
-            <option value="">Todos</option>
-            <option value="Agronomía">Agronomía</option>
-            <option value="Cooperativa">Cooperativa</option>
-            <option value="Distribuidor">Distribuidor</option>
-            <option value="Semillero local">Semillero local</option>
-          </select>
-        </div>
-        <div class="fg">
-          <label>Radio de búsqueda</label>
-          <select id="mp-radio" onchange="mapaFiltrar()">
-            <option value="50">50 km</option>
-            <option value="100">100 km</option>
-            <option value="200" selected>200 km</option>
-            <option value="99999">Todo el país</option>
-          </select>
-        </div>
-        <div style="display:flex;gap:.5rem;margin-top:.3rem">
-          <label style="display:flex;align-items:center;gap:.4rem;font-size:.8rem;cursor:pointer">
-            <input type="checkbox" id="mp-solo-dest" onchange="mapaFiltrar()">
-            Solo destacados ⭐
-          </label>
-          <label style="display:flex;align-items:center;gap:.4rem;font-size:.8rem;cursor:pointer">
-            <input type="checkbox" id="mp-solo-ver" onchange="mapaFiltrar()">
-            Solo verificados ✓
-          </label>
-        </div>
-      </div>
+      <div class="module-title">🗺️ Dónde <em>Comprar</em></div>
+      <div class="module-subtitle">Pedido técnico automático desde tu lote · Agronomías, cooperativas y contratistas · Cotización directa por WhatsApp</div>
+    </div>
+    <button type="button" class="dc-btn-sumar-top" onclick="window.dcAbrirModalAlta && window.dcAbrirModalAlta()">
+      🏪 Sumar mi agronomía / contratista gratis
+    </button>
+  </div>
 
-      <!-- Lista de resultados -->
-      <div style="margin-top:.8rem">
-        <div id="mp-count" style="font-size:.78rem;color:rgba(237,224,196,.7);margin-bottom:.5rem;font-weight:600"></div>
-        <div id="mp-lista" style="max-height:520px;overflow-y:auto;display:flex;flex-direction:column;gap:.6rem"></div>
-      </div>
+  <!-- CARRITO AUTOMÁTICO DE COMPRA DEL LOTE ACTIVO -->
+  <div id="dc-carrito-box" class="dc-cart-card"></div>
 
-      <!-- CTA para agronomías -->
-      <div style="margin-top:.8rem;padding:.85rem 1rem;background:#fbf6e9;border-radius:10px;border:1px solid rgba(200,162,85,.4);box-shadow:0 2px 6px rgba(0,0,0,.15)">
-        <div style="font-size:.82rem;font-weight:700;color:var(--earth);margin-bottom:.3rem">🏪 ¿Tu agronomía no aparece?</div>
-        <div style="font-size:.76rem;color:#5a4a32;margin-bottom:.5rem">Sumá tu negocio al directorio de AgroMotor y llegá a asesores y productores de tu zona.</div>
-        <a href="/cdn-cgi/l/email-protection#0f6e687d60676a7d616e614f68626e6663216c6062307c7a6d656a6c7b325e7a666a7d602f6e7f6e7d6a6c6a7d2f6a612f4e687d6042607b607d296d606b76324160626d7d6a2f6b6a632f616a68606c6660352f2a3f4e5b667f602f276e687d60616062cca26e206c60607f6a7d6e7b66796e206b667c7b7d666d7a666b607d26352f2a3f4e43606c6e63666b6e6b2f762f7f7d607966616c666e352f2a3f4e4a627f7d6a7c6e7c2f7e7a6a2f6b667c7b7d666d7a7660352f2a3f4e5b6a63cca669606160352f2a3f4e4a626e66632f6b6a2f6c60617b6e6c7b60352f2a3f4e586a6d2f277c662f7b6a61cca67c26352f" style="display:inline-block;background:var(--grain);color:var(--ink);padding:.4rem .9rem;border-radius:8px;font-size:.75rem;font-weight:700;text-decoration:none">
-          📩 Quiero aparecer aquí →
-        </a>
+  <!-- BARRA DE RUBROS Y BÚSQUEDA -->
+  <div class="dc-filter-panel">
+    <div id="dc-rubros-bar" class="dc-rubros-bar"></div>
+    <div class="dc-filter-grid">
+      <div class="dc-fg dc-fg-search">
+        <label for="dc-buscar">Buscar localidad, marca o negocio</label>
+        <input type="search" id="dc-buscar" placeholder="Ej: Concordia, Armstrong, Yara, Don Mario, urea..." oninput="window.dcFiltrar && window.dcFiltrar()">
+      </div>
+      <div class="dc-fg">
+        <label for="mp-especie">Cultivo</label>
+        <select id="mp-especie" onchange="window.dcFiltrar && window.dcFiltrar()">
+          <option value="">Todos</option>
+          <option value="Soja">Soja</option>
+          <option value="Maíz">Maíz</option>
+          <option value="Trigo">Trigo</option>
+          <option value="Girasol">Girasol</option>
+          <option value="Sorgo">Sorgo</option>
+          <option value="Cebada">Cebada</option>
+          <option value="Colza">Colza</option>
+        </select>
+      </div>
+      <div class="dc-fg">
+        <label for="mp-tipo">Tipo</label>
+        <select id="mp-tipo" onchange="window.dcFiltrar && window.dcFiltrar()">
+          <option value="">Todos</option>
+          <option value="Agronomía">Agronomía</option>
+          <option value="Cooperativa">Cooperativa</option>
+          <option value="Distribuidor">Distribuidor</option>
+          <option value="Semillero local">Semillero local</option>
+          <option value="Contratista">Contratista</option>
+        </select>
+      </div>
+      <div class="dc-fg">
+        <label for="mp-radio">Radio</label>
+        <select id="mp-radio" onchange="window.dcFiltrar && window.dcFiltrar()">
+          <option value="50">50 km</option>
+          <option value="100">100 km</option>
+          <option value="200" selected>200 km</option>
+          <option value="99999">Todo el país</option>
+        </select>
+      </div>
+      <div class="dc-checks">
+        <label><input type="checkbox" id="mp-solo-dest" onchange="window.dcFiltrar && window.dcFiltrar()"> ⭐ Partners</label>
+        <label><input type="checkbox" id="mp-solo-ver" onchange="window.dcFiltrar && window.dcFiltrar()"> ✓ Verificados</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYOUT 2 COLUMNAS: LISTA ACCIONABLE + MAPA INTERACTIVO -->
+  <div class="dc-main-grid">
+    <div class="dc-col-list">
+      <div id="dc-mis-altas"></div>
+      <div id="mp-count" class="dc-count"></div>
+      <div id="mp-lista" class="dc-lista"></div>
+
+      <!-- CTA comercial para agronomías / contratistas (gratis hoy, Partner mañana) -->
+      <div class="dc-cta-partner">
+        <div class="dc-cta-partner-title">🏪 ¿Tenés agronomía, cooperativa o sos contratista?</div>
+        <div class="dc-cta-partner-desc">Publicá tu ficha <strong>gratis</strong> en 60 segundos y empezá a recibir pedidos técnicos con hectáreas y cantidades reales por WhatsApp. También podés consultar por espacios <strong>Partner Destacado de Zona</strong>.</div>
+        <button type="button" class="dc-btn-gold" onclick="window.dcAbrirModalAlta && window.dcAbrirModalAlta()">
+          📩 Publicar mi negocio gratis →
+        </button>
       </div>
     </div>
 
-    <!-- COLUMNA DERECHA: MAPA -->
-    <div>
-      <!-- Banner coordenadas -->
-      <div id="mp-lote-banner" class="hidden" style="margin-bottom:.8rem;padding:.7rem .95rem;background:#f4faf6;border-radius:8px;border:1px solid rgba(74,140,92,.4);font-size:.78rem;color:#1c1208;font-weight:500">
-        <strong>📍 Lote activo:</strong> <span id="mp-lote-coord"></span> · mostrando distribuidores más cercanos
-      </div>
+    <div class="dc-col-map">
+      <div id="mp-lote-banner" class="dc-lote-bar hidden"></div>
 
-      <!-- Mapa principal -->
-      <div style="position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--border);box-shadow:0 2px 12px rgba(74,46,26,.1)">
-
-        <!-- Mapa OpenStreetMap via iframe Leaflet -->
-        <div id="mp-mapa-container" style="height:480px;background:#e8f0e8;display:flex;align-items:center;justify-content:center">
-          <div id="mp-mapa-placeholder" style="text-align:center;color:rgba(74,46,26,.4)">
-            <div style="font-size:3rem;margin-bottom:.8rem">🗺️</div>
-            <div style="font-size:.9rem;font-weight:600">Cargando mapa...</div>
-            <div style="font-size:.78rem;margin-top:.3rem">Usando OpenStreetMap + Leaflet</div>
+      <div class="dc-map-frame">
+        <div class="dc-map-layer-toggle">
+          <button type="button" id="dc-capa-osm" class="active" onclick="window.dcCambiarCapa && window.dcCambiarCapa('osm')">🗺️ Callejero</button>
+          <button type="button" id="dc-capa-sat" onclick="window.dcCambiarCapa && window.dcCambiarCapa('sat')">🛰️ Satélite</button>
+        </div>
+        <div id="mp-mapa-container" class="dc-map-container">
+          <div id="mp-mapa-placeholder" class="dc-map-placeholder">
+            <div style="font-size:2.4rem;margin-bottom:.5rem">🗺️</div>
+            <div style="font-weight:700">Cargando mapa de distribuidores...</div>
           </div>
           <div id="mp-mapa" style="width:100%;height:100%;display:none"></div>
         </div>
-
-        <!-- Leyenda sobre el mapa -->
-        <div style="position:absolute;bottom:12px;left:12px;background:white;border-radius:8px;padding:.5rem .75rem;font-size:.7rem;box-shadow:0 2px 8px rgba(0,0,0,.15);border:1px solid rgba(74,46,26,.1)">
-          <div style="display:flex;gap:.8rem;flex-wrap:wrap">
-            <span>⭐ Destacado</span>
-            <span>✓ Verificado</span>
-            <span>📍 Tu lote</span>
-            <span>🏪 Distribuidor</span>
-          </div>
+        <div class="dc-map-legend">
+          <span>⭐ Partner</span>
+          <span>✓ Verificado</span>
+          <span>📍 Tu lote</span>
+          <span>🏪 Polo regional</span>
         </div>
       </div>
 
-      <!-- Distribuidor seleccionado -->
       <div id="mp-seleccionado" class="hidden" style="margin-top:.8rem"></div>
+      <div class="dc-map-foot">Directorio abierto AgroMotor · Sin teléfonos ficticios · Los comercios verificados publican su WhatsApp directo y condiciones comerciales.</div>
+    </div>
+  </div>
 
-      <!-- Info fuente -->
-      <div style="margin-top:.7rem;font-size:.7rem;color:rgba(74,46,26,.4);text-align:center">
-        Mapa: OpenStreetMap · Datos: RNCyFS-INASE + relevamiento AgroMotor · Leaflet.js
+  <!-- MODAL DE ALTA GRATUITA EN 60 SEGUNDOS -->
+  <div id="dc-modal-alta" class="dc-modal-backdrop hidden" onclick="if(event.target===this && window.dcCerrarModalAlta) window.dcCerrarModalAlta()">
+    <div class="dc-modal-box">
+      <div class="dc-modal-head">
+        <div>
+          <div class="dc-modal-title">🏪 Sumá tu negocio a AgroMotor</div>
+          <div class="dc-modal-sub">Alta gratuita en 60 segundos · Verificamos tus datos y aparecés en el mapa de tu zona</div>
+        </div>
+        <button type="button" class="dc-modal-close" onclick="window.dcCerrarModalAlta && window.dcCerrarModalAlta()">✕</button>
       </div>
+
+      <form id="dc-form-alta" class="dc-modal-form" onsubmit="return window.dcEnviarAltaDistribuidor ? window.dcEnviarAltaDistribuidor(event) : false">
+        <input type="hidden" id="dc-alta-lat">
+        <input type="hidden" id="dc-alta-lon">
+
+        <div class="dc-form-row2">
+          <div class="dc-fg">
+            <label for="dc-alta-nombre">Nombre comercial *</label>
+            <input type="text" id="dc-alta-nombre" required placeholder="Ej: Agronomía del Litoral SRL">
+          </div>
+          <div class="dc-fg">
+            <label for="dc-alta-tipo">Tipo de negocio *</label>
+            <select id="dc-alta-tipo">
+              <option value="Agronomía">Agronomía</option>
+              <option value="Cooperativa">Cooperativa</option>
+              <option value="Distribuidor">Distribuidor oficial</option>
+              <option value="Semillero local">Semillero / Multiplicador</option>
+              <option value="Contratista">Contratista rural (labores)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dc-form-row2">
+          <div class="dc-fg">
+            <label for="dc-alta-loc">Localidad *</label>
+            <input type="text" id="dc-alta-loc" required placeholder="Ej: Concordia / Armstrong">
+          </div>
+          <div class="dc-fg">
+            <label for="dc-alta-prov">Provincia *</label>
+            <select id="dc-alta-prov" required>
+              <option value="Entre Ríos">Entre Ríos</option>
+              <option value="Santa Fe">Santa Fe</option>
+              <option value="Córdoba">Córdoba</option>
+              <option value="Buenos Aires">Buenos Aires</option>
+              <option value="La Pampa">La Pampa</option>
+              <option value="Salta">Salta</option>
+              <option value="Tucumán">Tucumán</option>
+              <option value="Santiago del Estero">Santiago del Estero</option>
+              <option value="Chaco">Chaco</option>
+              <option value="Corrientes">Corrientes</option>
+              <option value="San Luis">San Luis</option>
+              <option value="Mendoza">Mendoza</option>
+              <option value="Misiones">Misiones</option>
+              <option value="Formosa">Formosa</option>
+              <option value="Río Negro">Río Negro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dc-form-row2">
+          <div class="dc-fg">
+            <label for="dc-alta-wa">WhatsApp comercial (para cotizaciones) *</label>
+            <input type="tel" id="dc-alta-wa" required placeholder="Ej: 345 412-3456">
+          </div>
+          <div class="dc-fg">
+            <label for="dc-alta-contacto">Persona de contacto</label>
+            <input type="text" id="dc-alta-contacto" placeholder="Ej: Juan Pérez · Ventas">
+          </div>
+        </div>
+
+        <div class="dc-form-row2">
+          <div class="dc-fg">
+            <label for="dc-alta-email">Email comercial</label>
+            <input type="email" id="dc-alta-email" placeholder="ventas@tuagronomia.com.ar">
+          </div>
+          <div class="dc-fg">
+            <label for="dc-alta-web">Sitio web o Instagram</label>
+            <input type="text" id="dc-alta-web" placeholder="tuagronomia.com.ar">
+          </div>
+        </div>
+
+        <div class="dc-fg">
+          <label>Rubros que trabajás</label>
+          <div class="dc-check-grid">
+            <label><input type="checkbox" name="dc-alta-rubro" value="Semillas" checked> 🌱 Semillas</label>
+            <label><input type="checkbox" name="dc-alta-rubro" value="Fertilizantes" checked> 🧪 Fertilizantes</label>
+            <label><input type="checkbox" name="dc-alta-rubro" value="Fitosanitarios" checked> 🛡️ Fitosanitarios</label>
+            <label><input type="checkbox" name="dc-alta-rubro" value="Biológicos"> 🦠 Biológicos</label>
+            <label><input type="checkbox" name="dc-alta-rubro" value="Contratistas"> 🚜 Contratista</label>
+            <label><input type="checkbox" name="dc-alta-rubro" value="Silobolsas"> 🛢️ Silobolsas</label>
+          </div>
+        </div>
+
+        <div class="dc-fg">
+          <label>Condiciones y servicios</label>
+          <div class="dc-check-grid">
+            <label><input type="checkbox" name="dc-alta-serv" value="Canje" checked> 💰 Canje de granos</label>
+            <label><input type="checkbox" name="dc-alta-serv" value="Financiación"> 🏦 Financiación</label>
+            <label><input type="checkbox" name="dc-alta-serv" value="Entrega a campo"> 🚚 Entrega a campo</label>
+            <label><input type="checkbox" name="dc-alta-serv" value="Asesoramiento técnico"> 🌾 Asesoramiento</label>
+          </div>
+        </div>
+
+        <div class="dc-form-row2">
+          <div class="dc-fg">
+            <label for="dc-alta-marcas">Marcas principales (separadas por coma)</label>
+            <input type="text" id="dc-alta-marcas" placeholder="Ej: Don Mario, Pioneer, Yara, Corteva">
+          </div>
+          <div class="dc-fg">
+            <label for="dc-alta-promo">Beneficio o promo destacada (opcional)</label>
+            <input type="text" id="dc-alta-promo" placeholder="Ej: Canje soja 0% · Entrega 24 hs">
+          </div>
+        </div>
+
+        <label class="dc-partner-opt">
+          <input type="checkbox" id="dc-alta-partner">
+          <span>⭐ Quiero recibir info sobre el plan <strong>Partner Destacado de Zona</strong> (prioridad en el mapa + reporte mensual de cotizaciones)</span>
+        </label>
+
+        <div id="dc-alta-status"></div>
+
+        <div class="dc-modal-foot">
+          <button type="button" class="dc-btn-ghost" onclick="window.dcCerrarModalAlta && window.dcCerrarModalAlta()">Cancelar</button>
+          <button type="submit" class="dc-btn-gold">✅ Enviar ficha gratuita</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -5334,7 +5446,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=255"></script>
+<script src="js/config.js?v=256"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
