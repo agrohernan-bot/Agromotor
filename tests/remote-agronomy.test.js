@@ -2530,3 +2530,123 @@ test('Donde Comprar v2 (v257): carrito automatico del lote, cero telefonos ficti
   assert.equal(alta.row.whatsapp, '5493454123456');
   assert.equal(alta.row.interes_partner, true);
 });
+
+test('Siembra Variable v2 (v258): relieve 30m habilitado, viabilidad VRA, herencia calibracion, 3 estrategias ROI, poligonos disueltos y sync Donde Comprar', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('id="sv-btn-relieve"') && htmlSrc.includes('id="sv-map-toolbar"') && htmlSrc.includes('id="sv-viabilidad-box"'));
+  assert.ok(!htmlSrc.includes('id="sv-use-elev" disabled'), 'Topografía 30m ya no debe estar disabled');
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', checked: false, disabled: false, style: {},
+        className: '',
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, toggle(c, v){ if(v)this._s.add(c);else this._s.delete(c); }, contains(c){return this._s.has(c);} },
+        scrollIntoView() {}
+      };
+    }
+    return els[id];
+  };
+  getEl('sv-smoothing').value = '0';
+  getEl('sv-w-ndvi').value = '60';
+  getEl('sv-w-elev').value = '40';
+
+  let savedCount = 0;
+  let bitacoraCount = 0;
+  const lote = {
+    id: 'coco-vra',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 50,
+      coord: '-31.39, -58.02',
+      geojson: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-58.025,-31.395],[-58.015,-31.395],[-58.015,-31.385],[-58.025,-31.385],[-58.025,-31.395]]] } },
+      planificacionSiembra: { verano: { cultivo: 'Maíz', rendimientoObjetivo: 8.5 } },
+      calibracionSiembra: { 'Maíz': { surco: 0.525, dens: 72000, pg: 90, pms: 320 } },
+      nutricionPlan: {
+        superficie: 50,
+        resultados: {
+          N: { fertNombre: 'Urea (46-0-0)', kgFert: 140, unidadProd: 'kg/ha' },
+          P: { fertNombre: 'MAP (11-52-0)', kgFert: 70, unidadProd: 'kg/ha' }
+        }
+      }
+    }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { savedCount++; },
+    amBitacoraAgregar: () => { bitacoraCount++; },
+    amToast: () => {},
+    turf: {
+      area: () => 500000, // 50 ha
+      union: (a, b) => ({ type: 'Feature', properties: Object.assign({}, a.properties), geometry: a.geometry })
+    },
+    document: {
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {}
+    },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-variable.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/mapa.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/donde-comprar.js'), 'utf8'), ctx);
+
+  // 1. Semáforo de viabilidad VRA: advierte barbecho (< 0.30) y premia alta variabilidad
+  const vBarb = ctx.svEvaluarViabilidadVRA({ avgNdvi: 0.22, cvPct: 16, fuente: 'ndvi' });
+  assert.equal(vBarb.nivel, 'warn');
+  assert.ok(vBarb.titulo.includes('barbecho'));
+  const vHigh = ctx.svEvaluarViabilidadVRA({ avgNdvi: 0.68, cvPct: 17.5, desnivelM: 4.2, fuente: 'ndvi' });
+  assert.equal(vHigh.nivel, 'high');
+
+  // 2. Prescripción hereda calibracionSiembra, calcula bolsas + ROI y disuelve polígonos por zona
+  const pts = [
+    [-58.020, -31.390], [-58.019, -31.390], [-58.018, -31.390],
+    [-58.020, -31.391], [-58.019, -31.391], [-58.018, -31.391]
+  ];
+  ctx.svSetZonaData({
+    k: 3,
+    fuente: 'ndvi+relieve',
+    gridInfo: { points: pts, cellDeg: 0.001 },
+    assignments: [0, 0, 1, 1, 2, 2],
+    gridValues: [0.8, 0.78, 0.62, 0.60, 0.44, 0.42],
+    centroids: [0.79, 0.61, 0.43]
+  });
+  ctx.svSetEstrategia('ofensiva');
+  // Poblar inputs simulados de prescripción generada
+  getEl('sv-sem-0').value = '9.4';
+  getEl('sv-sem-1').value = '8.2';
+  getEl('sv-sem-2').value = '7.0';
+  getEl('sv-rinde-0').value = '10.2';
+  getEl('sv-rinde-1').value = '8.5';
+  getEl('sv-rinde-2').value = '6.6';
+  getEl('sv-fer-N-0').value = '165';
+  getEl('sv-fer-N-1').value = '143';
+  getEl('sv-fer-N-2').value = '123';
+  getEl('sv-fer-P-0').value = '70';
+  getEl('sv-fer-P-1').value = '70';
+  getEl('sv-fer-P-2').value = '70';
+  ctx.svCalcTotales();
+  assert.ok(getEl('sv-totales-presc').innerHTML.includes('bolsas (80k)'), 'Maíz debe mostrar bolsas reales 80k además de miles');
+  assert.ok(getEl('sv-roi-card').innerHTML.includes('Retorno neto VRA'), 'Debe calcular impacto económico VRA vs Dosis Fija');
+
+  // 3. Polígonos disueltos reducen 6 celdas a 3 polígonos (1 por ambiente)
+  const dissolved = ctx.svConstruirPoligonosDisueltos();
+  assert.equal(dissolved.length, 3, 'Debe disolver celdas contiguas en 3 polígonos limpios (1 por ambiente)');
+  assert.equal(dissolved[0].properties.poligonos_disueltos, true);
+
+  // 4. Guardar prescripción persiste en el lote y se hereda automáticamente en Dónde Comprar
+  const okSave = ctx.svGuardarPrescripcionEnLote();
+  assert.equal(okSave, true);
+  assert.ok(lote.data.prescripcionVariable && lote.data.prescripcionVariable.totalBolsas > 40);
+  assert.ok(savedCount >= 1 && bitacoraCount >= 1);
+  const cart = ctx.dcConstruirCarritoLote(lote);
+  assert.ok(cart.items.some(i => i.fuente === 'Siembra Variable' && i.cantidad.includes('VRA 3 amb.')), 'Dónde Comprar debe heredar bolsas exactas desde Siembra Variable');
+});

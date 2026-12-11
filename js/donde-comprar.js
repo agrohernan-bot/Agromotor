@@ -206,14 +206,19 @@
     var sup = parseFloat(String(d.superficie || d.sup || d.areaHa || 0).replace(',', '.')) || 0;
     var items = [];
 
-    // A. Semilla (Cultivares + Calibrador de Siembra)
+    // A. Semilla (Prescripción Variable > Cultivares + Calibrador de Siembra)
+    var pv = d.prescripcionVariable && normTxt(d.prescripcionVariable.cultivo) === normTxt(cultivo) ? d.prescripcionVariable : null;
     if (cultivo) {
       var cvEl = planAct.cultivarElegido || null;
       var calMap = d.calibracionSiembra || {};
       var cal = calMap[cultivo] || calMap[cultivo.replace('í', 'i')] || null;
       var cNorm = normTxt(cultivo);
       var cantTxt = '';
-      if (sup > 0) {
+      if (pv && pv.totalBolsas > 0) {
+        cantTxt = pv.totalBolsas + ' ' + (pv.bolsasDesc || 'bolsas') + ' (VRA ' + pv.zonas + ' amb.)';
+      } else if (pv && pv.totalSemillas > 0 && (cNorm === 'soja' || cNorm === 'trigo' || cNorm === 'cebada')) {
+        cantTxt = _fmtCant(pv.totalSemillas, 'kg/ha') + ' (VRA ' + pv.zonas + ' amb.)';
+      } else if (sup > 0) {
         if (cNorm === 'maiz') {
           var densM = (cal && cal.dens) || 72000;
           var pgM = (cal && cal.pg) || 90;
@@ -244,7 +249,7 @@
         ico: '🌱',
         nombre: nombreSem,
         cantidad: cantTxt || (sup > 0 ? (sup.toFixed(1) + ' ha') : 'A definir según superficie'),
-        fuente: cvEl ? 'Cultivares + Siembra' : 'Planificación',
+        fuente: pv ? 'Siembra Variable' : (cvEl ? 'Cultivares + Siembra' : 'Planificación'),
         checked: true
       });
     }

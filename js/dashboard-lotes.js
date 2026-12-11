@@ -1161,6 +1161,11 @@
         return null;
       }
       if (modKey === 'siembra-variable') {
+        var pvSv = _dSec.prescripcionVariable;
+        if (pvSv && pvSv.zonas) {
+          var benTxt = pvSv.beneficioNetoHa ? (' · +' + 'USD ' + pvSv.beneficioNetoHa + '/ha') : '';
+          return { txt: '✓ ' + pvSv.zonas + ' amb. VRA' + benTxt, tone: 'ok' };
+        }
         return _dSec.ambientesRinde ? { txt: '✓ Mapa de rinde cargado', tone: 'ok' } : null;
       }
       if (modKey === 'rotacion') {

@@ -3887,16 +3887,6 @@
 
   <aside class="sv-sidebar">
 
-    <div class="sv-panel" id="sv-panel-api">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>🛰️ Fuente satelital</span><span class="sv-arr">▾</span></div>
-      <div class="sv-pb">
-        <div class="sv-api-status" id="sv-api-status">
-          <span class="sv-dot" style="background:#9ca3af"></span><span>Esperando análisis del lote</span>
-        </div>
-        <p class="sv-hint">La clave permanece protegida en el servidor. Para prescribir se utilizan píxeles Sentinel-2 L2A observados; nunca se generan valores simulados.</p>
-      </div>
-    </div>
-
     <!-- Overlay de bloqueo cuando no hay lote activo -->
     <div id="sv-lote-overlay" style="display:none;position:absolute;inset:0;z-index:9999;background:rgba(10,18,12,.92);border-radius:16px;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;text-align:center">
       <div style="font-size:2.5rem">📍</div>
@@ -3905,22 +3895,28 @@
       <button onclick="window.dlVolverNueva()" style="margin-top:.5rem;background:rgba(200,162,85,.15);border:1px solid rgba(200,162,85,.4);color:#E8B84B;font-size:.84rem;font-weight:600;padding:.6rem 1.4rem;border-radius:10px;cursor:pointer;font-family:inherit">→ Ir a Mis Lotes</button>
     </div>
 
-    <div class="sv-panel">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>📍 Lote</span><span class="sv-arr">▾</span></div>
+    <div class="sv-panel" id="sv-panel-api">
+      <div class="sv-ph" onclick="svTogglePanel(this)"><span><b class="sv-step">1</b> Lote y Fuente Satelital</span><span class="sv-arr">▾</span></div>
       <div class="sv-pb">
-        <button class="sv-btn sv-btn-primary sv-btn-full" id="sv-btn-usar-lote" onclick="svUsarLoteCompleto()" style="display:none">📐 Usar lote predelimitado</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" id="sv-btn-parcela" onclick="svDibujarParcela()" style="display:none">✏️ Dibujar parcela dentro del lote</button>
-        <div id="sv-draw-hint" class="sv-draw-hint" style="display:none">
-          <strong>Clic</strong> para agregar vértices · <strong>Doble clic</strong> para confirmar · <strong>Esc</strong> para cancelar
+        <div class="sv-api-status" id="sv-api-status">
+          <span class="sv-dot" style="background:#9ca3af"></span><span>Esperando análisis del lote</span>
         </div>
-        <div id="sv-lote-empty" class="sv-empty-msg" style="padding:6px 0">Seleccioná cómo trabajar sobre el lote delimitado.</div>
+        <p class="sv-hint">Píxeles Sentinel-2 L2A observados + relieve Copernicus 30m; nunca se generan valores simulados.</p>
+        <div id="sv-lote-empty" class="sv-empty-msg" style="padding:4px 0">Seleccioná cómo trabajar sobre el lote delimitado.</div>
         <div id="sv-lote-info" style="display:none;flex-direction:column;gap:0">
           <div class="sv-srow"><span>Superficie</span><span class="sv-sval" id="sv-l-area">—</span></div>
           <div class="sv-srow"><span>Perímetro</span><span class="sv-sval" id="sv-l-peri">—</span></div>
           <div class="sv-srow"><span>Centroide</span><span class="sv-sval" id="sv-l-cent" style="font-size:10px">—</span></div>
         </div>
+        <div class="sv-arow" style="flex-wrap:wrap">
+          <button class="sv-btn sv-btn-primary sv-btn-sm" id="sv-btn-usar-lote" onclick="svUsarLoteCompleto()" style="display:none;flex:1">📐 Lote completo</button>
+          <button class="sv-btn sv-btn-sec sv-btn-sm" id="sv-btn-parcela" onclick="svDibujarParcela()" style="display:none;flex:1">✏️ Subparcela</button>
+        </div>
+        <div id="sv-draw-hint" class="sv-draw-hint" style="display:none">
+          <strong>Clic</strong> para agregar vértices · <strong>Doble clic</strong> para confirmar · <strong>Esc</strong> para cancelar
+        </div>
         <div class="sv-arow">
-          <label class="sv-btn sv-btn-sec sv-btn-sm" style="cursor:pointer">
+          <label class="sv-btn sv-btn-sec sv-btn-sm" style="cursor:pointer;flex:1">
             📂 GeoJSON<input type="file" accept=".geojson,.json" onchange="svImportarGeoJSON(event)" style="display:none"/>
           </label>
           <button class="sv-btn sv-btn-danger sv-btn-sm" onclick="svLimpiarLote()">✕ Limpiar</button>
@@ -3929,61 +3925,64 @@
     </div>
 
     <div class="sv-panel">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>📊 Rendimientos históricos</span><span class="sv-arr">▾</span></div>
+      <div class="sv-ph" onclick="svTogglePanel(this)"><span><b class="sv-step">2</b> Capas: NDVI · Relieve · Rinde</span><span class="sv-arr">▾</span></div>
       <div class="sv-pb">
-        <div id="sv-lote-rinde-banner" style="display:none;margin-bottom:6px"></div>
-        <p class="sv-hint">CSV del monitor de cosecha (John Deere, Ag Leader, CNH)</p>
-        <label class="sv-btn sv-btn-sec sv-btn-full" style="cursor:pointer">
-          📂 Importar CSV del monitor
-          <input type="file" accept=".csv,.txt" onchange="svImportarCSV(event)" style="display:none"/>
-        </label>
-        <div id="sv-csv-ok" style="display:none"></div>
-        <div id="sv-csv-cols" class="sv-col-sel" style="display:none">
-          <div class="sv-col-row"><label>Latitud</label><select id="sv-col-lat"></select></div>
-          <div class="sv-col-row"><label>Longitud</label><select id="sv-col-lng"></select></div>
-          <div class="sv-col-row"><label>Rendim.</label><select id="sv-col-rend"></select></div>
-          <button class="sv-btn sv-btn-primary sv-btn-full" onclick="svConfirmarCSV()" style="margin-top:2px">✓ Confirmar columnas</button>
+        <div class="sv-arow">
+          <button class="sv-btn sv-btn-primary" id="sv-btn-analizar" onclick="svAnalizarNDVI()" disabled style="flex:1">
+            🛰️ Analizar NDVI
+          </button>
+          <button class="sv-btn sv-btn-sec" id="sv-btn-relieve" onclick="svAnalizarRelieve()" disabled style="flex:1" title="Elevación real 30m (útil incluso en barbecho)">
+            ⛰️ Relieve 30m
+          </button>
         </div>
-        <div id="sv-yield-status" style="display:none" class="sv-hint"></div>
-      </div>
-    </div>
 
-    <div class="sv-panel">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>🛰 Variabilidad NDVI</span><span class="sv-arr">▾</span></div>
-      <div class="sv-pb">
-        <p class="sv-hint">Se busca la escena reciente con cobertura útil y se conserva su fecha, proveedor, nubosidad y resolución.</p>
         <label class="sv-tog-row">
-          <input type="checkbox" id="sv-use-elev" disabled/>
-          Topografía SRTM 30m · próximamente como capa independiente
+          <input type="checkbox" id="sv-use-elev" onchange="svToggleElevUI()"/>
+          Combinar Topografía 30m (Loma / Media loma / Bajo)
         </label>
-        <div id="sv-elev-config" style="display:none;flex-direction:column;gap:4px">
+        <div id="sv-elev-config" style="display:none;flex-direction:column;gap:5px">
           <div class="sv-weight-row">
             <span>NDVI</span>
             <input type="range" id="sv-w-ndvi" min="30" max="80" step="10" value="60" oninput="svSyncWeights()"/>
             <span class="sv-weight-val" id="sv-w-ndvi-v">60%</span>
           </div>
           <div class="sv-weight-row">
-            <span>Topog.</span>
+            <span>Relieve</span>
             <input type="range" id="sv-w-elev" min="20" max="70" step="10" value="40" oninput="svSyncWeights2()"/>
             <span class="sv-weight-val" id="sv-w-elev-v">40%</span>
           </div>
-          <p class="sv-hint" style="font-style:italic">La topografía complementa la escena; no determina por sí sola el potencial productivo.</p>
         </div>
-        <button class="sv-btn sv-btn-primary sv-btn-full" id="sv-btn-analizar" onclick="svAnalizarNDVI()" disabled>
-          🛰 Analizar variabilidad del lote
-        </button>
+
+        <div id="sv-viabilidad-box" style="display:none"></div>
+
         <div id="sv-ndvi-result" style="display:none;flex-direction:column;gap:0">
           <div class="sv-srow"><span>NDVI promedio</span><span class="sv-sval" id="sv-r-avg">—</span></div>
-          <div class="sv-srow"><span>NDVI máximo</span><span class="sv-sval" id="sv-r-max">—</span></div>
-          <div class="sv-srow"><span>NDVI mínimo</span><span class="sv-sval" id="sv-r-min">—</span></div>
+          <div class="sv-srow"><span>NDVI máx / mín</span><span class="sv-sval"><span id="sv-r-max">—</span> / <span id="sv-r-min">—</span></span></div>
           <div class="sv-srow"><span>Variabilidad (CV)</span><span class="sv-sval" id="sv-r-cv">—</span></div>
           <div class="sv-srow"><span>Fuente</span><span class="sv-sval" id="sv-r-src" style="font-size:10px">—</span></div>
+        </div>
+        <div id="sv-elev-result" style="display:none;flex-direction:column;gap:0"></div>
+
+        <div style="border-top:1px solid var(--sv-bdr);padding-top:8px;margin-top:2px">
+          <div id="sv-lote-rinde-banner" style="display:none;margin-bottom:6px"></div>
+          <label class="sv-btn sv-btn-sec sv-btn-full sv-btn-sm" style="cursor:pointer">
+            📊 Importar CSV monitor de cosecha (JD / Ag Leader / CNH)
+            <input type="file" accept=".csv,.txt" onchange="svImportarCSV(event)" style="display:none"/>
+          </label>
+          <div id="sv-csv-ok" style="display:none;margin-top:5px"></div>
+          <div id="sv-csv-cols" class="sv-col-sel" style="display:none;margin-top:5px">
+            <div class="sv-col-row"><label>Latitud</label><select id="sv-col-lat"></select></div>
+            <div class="sv-col-row"><label>Longitud</label><select id="sv-col-lng"></select></div>
+            <div class="sv-col-row"><label>Rendim.</label><select id="sv-col-rend"></select></div>
+            <button class="sv-btn sv-btn-primary sv-btn-full sv-btn-sm" onclick="svConfirmarCSV()" style="margin-top:2px">✓ Confirmar columnas</button>
+          </div>
+          <div id="sv-yield-status" style="display:none;margin-top:4px" class="sv-hint"></div>
         </div>
       </div>
     </div>
 
     <div class="sv-panel">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>🗺 Zonificación</span><span class="sv-arr">▾</span></div>
+      <div class="sv-ph" onclick="svTogglePanel(this)"><span><b class="sv-step">3</b> Zonificación de Ambientes</span><span class="sv-arr">▾</span></div>
       <div class="sv-pb">
         <span class="sv-flabel">Número de ambientes</span>
         <div style="display:flex;gap:6px">
@@ -3991,49 +3990,69 @@
           <button class="sv-btn-zona active" id="sv-z3" onclick="svSelZonas(3)">3</button>
           <button class="sv-btn-zona" id="sv-z4" onclick="svSelZonas(4)">4</button>
         </div>
-        <span class="sv-flabel">Suavizado de bordes</span>
+        <span class="sv-flabel">Suavizado operativo de bordes</span>
         <select id="sv-smoothing">
           <option value="0">Sin suavizar</option>
-          <option value="2" selected>Suave (2 pasadas)</option>
-          <option value="4">Fuerte (4 pasadas)</option>
+          <option value="2" selected>Suave (2 pasadas — recomendado)</option>
+          <option value="4">Fuerte (4 pasadas — lotes muy heterogéneos)</option>
         </select>
         <button class="sv-btn sv-btn-primary sv-btn-full" id="sv-btn-zonificar" onclick="svZonificar()" disabled>
-          🗺 Generar zonas de manejo
+          🗺️ Generar zonas de manejo
         </button>
         <div id="sv-zona-result" style="display:none;flex-direction:column;gap:0"></div>
       </div>
     </div>
 
-    <div class="sv-panel" id="sv-panel-prescripcion" style="display:none">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>💊 Prescripción por zona</span><span class="sv-arr">▾</span></div>
-      <div class="sv-pb" id="sv-pb-prescripcion"></div>
-    </div>
-
     <div class="sv-panel" id="sv-panel-exportar" style="display:none">
-      <div class="sv-ph" onclick="svTogglePanel(this)"><span>📤 Exportar al monitor</span><span class="sv-arr">▾</span></div>
+      <div class="sv-ph" onclick="svTogglePanel(this)"><span><b class="sv-step">4</b> Exportar al Monitor / OT</span><span class="sv-arr">▾</span></div>
       <div class="sv-pb">
-        <button class="sv-btn sv-btn-primary sv-btn-full" onclick="svExportarShapefile()">📦 Shapefile (.zip)</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarISOXML()" style="margin-top:5px;border-color:rgba(200,162,85,.45);color:#1E4D2B;font-weight:700" title="Estándar ISO 11783-10 compatible con John Deere, Trimble y CNH">📡 ISOXML (TASKDATA.XML)</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svEmitirOT()" style="margin-top:5px;background:rgba(37,211,102,.12);border-color:rgba(37,211,102,.45);color:#12592B;font-weight:700">📋 Emitir Orden de Trabajo (WhatsApp)</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarGeoJSON()" style="margin-top:5px">🌐 GeoJSON</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarCSVPresc()" style="margin-top:5px">📊 CSV prescripción</button>
-        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarCSVMonitor()" style="margin-top:5px; background:rgba(26,107,60,.12); border-color:rgba(26,107,60,.4); color:#1a6b3c;" title="Exportar grilla punto por punto para cargadores de sembradoras">🚜 Exportar CSV Monitor (VRA)</button>
-        <p class="sv-hint" style="margin-top:4px">Compatible con QGIS · John Deere Ops Center · Ag Leader · mapshaper.org</p>
+        <button class="sv-btn sv-btn-primary sv-btn-full" onclick="svExportarShapefile()">📦 Shapefile (.zip) · Polígonos disueltos</button>
+        <button class="sv-btn sv-btn-sec sv-btn-full" onclick="svExportarISOXML()" title="Estándar ISO 11783-10 compatible con John Deere, Trimble y CNH">📡 ISOXML (TASKDATA.XML)</button>
+        <button class="sv-btn sv-btn-wa sv-btn-full" onclick="svEmitirOT()">📋 Emitir Orden de Trabajo (WhatsApp)</button>
+        <div class="sv-arow">
+          <button class="sv-btn sv-btn-sec sv-btn-sm" onclick="svExportarGeoJSON()" style="flex:1">🌐 GeoJSON</button>
+          <button class="sv-btn sv-btn-sec sv-btn-sm" onclick="svExportarCSVPresc()" style="flex:1">📊 CSV</button>
+          <button class="sv-btn sv-btn-sec sv-btn-sm" onclick="svExportarCSVMonitor()" style="flex:1" title="Grilla punto por punto">🚜 VRA CSV</button>
+        </div>
+        <p class="sv-hint">Polígonos disueltos limpios compatibles con John Deere Gen4 · Trimble · Plantium · Precision Planting · QGIS.</p>
       </div>
     </div>
 
   </aside>
 
-  <div class="sv-map-area">
-    <div id="sv-demo-badge" class="sv-map-demo-badge" style="display:none">SIN ESCENA REAL</div>
-    <div id="sv-map"></div>
-    <div class="sv-legend-box" id="sv-legend" style="display:none"></div>
-    <div class="sv-chart-panel" id="sv-chart-panel" style="display:none">
-      <div class="sv-chart-hdr">
-        <span>NDVI histórico del lote</span>
-        <span class="sv-chart-tag" id="sv-chart-tag">OBSERVADO</span>
+  <div class="sv-main-col">
+    <div class="sv-map-area">
+      <div id="sv-demo-badge" class="sv-map-demo-badge" style="display:none">SIN ESCENA REAL</div>
+      <!-- Toolbar flotante de capas + opacidad -->
+      <div id="sv-map-toolbar" class="sv-map-toolbar" style="display:none">
+        <button type="button" id="sv-capa-zonas" class="sv-layer-btn" onclick="svSetCapaMapa('zonas')" disabled>🗺️ Zonas</button>
+        <button type="button" id="sv-capa-ndvi" class="sv-layer-btn" onclick="svSetCapaMapa('ndvi')" disabled>🌿 NDVI</button>
+        <button type="button" id="sv-capa-relieve" class="sv-layer-btn" onclick="svSetCapaMapa('relieve')" disabled>⛰️ Relieve</button>
+        <button type="button" id="sv-capa-rinde" class="sv-layer-btn" onclick="svSetCapaMapa('rinde')" disabled>📊 Rinde</button>
+        <button type="button" id="sv-capa-sat" class="sv-layer-btn" onclick="svSetCapaMapa('sat')">🛰️ Satélite</button>
+        <label class="sv-opac-wrap" title="Transparencia de capa">
+          <span>Opac.</span>
+          <input type="range" min="25" max="95" value="74" oninput="svSetOpacidad(this.value)"/>
+          <span id="sv-opac-val">74%</span>
+        </label>
       </div>
-      <canvas id="sv-ndvi-chart" height="80" style="height:80px;width:100%"></canvas>
+      <div id="sv-map"></div>
+      <div class="sv-legend-box" id="sv-legend" style="display:none"></div>
+      <div class="sv-chart-panel" id="sv-chart-panel" style="display:none">
+        <div class="sv-chart-hdr">
+          <span>NDVI histórico del lote</span>
+          <span class="sv-chart-tag" id="sv-chart-tag">OBSERVADO</span>
+        </div>
+        <canvas id="sv-ndvi-chart" height="76" style="height:76px;width:100%"></canvas>
+      </div>
+    </div>
+
+    <!-- PRESCRIPCIÓN Y ROI A ANCHO COMPLETO DEBAJO DEL MAPA -->
+    <div class="sv-presc-deck" id="sv-panel-prescripcion" style="display:none">
+      <div class="sv-presc-deck-hdr">
+        <span>💊 Prescripción Variable por Ambiente &amp; Retorno Económico (VRA vs. Fija)</span>
+      </div>
+      <div class="sv-presc-deck-body" id="sv-pb-prescripcion"></div>
     </div>
   </div>
 
@@ -5446,7 +5465,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=256"></script>
+<script src="js/config.js?v=257"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
