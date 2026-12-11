@@ -1229,146 +1229,146 @@ body:has(#mod-asistente.active) #am-fab-recorrida {
   display: none;
 }
 
-/* ── Unificación Dark Executive en módulos core (Nutrición, Hídrico, Economía, Pulverización, Suelo, Siembra, Maquinaria) ── */
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) {
+/* ── Unificación Dark Executive en módulos core (Nutrición, Hídrico, Economía, Pulverización, Suelo, Siembra, Maquinaria, Rotación) ── */
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) {
   color: var(--am-exec-ink);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(.card, .panel-card, .sem-card, .agua-med, .hrac-card, .hrac-modal) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(.card, .panel-card, .sem-card, .agua-med, .hrac-card, .hrac-modal) {
   background: var(--am-exec-card) !important;
   border: 1px solid var(--am-exec-border) !important;
   color: var(--am-exec-ink);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(.card-title, .card-ttl) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(.card-title, .card-ttl) {
   color: var(--am-exec-ink) !important;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .card .section-title {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .card .section-title {
   color: var(--am-exec-gold) !important;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .card-sub {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .card-sub {
   color: var(--am-exec-muted) !important;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .card-hdr {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .card-hdr {
   border-bottom-color: var(--am-exec-border-soft);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .divider {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .divider {
   border-top-color: var(--am-exec-border-soft);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .sl {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .sl {
   color: var(--am-exec-green);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .sl::after {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .sl::after {
   background: linear-gradient(90deg, rgba(109, 191, 130, .32), transparent);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .it {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .it {
   background: rgba(109, 191, 130, .16);
   color: #A8E6BB;
 }
 
 /* Formularios Dark Executive */
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(label, .form-lbl) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(label, .form-lbl) {
   color: var(--am-exec-muted);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(select, input[type="number"], input[type="text"], input[type="date"], textarea, .form-sel, .form-inp) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(select, input[type="number"], input[type="text"], input[type="date"], textarea, .form-sel, .form-inp) {
   background-color: rgba(8, 20, 13, .92) !important;
   color: var(--am-exec-ink) !important;
   border-color: rgba(109, 191, 130, .3) !important;
   color-scheme: dark;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(select, .form-sel) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(select, .form-sel) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23A8E6BB' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right .85rem center !important;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(input[readonly], select:disabled, .form-sel:disabled, .form-inp[readonly]) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(input[readonly], select:disabled, .form-sel:disabled, .form-inp[readonly]) {
   background-color: rgba(255, 255, 255, .055) !important;
   color: rgba(237, 224, 196, .7) !important;
   border-color: rgba(237, 224, 196, .16) !important;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) input[type="range"] {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) input[type="range"] {
   background: rgba(109, 191, 130, .24);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .sv {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .sv {
   color: #8EE0A4;
 }
 
 /* Botones secundarios & mini-botones */
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .btn-s {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .btn-s {
   background: rgba(255, 255, 255, .08);
   color: var(--am-exec-ink);
   border-color: rgba(109, 191, 130, .3);
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .btn-s:hover {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .btn-s:hover {
   background: rgba(109, 191, 130, .18);
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .mini-btn {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .mini-btn {
   background: rgba(122, 186, 238, .12);
   border-color: rgba(122, 186, 238, .34);
   color: #9ED0F8;
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .mini-btn-danger {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .mini-btn-danger {
   background: rgba(212, 82, 42, .14);
   border-color: rgba(212, 82, 42, .38);
   color: #F6A08C;
 }
 
 /* Tablas Dark Executive */
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(.dt th, .hist-tbl th) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(.dt th, .hist-tbl th) {
   background: rgba(109, 191, 130, .1);
   color: #A8E6BB;
   border-bottom-color: rgba(109, 191, 130, .24);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(.dt td, .hist-tbl td) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(.dt td, .hist-tbl td) {
   color: var(--am-exec-ink);
   border-bottom-color: rgba(237, 224, 196, .09);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) :is(.dt tr:hover td, .hist-tbl tr:hover td) {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) :is(.dt tr:hover td, .hist-tbl tr:hover td) {
   background: rgba(109, 191, 130, .08);
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .dt .hl td {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .dt .hl td {
   background: rgba(109, 191, 130, .14);
 }
 
 /* Alertas Dark Executive */
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .alert.ok {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .alert.ok {
   background: rgba(42, 122, 74, .18);
   border-color: #6DBF82;
   color: #C4F0D0;
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .alert.warn {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .alert.warn {
   background: rgba(184, 122, 32, .18);
   border-color: #E8B84B;
   color: #F7DF9F;
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .alert.danger {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .alert.danger {
   background: rgba(212, 82, 42, .18);
   border-color: #E86A4A;
   color: #F9C0B2;
 }
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .alert.info {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .alert.info {
   background: rgba(58, 122, 184, .16);
   border-color: #6EAEE6;
   color: #C4E2FC;
 }
 
-body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria) .pb {
+body.dl-en-modulo :is(#mod-nutricion, #mod-hidrico, #mod-economia, #mod-pulverizacion, #mod-suelo, #mod-siembra, #mod-maquinaria, #mod-rotacion) .pb {
   background: rgba(255, 255, 255, .1);
 }
 
@@ -4492,7 +4492,7 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   .ec-crop-strip, .grid-3-ec, .ec-alq-grid { grid-template-columns: 1fr; }
 }
 
-/* ── Rotación de Cultivos v2 — Dark Executive (v260) ── */
+/* ── Rotación de Cultivos v2 — Dark Executive (v260/v261) ── */
 .rot-header-top {
   display: flex;
   align-items: flex-start;
@@ -4501,10 +4501,27 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   flex-wrap: wrap;
   margin-bottom: .9rem;
 }
+.rot-header-top > div:first-child {
+  flex: 1 1 320px;
+}
 .rot-header-btns {
   display: flex;
   gap: .48rem;
   flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+}
+#mod-rotacion .card {
+  background: linear-gradient(155deg, rgba(14, 33, 22, .94), rgba(9, 22, 14, .97)) !important;
+  border: 1px solid rgba(109, 191, 130, .24) !important;
+  color: #F5F0E6 !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .3);
+}
+#mod-rotacion .card-title {
+  color: #F5F0E6 !important;
+  border-bottom: 1px solid rgba(237, 224, 196, .09);
+  padding-bottom: .55rem;
+  margin-bottom: .8rem;
 }
 .rot-presets-bar {
   display: flex;
@@ -4655,21 +4672,82 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   gap: 1rem;
   align-items: stretch;
 }
+.rot-chart-card {
+  display: flex;
+  flex-direction: column;
+}
+.rot-chart-wrap {
+  position: relative;
+  height: 255px;
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+.rot-chart-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: .85rem;
+  padding-top: .75rem;
+  border-top: 1px solid rgba(237, 224, 196, .1);
+}
+.rot-sum-pill {
+  background: rgba(0, 0, 0, .26);
+  border: 1px solid rgba(237, 224, 196, .11);
+  border-radius: 9px;
+  padding: .48rem .6rem;
+}
+.rot-sum-pill span {
+  display: block;
+  font-size: .62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: rgba(237, 224, 196, .58);
+}
+.rot-sum-pill strong {
+  display: block;
+  font-size: .88rem;
+  font-weight: 800;
+  margin-top: .12rem;
+  color: #F5F0E6;
+}
 .rot-obs-item {
   display: flex;
   align-items: flex-start;
-  gap: .5rem;
-  padding: .55rem .72rem;
+  gap: .55rem;
+  padding: .62rem .78rem;
   border-radius: 9px;
-  margin-bottom: .45rem;
-  font-size: .76rem;
-  line-height: 1.42;
-  color: #F4EFE4;
+  margin-bottom: .5rem;
+  font-size: .77rem;
+  line-height: 1.45;
+  color: #F5F0E6;
   border: 1px solid transparent;
+  border-left-width: 3px;
 }
-.rot-obs-ok   { background: rgba(109, 191, 130, .14); border-color: rgba(109, 191, 130, .35); }
-.rot-obs-warn { background: rgba(232, 184, 75, .14);  border-color: rgba(232, 184, 75, .38); }
-.rot-obs-err  { background: rgba(224, 99, 66, .16);   border-color: rgba(224, 99, 66, .42); }
+.rot-obs-item strong { color: #FFFFFF; }
+.rot-obs-ok   { background: rgba(46, 152, 86, .16); border-color: rgba(109, 191, 130, .32); border-left-color: #6DBF82; }
+.rot-obs-warn { background: rgba(212, 152, 42, .16); border-color: rgba(232, 184, 75, .36); border-left-color: #F0C35A; color: #FDF3D8; }
+.rot-obs-err  { background: rgba(214, 78, 52, .18); border-color: rgba(238, 114, 88, .38); border-left-color: #F07B63; color: #FCE6E1; }
+
+.rot-star-off { color: rgba(237, 224, 196, .2); }
+.rot-compat-num {
+  display: inline-block;
+  margin-left: .35rem;
+  font-size: .66rem;
+  font-weight: 800;
+  opacity: .85;
+}
+.rot-risk-pill {
+  display: inline-block;
+  padding: .14rem .5rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.rot-risk-bajo  { background: rgba(78, 201, 126, .16); color: #8EE8A8; border: 1px solid rgba(78, 201, 126, .35); }
+.rot-risk-medio { background: rgba(232, 184, 75, .16); color: #F7D888; border: 1px solid rgba(232, 184, 75, .38); }
+.rot-risk-alto  { background: rgba(224, 90, 66, .2);   color: #FBA999; border: 1px solid rgba(224, 90, 66, .42); }
 
 @media (max-width: 980px) {
   .rot-timeline-grid { grid-template-columns: repeat(2, 1fr); }
@@ -4677,5 +4755,5 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   .rot-main-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .rot-timeline-grid, .rot-kpi-grid { grid-template-columns: 1fr; }
+  .rot-timeline-grid, .rot-kpi-grid, .rot-chart-summary { grid-template-columns: 1fr; }
 }

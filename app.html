@@ -4263,27 +4263,27 @@
       <div class="rot-slot">
         <div class="rot-slot-tag">Antecesor</div>
         <div class="rot-slot-yr" id="rot-anio-lbl-0">2025/26</div>
-        <select id="rot-cult-0" class="rot-sel" onchange="rotActualizar()"></select>
+        <select id="rot-cult-0" class="rot-sel" onchange="rotActualizar(true)"></select>
       </div>
       <div class="rot-slot is-actual">
         <div class="rot-slot-tag">Campaña actual</div>
         <div class="rot-slot-yr" id="rot-anio-lbl-1">2026/27</div>
-        <select id="rot-cult-1" class="rot-sel" onchange="rotActualizar()"></select>
+        <select id="rot-cult-1" class="rot-sel" onchange="rotActualizar(true)"></select>
       </div>
       <div class="rot-slot is-prox">
         <div class="rot-slot-tag">Próxima campaña</div>
         <div class="rot-slot-yr" id="rot-anio-lbl-2">2027/28</div>
-        <select id="rot-cult-2" class="rot-sel" onchange="rotActualizar()"></select>
+        <select id="rot-cult-2" class="rot-sel" onchange="rotActualizar(true)"></select>
       </div>
       <div class="rot-slot">
         <div class="rot-slot-tag">Año +2</div>
         <div class="rot-slot-yr" id="rot-anio-lbl-3">2028/29</div>
-        <select id="rot-cult-3" class="rot-sel" onchange="rotActualizar()"></select>
+        <select id="rot-cult-3" class="rot-sel" onchange="rotActualizar(true)"></select>
       </div>
       <div class="rot-slot">
         <div class="rot-slot-tag">Año +3</div>
         <div class="rot-slot-yr" id="rot-anio-lbl-4">2029/30</div>
-        <select id="rot-cult-4" class="rot-sel" onchange="rotActualizar()"></select>
+        <select id="rot-cult-4" class="rot-sel" onchange="rotActualizar(true)"></select>
       </div>
     </div>
   </div>
@@ -4317,11 +4317,12 @@
 
   <!-- GRILLA 2 COLUMNAS: GRÁFICO + DIAGNÓSTICO SANITARIO -->
   <div class="rot-main-grid">
-    <div class="card">
+    <div class="card rot-chart-card">
       <div class="card-title">📊 Balance de Nitrógeno y Aporte de Carbono (5 campañas)</div>
-      <div style="position:relative;height:240px">
+      <div class="rot-chart-wrap">
         <canvas id="rot-chart"></canvas>
       </div>
+      <div id="rot-chart-summary" class="rot-chart-summary"></div>
     </div>
     <div class="card">
       <div class="card-title">🧠 Diagnóstico agronómico, sanidad y malezas</div>
@@ -5575,7 +5576,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=259"></script>
+<script src="js/config.js?v=260"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -181,7 +181,20 @@
       ? lote.data.rotacion.map(_normCultivo).filter(Boolean)
       : null;
 
-    if (guardada && guardada.length === 5) {
+    // Detectar secuencia placeholder heredada del módulo viejo (5 Sojas sin edición manual)
+    // cuando el lote tiene otro cultivo activo o antecesor real cargado en Planificación
+    var esPlaceholderViejo = false;
+    if (guardada && guardada.length === 5 && lote && lote.data && !lote.data.rotacionManual) {
+      var todasSoja = guardada.every(function (c) { return c === 'Soja'; });
+      var cultLote = _normCultivo((lote.data.planificacionSiembra && lote.data.planificacionSiembra.verano && lote.data.planificacionSiembra.verano.cultivo) || lote.data.cultivo);
+      var antLote = _normCultivo(lote.data.antecesor);
+      if (todasSoja && ((cultLote && cultLote !== 'Soja') || (antLote && antLote !== 'Soja'))) {
+        esPlaceholderViejo = true;
+      }
+    }
+
+    var usandoGuardada = !!(guardada && guardada.length === 5 && !esPlaceholderViejo);
+    if (usandoGuardada) {
       _secuencia = guardada.slice();
     } else {
       _secuencia = _secuenciaDesdeLote(lote);
@@ -195,7 +208,7 @@
     }
     var note = gi('rot-lote-sync-note');
     if (note && lote) {
-      note.textContent = 'Lote activo: ' + (lote.nombre || 'Lote') + (guardada ? ' · secuencia guardada' : ' · armada desde tu planificación');
+      note.textContent = 'Lote activo: ' + (lote.nombre || 'Lote') + (usandoGuardada ? ' · secuencia guardada' : ' · armada desde tu planificación');
     }
   }
 
@@ -298,18 +311,29 @@
     var colMal = ev.malTone === 'ok' ? '#7EE09B' : ev.malTone === 'warn' ? '#F5D27E' : '#F59886';
     if (gi('rot-mal-val')) { gi('rot-mal-val').textContent = ev.malNivel; gi('rot-mal-val').style.color = colMal; }
     if (gi('rot-mal-sub')) { gi('rot-mal-sub').textContent = ev.ratioGram + '% gramíneas · ' + (100 - ev.ratioGram) + '% dicotiledóneas'; }
+
+    // Resumen compacto debajo del gráfico para balancear columnas
+    var sumBox = gi('rot-chart-summary');
+    if (sumBox && ev.nData && ev.nData.length) {
+      var nFinal = ev.nData[ev.nData.length - 1].nAcum;
+      var cTotal = ev.nData.reduce(function (s, d) { return s + d.rastrojo; }, 0);
+      var metaGap = Math.round((ev.rastrojoProm - 6.5) * 10) / 10;
+      sumBox.innerHTML =
+        '<div class="rot-sum-pill"><span>Balance N (5 camp.)</span><strong style="color:' + (nFinal >= 0 ? '#7EE09B' : '#F59886') + '">' + (nFinal >= 0 ? '+' : '') + nFinal + ' kg/ha</strong></div>' +
+        '<div class="rot-sum-pill"><span>Rastrojo total (5 años)</span><strong style="color:' + colC + '">' + cTotal.toFixed(1) + ' t MS/ha</strong></div>' +
+        '<div class="rot-sum-pill"><span>vs. Meta MO (6.5 t/año)</span><strong style="color:' + (metaGap >= 0 ? '#7EE09B' : '#F5D27E') + '">' + (metaGap >= 0 ? '+' : '') + metaGap.toFixed(1) + ' t/año</strong></div>';
+    }
   }
 
   function renderTabla(secuencia, ev) {
     var cont = gi('rot-tabla');
     if (!cont) return;
     var labels = _campLabels();
-    var riesgoCol = { bajo: '#7EE09B', medio: '#F5D27E', alto: '#F59886' };
     var scoreCol = function (s) { return s >= 4 ? '#7EE09B' : s === 3 ? '#F5D27E' : '#F59886'; };
 
     var html = '<table class="dt rot-tbl"><thead><tr>' +
       '<th>Campaña</th><th>Cultivo / Secuencia</th><th>Antecesor</th>' +
-      '<th style="text-align:center">Compat.</th><th style="text-align:center">Riesgo</th>' +
+      '<th style="text-align:center">Compatibilidad</th><th style="text-align:center">Riesgo</th>' +
       '<th class="mn">Rastrojo (t MS)</th><th class="mn">Balance N</th><th class="mn">N acum.</th>' +
       '</tr></thead><tbody>';
 
@@ -317,12 +341,21 @@
       var nd = ev.nData[i], cd = ev.compatData[i], d = CULTIVOS[nombre] || {};
       var scV = cd.compat ? cd.compat.score : null;
       var rgV = cd.compat ? cd.compat.riesgo : '—';
+      var starsHtml = scV
+        ? ('<span style="color:' + scoreCol(scV) + '">' + '★'.repeat(scV) + '</span>' +
+           '<span class="rot-star-off">' + '★'.repeat(5 - scV) + '</span>' +
+           '<span class="rot-compat-num" style="color:' + scoreCol(scV) + '">' + scV + '/5</span>')
+        : '<span style="opacity:.5">—</span>';
+      var riskHtml = rgV === '—'
+        ? '<span style="opacity:.5">—</span>'
+        : '<span class="rot-risk-pill rot-risk-' + rgV + '">' + rgV.charAt(0).toUpperCase() + rgV.slice(1) + '</span>';
+
       html += '<tr' + (i === 1 ? ' class="hl"' : '') + '>' +
-        '<td><strong>' + labels[i] + '</strong>' + (i === 1 ? ' <small style="color:#8DD8A0">(Actual)</small>' : '') + '</td>' +
-        '<td><span style="display:inline-flex;align-items:center;gap:.4rem"><span style="width:9px;height:9px;border-radius:50%;background:' + (d.color || '#888') + '"></span><strong>' + nombre + '</strong></span></td>' +
-        '<td style="opacity:.7">' + (cd.anterior || '—') + '</td>' +
-        '<td style="text-align:center;font-weight:800;color:' + (scV ? scoreCol(scV) : '#888') + '">' + (scV ? ('★'.repeat(scV) + '☆'.repeat(5 - scV)) : '—') + '</td>' +
-        '<td style="text-align:center;font-weight:700;color:' + (riesgoCol[rgV] || '#888') + '">' + (rgV === '—' ? '—' : rgV.charAt(0).toUpperCase() + rgV.slice(1)) + '</td>' +
+        '<td><strong>' + labels[i] + '</strong>' + (i === 1 ? ' <small style="color:#8DD8A0;font-weight:700">(Actual)</small>' : '') + '</td>' +
+        '<td><span style="display:inline-flex;align-items:center;gap:.45rem"><span style="width:9px;height:9px;border-radius:50%;flex-shrink:0;background:' + (d.color || '#888') + '"></span><strong>' + nombre + '</strong></span></td>' +
+        '<td style="opacity:.75">' + (cd.anterior || '—') + '</td>' +
+        '<td style="text-align:center;font-weight:800;white-space:nowrap">' + starsHtml + '</td>' +
+        '<td style="text-align:center">' + riskHtml + '</td>' +
         '<td class="mn" style="color:' + (nd.rastrojo >= 6 ? '#7EE09B' : '#F5D27E') + '">' + nd.rastrojo.toFixed(1) + ' t</td>' +
         '<td class="mn" style="color:' + (nd.nBalance >= 0 ? '#7EE09B' : '#F59886') + '">' + (nd.nBalance >= 0 ? '+' : '') + nd.nBalance + ' kg</td>' +
         '<td class="mn" style="font-weight:800;color:' + (nd.nAcum >= 0 ? '#7EE09B' : '#EDE0C4') + '">' + (nd.nAcum >= 0 ? '+' : '') + nd.nAcum + ' kg</td>' +
@@ -346,12 +379,28 @@
 
     if (ev.rastrojoProm < 5.2) {
       obs.push({ nivel: 'warn', texto: '<strong>Balance de Carbono negativo (' + ev.rastrojoProm.toFixed(1) + ' t MS/ha·año):</strong> incorporar Maíz, Sorgo, Trigo/Soja 2ª o Cultivo de Servicio para superar 6.5 t MS/ha.' });
+    } else if (ev.rastrojoProm >= 6.5) {
+      obs.push({ nivel: 'ok', texto: '<strong>Balance de Carbono positivo (' + ev.rastrojoProm.toFixed(1) + ' t MS/ha·año):</strong> cobertura suficiente para sostener o incrementar materia orgánica en siembra directa.' });
     }
 
+    // Agrupar alertas sanitarias consecutivas idénticas (evita repetir 4 veces el mismo cartel)
+    var grupos = [];
     ev.compatData.forEach(function (cd, i) {
       if (cd.compat && cd.compat.score <= 2) {
-        obs.push({ nivel: 'err', texto: '<strong>' + labels[i] + ' (' + cd.anterior + ' → ' + cd.cultivo + '):</strong> ' + cd.compat.nota });
+        var par = cd.anterior + ' → ' + cd.cultivo;
+        var last = grupos[grupos.length - 1];
+        if (last && last.par === par && last.lastIdx === i - 1) {
+          last.endLbl = labels[i];
+          last.count++;
+          last.lastIdx = i;
+        } else {
+          grupos.push({ par: par, startLbl: labels[i], endLbl: labels[i], count: 1, lastIdx: i, nota: cd.compat.nota });
+        }
       }
+    });
+    grupos.forEach(function (g) {
+      var rango = g.count > 1 ? (g.startLbl + ' a ' + g.endLbl + ' (' + g.count + ' pases · ' + g.par + ')') : (g.startLbl + ' (' + g.par + ')');
+      obs.push({ nivel: 'err', texto: '<strong>' + rango + ':</strong> ' + g.nota });
     });
 
     var ico = { ok: '✅', warn: '⚠️', err: '🚫' };
@@ -425,21 +474,24 @@
   }
 
   // ── ACCIONES GLOBALES ─────────────────────────────────
-  window.rotActualizar = function () {
+  window.rotActualizar = function (esCambioUsuario) {
     _secuencia = [];
     for (var i = 0; i < 5; i++) _secuencia.push(gv('rot-cult-' + i) || 'Soja');
 
-    try {
-      var loteRot = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
-      if (loteRot) {
-        loteRot.data = loteRot.data || {};
-        var prevRot = Array.isArray(loteRot.data.rotacion) ? loteRot.data.rotacion.join('|') : '';
-        if (prevRot !== _secuencia.join('|')) {
-          loteRot.data.rotacion = _secuencia.slice();
-          if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    if (esCambioUsuario !== false) {
+      try {
+        var loteRot = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+        if (loteRot) {
+          loteRot.data = loteRot.data || {};
+          var prevRot = Array.isArray(loteRot.data.rotacion) ? loteRot.data.rotacion.join('|') : '';
+          if (prevRot !== _secuencia.join('|') || !loteRot.data.rotacionManual) {
+            loteRot.data.rotacion = _secuencia.slice();
+            loteRot.data.rotacionManual = true;
+            if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     _lastEval = calcularMetricas(_secuencia);
     renderKPIs(_lastEval);
@@ -454,13 +506,13 @@
     if (!seq) return;
     _secuencia = seq.slice();
     for (var i = 0; i < 5; i++) cultOpts('rot-cult-' + i, _secuencia[i]);
-    window.rotActualizar();
+    window.rotActualizar(true);
     if (typeof window.amToast === 'function') window.amToast('Plantilla de rotación aplicada', 'ok');
   };
 
   window.rotImportarDesdeLote = function () {
     inicializar(true);
-    window.rotActualizar();
+    window.rotActualizar(true);
     if (typeof window.amToast === 'function') window.amToast('Secuencia actualizada desde la planificación del lote', 'ok');
   };
 
@@ -469,6 +521,7 @@
     if (!lote || !_secuencia.length) return false;
     lote.data = lote.data || {};
     lote.data.rotacion = _secuencia.slice();
+    lote.data.rotacionManual = true;
 
     // Antecesor = Slot 0; Campaña actual = Slot 1; Próxima campaña = Slot 2
     var mapGruesa = function (c) {
@@ -550,7 +603,7 @@
 
   window.rotCargarLoteActivo = function () {
     inicializar(false);
-    window.rotActualizar();
+    window.rotActualizar(false);
   };
 
   window.rotEvaluarSecuencia = calcularMetricas;
@@ -559,7 +612,7 @@
     setTimeout(function () {
       if (gi('rot-cult-0')) {
         inicializar(false);
-        window.rotActualizar();
+        window.rotActualizar(false);
       }
     }, 120);
   }
