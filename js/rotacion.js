@@ -1,362 +1,370 @@
-// ════════════════════════════════════════════════════════
-// AGROMOTOR — rotacion.js  v1.0
-// Planificador de rotación de cultivos
-//
-// · Secuencia editable de hasta 5 años
-// · Matriz de compatibilidad entre cultivos
-// · Balance de nitrógeno acumulado
-// · Score de rotación con semáforo
-// · Gráfico de N balance + Riesgo sanitario
-// · Recomendaciones automáticas
-// ════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// AGROMOTOR — rotacion.js  v2.0
+// Planificador de Rotación Multiañal (5 campañas · Dark Executive)
+// · Incluye doble cultivo (Trigo/Soja 2ª, Cebada/Soja 2ª) y Cultivo de Servicio
+// · Balance de Nitrógeno (INTA/AACREA), Balance de Carbono/Rastrojo (t MS/ha)
+// · Índice de Intensificación Verde (%) y Riesgo de Malezas Resistentes / HRAC
+// · 4 Plantillas regionales + Herencia y sincronización bidireccional con Planificación
+// · Gráfico dual N/Carbono + Exportación PDF y PNG
+// ════════════════════════════════════════════════════════════════════
 
 (function () {
   'use strict';
 
-  // ── DATOS DE CULTIVOS ─────────────────────────────────
+  // ── DATOS AGRONÓMICOS DE CULTIVOS (INTA / AACREA Argentina) ─────────
+  // nFij/nExt/nRes: kg N/ha · rastrojoTms: t MS/ha de residuo aportado · diasVerdes: días/año con raíces vivas
   var CULTIVOS = {
-    'Soja':     { color:'#d4a017', emoji:'🟡', grupo:'leguminosa',
-                  nFij:80, nExt:220, nRes:10,  diasCiclo:140,
-                  enfermedadesKey:'soja', mala_hierba:'latifoliadas' },
-    'Maíz':     { color:'#e07020', emoji:'🟠', grupo:'cereal_verano',
-                  nFij:0,  nExt:180, nRes:30,  diasCiclo:145,
-                  enfermedadesKey:'maiz', mala_hierba:'gramíneas' },
-    'Trigo':    { color:'#9e7b3a', emoji:'🟤', grupo:'cereal_invierno',
-                  nFij:0,  nExt:120, nRes:25,  diasCiclo:130,
-                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
-    'Cebada':   { color:'#b08942', emoji:'🌾', grupo:'cereal_invierno',
-                  nFij:0,  nExt:110, nRes:22,  diasCiclo:120,
-                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
-    'Colza':    { color:'#d4b82c', emoji:'🌼', grupo:'oleaginosa_invierno',
-                  nFij:0,  nExt:130, nRes:15,  diasCiclo:155,
-                  enfermedadesKey:'colza', mala_hierba:'latifoliadas' },
-    'Girasol':  { color:'#ffd600', emoji:'🌻', grupo:'oleaginosa',
-                  nFij:0,  nExt:110, nRes:5,   diasCiclo:130,
-                  enfermedadesKey:'girasol', mala_hierba:'latifoliadas' },
-    'Sorgo':    { color:'#c62828', emoji:'🔴', grupo:'cereal_verano',
-                  nFij:0,  nExt:90,  nRes:35,  diasCiclo:130,
-                  enfermedadesKey:'cereal', mala_hierba:'gramíneas' },
-    'Barbecho': { color:'#78909c', emoji:'🌿', grupo:'barbecho',
-                  nFij:0,  nExt:0,   nRes:0,   diasCiclo:180,
-                  enfermedadesKey:'barbecho', mala_hierba:'ambas' },
+    'Soja':          { color:'#e5b84b', emoji:'🌱', grupo:'leguminosa',          tipo:'dicot',    nFij:135, nExt:185, nRes:10, rastrojoTms:3.8,  diasVerdes:140 },
+    'Maíz':          { color:'#4ec97e', emoji:'🌽', grupo:'cereal_verano',       tipo:'graminea', nFij:0,   nExt:145, nRes:35, rastrojoTms:11.5, diasVerdes:150 },
+    'Trigo/Soja 2ª': { color:'#4fc3f7', emoji:'🌾', grupo:'doble_cultivo',       tipo:'mixto',    nFij:95,  nExt:215, nRes:35, rastrojoTms:9.5,  diasVerdes:270 },
+    'Cebada/Soja 2ª':{ color:'#64b5f6', emoji:'🌾', grupo:'doble_cultivo',       tipo:'mixto',    nFij:95,  nExt:205, nRes:32, rastrojoTms:9.2,  diasVerdes:265 },
+    'Trigo':         { color:'#c8a255', emoji:'🌾', grupo:'cereal_invierno',     tipo:'graminea', nFij:0,   nExt:110, nRes:25, rastrojoTms:6.2,  diasVerdes:145 },
+    'Cebada':        { color:'#b89448', emoji:'🌾', grupo:'cereal_invierno',     tipo:'graminea', nFij:0,   nExt:105, nRes:22, rastrojoTms:6.0,  diasVerdes:135 },
+    'Colza':         { color:'#f2d06b', emoji:'🟡', grupo:'oleaginosa_invierno', tipo:'dicot',    nFij:0,   nExt:115, nRes:18, rastrojoTms:5.4,  diasVerdes:165 },
+    'Girasol':       { color:'#ffd54f', emoji:'🌻', grupo:'oleaginosa',          tipo:'dicot',    nFij:0,   nExt:95,  nRes:10, rastrojoTms:4.4,  diasVerdes:135 },
+    'Sorgo':         { color:'#e07042', emoji:'🌾', grupo:'cereal_verano',       tipo:'graminea', nFij:0,   nExt:95,  nRes:38, rastrojoTms:10.5, diasVerdes:140 },
+    'Servicio':      { color:'#26a69a', emoji:'🌿', grupo:'servicio',            tipo:'mixto',    nFij:75,  nExt:0,   nRes:20, rastrojoTms:6.0,  diasVerdes:175 },
+    'Barbecho':      { color:'#78909c', emoji:'🟫', grupo:'barbecho',            tipo:'barbecho', nFij:0,   nExt:0,   nRes:0,  rastrojoTms:0.4,  diasVerdes:0   },
   };
 
-  // Compatibilidad: score 1-5 para (predecesor → sucesor)
-  // Fuente: criterios INTA/AACREA rotación pampeana
+  // Matriz de compatibilidad INTA/AACREA (1-5) para (predecesor → sucesor)
   var COMPAT = {
-    'Soja→Soja':        { score:1, riesgo:'alto',   nota:'Máximo 2 años seguidos. Riesgo SCN, Phytophthora, aphanomyces.' },
-    'Soja→Maíz':        { score:5, riesgo:'bajo',   nota:'Excelente. Maíz aprovecha N residual de soja + rompe ciclo de enfermedades.' },
-    'Soja→Trigo':        { score:4, riesgo:'bajo',   nota:'Muy buena. Trigo/soja doble cultivo, eficiente en N.' },
-    'Soja→Girasol':      { score:3, riesgo:'medio',  nota:'Aceptable. Ambos son dicotiledóneas, revisar latifoliadas.' },
-    'Soja→Sorgo':        { score:4, riesgo:'bajo',   nota:'Buena. Rompe ciclos de plagas y enfermedades de soja.' },
-    'Soja→Barbecho':     { score:4, riesgo:'bajo',   nota:'Buena práctica. Permite recarga hídrica y control de malezas.' },
-    'Maíz→Soja':         { score:5, riesgo:'bajo',   nota:'Excelente. Secuencia clásica pampeana. Alta productividad y sanidad.' },
-    'Maíz→Maíz':         { score:2, riesgo:'alto',   nota:'Riesgo de RYLV (Spiroplasma), cornezuelo y acumulación de rastrojo.' },
-    'Maíz→Trigo':        { score:3, riesgo:'medio',  nota:'Aceptable. Exceso de rastrojo puede dificultar implantación de trigo.' },
-    'Maíz→Girasol':      { score:4, riesgo:'bajo',   nota:'Buena. Diversifica entre monocots y dicots.' },
-    'Maíz→Sorgo':        { score:2, riesgo:'alto',   nota:'Dos cereales de verano consecutivos. Riesgo alto de malezas gramíneas.' },
-    'Maíz→Barbecho':     { score:3, riesgo:'medio',  nota:'Útil para control de malezas y recarga hídrica.' },
-    'Trigo→Soja':        { score:5, riesgo:'bajo',   nota:'Excelente. Doble cultivo clásico. Alta eficiencia del sistema.' },
-    'Trigo→Maíz':        { score:4, riesgo:'bajo',   nota:'Muy buena. Cereal invierno + cereal verano, diversificación de épocas.' },
-    'Trigo→Trigo':       { score:1, riesgo:'alto',   nota:'Muy alto riesgo de Fusarium, roya y manchas foliares. Evitar.' },
-    'Trigo→Girasol':     { score:4, riesgo:'bajo',   nota:'Buena. Diversifica entre gramínea y dicotiledónea.' },
-    'Trigo→Sorgo':       { score:3, riesgo:'medio',  nota:'Aceptable. Ambos son gramíneas, revisar malezas.' },
-    'Trigo→Barbecho':    { score:4, riesgo:'bajo',   nota:'Válido. Permite recuperar estructura y controlar malezas.' },
-    'Girasol→Soja':      { score:3, riesgo:'medio',  nota:'Aceptable. Riesgo de Sclerotinia cruzada (ambas dicotiledóneas).' },
-    'Girasol→Maíz':      { score:5, riesgo:'bajo',   nota:'Excelente. Combinación ideal. Diversifica grupos y épocas.' },
-    'Girasol→Trigo':     { score:4, riesgo:'bajo',   nota:'Buena. Trigo rompe ciclo de Sclerotinia.' },
-    'Girasol→Girasol':   { score:1, riesgo:'alto',   nota:'Prohibir. Acumulación de Sclerotinia y Phoma. Mínimo 3-4 años de intervalo.' },
-    'Girasol→Sorgo':     { score:4, riesgo:'bajo',   nota:'Buena. Gramínea diversifica.' },
-    'Girasol→Barbecho':  { score:3, riesgo:'medio',  nota:'Útil. Reduce inóculo de Sclerotinia antes del próximo ciclo.' },
-    'Sorgo→Soja':        { score:4, riesgo:'bajo',   nota:'Buena. Soja rompe ciclo de MDRV y otras enfermedades del sorgo.' },
-    'Sorgo→Maíz':        { score:3, riesgo:'medio',  nota:'Moderada. Ambos son cereales de verano. Vigilar malezas gramíneas.' },
-    'Sorgo→Trigo':       { score:4, riesgo:'bajo',   nota:'Buena. Cereal invierno después de cereal verano.' },
-    'Sorgo→Girasol':     { score:4, riesgo:'bajo',   nota:'Buena. Diversifica. Sorgo acondiciona suelo para girasol.' },
-    'Sorgo→Sorgo':       { score:2, riesgo:'alto',   nota:'Riesgo de MDRV y acumulación de rastrojo. Evitar más de 2 años.' },
-    'Sorgo→Barbecho':    { score:3, riesgo:'medio',  nota:'Válido para manejar rastrojo y malezas.' },
-    'Barbecho→Soja':     { score:4, riesgo:'bajo',   nota:'Buena. Barbecho recarga agua útil para soja de primera.' },
-    'Barbecho→Maíz':     { score:4, riesgo:'bajo',   nota:'Buena. Maíz aprovecha la recarga hídrica del barbecho.' },
-    'Barbecho→Trigo':    { score:3, riesgo:'medio',  nota:'Aceptable. Precaución con implantación.' },
-    'Barbecho→Girasol':  { score:4, riesgo:'bajo',   nota:'Buena. Permite elegir con flexibilidad el siguiente cultivo.' },
-    'Barbecho→Sorgo':    { score:4, riesgo:'bajo',   nota:'Buena. Sorgo tolera condiciones variables de inicio.' },
-    'Barbecho→Barbecho': { score:2, riesgo:'alto',   nota:'Dos barbechos consecutivos: pérdida económica y riesgo de erosión.' },
-    'Cebada→Soja':       { score:5, riesgo:'bajo',   nota:'Excelente doble cultivo: cosecha más temprana de cebada mejora fecha de soja de 2ª.' },
-    'Cebada→Maíz':       { score:4, riesgo:'bajo',   nota:'Muy buena diversificación invierno/verano con rastrojo manejable.' },
-    'Cebada→Cebada':     { score:1, riesgo:'alto',   nota:'Evitar: fuerte acumulación de mancha en red y escaldadura.' },
-    'Cebada→Trigo':      { score:2, riesgo:'alto',   nota:'Dos cereales de invierno seguidos: riesgo de enfermedades foliares y Fusarium.' },
-    'Trigo→Cebada':      { score:2, riesgo:'alto',   nota:'Dos cereales de invierno seguidos: conviene alternar con leguminosa u oleaginosa.' },
-    'Soja→Cebada':       { score:4, riesgo:'bajo',   nota:'Muy buena: aprovecha N residual y deja ventana temprana para la gruesa siguiente.' },
-    'Maíz→Cebada':       { score:3, riesgo:'medio',  nota:'Aceptable: vigilar volumen de rastrojo de maíz en siembra.' },
-    'Cebada→Girasol':  { score: 4, nota: 'Buena rotación gramínea de invierno → oleaginosa de verano.' },
-    'Cebada→Sorgo':    { score: 4, nota: 'Buena cobertura de rastrojo; vigilar disponibilidad de N inicial.' },
-    'Cebada→Colza':    { score: 4, nota: 'Rotación entre cultivos de invierno de familias distintas.' },
-    'Colza→Girasol':   { score: 2, nota: 'Ambas oleaginosas susceptibles a Sclerotinia; espaciar al menos 3 años.' },
-    'Colza→Sorgo':     { score: 5, nota: 'Excelente corte sanitario y aprovechamiento de N residual.' },
-    'Colza→Soja':        { score:4, riesgo:'bajo',   nota:'Buena secuencia invierno-verano; vigilar Sclerotinia en ambientes húmedos.' },
-    'Colza→Maíz':        { score:5, riesgo:'bajo',   nota:'Excelente: raíz pivotante de colza mejora estructura para el maíz.' },
-    'Colza→Trigo':       { score:5, riesgo:'bajo',   nota:'Excelente antecesor de cereales de invierno: corta enfermedades radiculares.' },
-    'Colza→Colza':       { score:1, riesgo:'alto',   nota:'Prohibir: alto riesgo de Phoma y Sclerotinia. Esperar mínimo 3-4 años.' },
-    'Soja→Colza':        { score:3, riesgo:'medio',  nota:'Aceptable: ambas son hospedantes de Sclerotinia; monitorear lotes con historial.' },
-    'Trigo→Colza':       { score:4, riesgo:'bajo',   nota:'Muy buena: diversifica gramínea invernal con brasicácea.' },
-    'Maíz→Colza':        { score:4, riesgo:'bajo',   nota:'Buena: corta ciclo de gramíneas y mejora porosidad superficial.' },
+    'Soja→Soja':                { score:1, riesgo:'alto',  nota:'Monocultivo de soja: alto riesgo de quiste SCN, Phytophthora y pérdida de carbono.' },
+    'Soja→Maíz':                { score:5, riesgo:'bajo',  nota:'Excelente: Maíz aprovecha el N residual de soja y aporta alto volumen de rastrojo.' },
+    'Soja→Trigo/Soja 2ª':       { score:4, riesgo:'bajo',  nota:'Muy buena intensificación; vigilar presencia de latifoliadas y balance de P.' },
+    'Soja→Cebada/Soja 2ª':      { score:4, riesgo:'bajo',  nota:'Muy buena: cebada libera el lote temprano para la soja de 2ª.' },
+    'Soja→Trigo':               { score:4, riesgo:'bajo',  nota:'Muy buena secuencia clásica pampeana.' },
+    'Soja→Cebada':              { score:4, riesgo:'bajo',  nota:'Muy buena: aprovecha N residual y deja ventana temprana.' },
+    'Soja→Colza':               { score:3, riesgo:'medio', nota:'Aceptable: ambas son hospedantes de Sclerotinia; monitorear lotes húmedos.' },
+    'Soja→Girasol':             { score:2, riesgo:'medio', nota:'Dos dicotiledóneas seguidas: riesgo de Sclerotinia y presión de latifoliadas.' },
+    'Soja→Sorgo':               { score:4, riesgo:'bajo',  nota:'Muy buena: leguminosa → gramínea rústica que corta enfermedades de soja.' },
+    'Soja→Servicio':            { score:5, riesgo:'bajo',  nota:'Excelente: cubre suelo desnudo post-soja y frena malezas invernales.' },
+    'Soja→Barbecho':            { score:3, riesgo:'medio', nota:'Válido para recarga hídrica, pero con bajo rastrojo aumenta erosión y malezas.' },
+
+    'Maíz→Soja':                { score:5, riesgo:'bajo',  nota:'Excelente: secuencia clásica pampeana de alta sanidad y estabilidad.' },
+    'Maíz→Maíz':                { score:2, riesgo:'alto',  nota:'Riesgo de chicharrita (Spiroplasma), tizón y exceso de rastrojo en siembra.' },
+    'Maíz→Trigo/Soja 2ª':       { score:4, riesgo:'bajo',  nota:'Muy buena intensificación; cuidar manejo de rastrojo de maíz y N inicial.' },
+    'Maíz→Cebada/Soja 2ª':      { score:4, riesgo:'bajo',  nota:'Buena intensificación; vigilar volumen de rastrojo de maíz.' },
+    'Maíz→Trigo':               { score:3, riesgo:'medio', nota:'Aceptable: alto rastrojo puede inmovilizar N y elevar riesgo de Fusarium.' },
+    'Maíz→Cebada':              { score:3, riesgo:'medio', nota:'Aceptable: vigilar rastrojo y N disponible al macollaje.' },
+    'Maíz→Colza':               { score:4, riesgo:'bajo',  nota:'Muy buena: corta ciclo de gramíneas y mejora porosidad.' },
+    'Maíz→Girasol':             { score:5, riesgo:'bajo',  nota:'Excelente: gramínea → oleaginosa, corta Sclerotinia y diversifica raíces.' },
+    'Maíz→Sorgo':               { score:2, riesgo:'alto',  nota:'Dos gramíneas de verano seguidas: alta presión de malezas gramíneas.' },
+    'Maíz→Servicio':            { score:5, riesgo:'bajo',  nota:'Excelente: vicia fija N y acelera ciclado de rastrojo de maíz.' },
+    'Maíz→Barbecho':            { score:4, riesgo:'bajo',  nota:'Buena cobertura de rastrojo durante el barbecho para recarga hídrica.' },
+
+    'Trigo/Soja 2ª→Maíz':       { score:5, riesgo:'bajo',  nota:'Excelente rotación intensificada: máxima salud de suelo y balance C.' },
+    'Trigo/Soja 2ª→Girasol':    { score:3, riesgo:'medio', nota:'Aceptable, pero la soja de 2ª precede a otra dicotiledónea (vigilar Sclerotinia).' },
+    'Trigo/Soja 2ª→Sorgo':      { score:5, riesgo:'bajo',  nota:'Excelente: suma gramínea de verano tolerante a déficit hídrico.' },
+    'Trigo/Soja 2ª→Soja':       { score:2, riesgo:'alto',  nota:'Soja sobre soja de 2ª: evitar dos leguminosas estivales seguidas.' },
+    'Trigo/Soja 2ª→Trigo/Soja 2ª': { score:2, riesgo:'alto', nota:'Repetir doble cultivo consecutivo acumula enfermedades foliares y extrae mucho P.' },
+    'Trigo/Soja 2ª→Servicio':   { score:5, riesgo:'bajo',  nota:'Excelente puente regenerativo antes de Maíz o Girasol.' },
+
+    'Cebada/Soja 2ª→Maíz':      { score:5, riesgo:'bajo',  nota:'Excelente: alta captura de carbono y sanidad.' },
+    'Cebada/Soja 2ª→Sorgo':     { score:5, riesgo:'bajo',  nota:'Muy buena diversificación hacia gramínea estival.' },
+    'Cebada/Soja 2ª→Soja':      { score:2, riesgo:'alto',  nota:'Evitar soja consecutiva tras soja de 2ª.' },
+    'Cebada/Soja 2ª→Girasol':   { score:3, riesgo:'medio', nota:'Cuidar Sclerotinia tras soja de 2ª.' },
+
+    'Trigo→Soja':               { score:5, riesgo:'bajo',  nota:'Excelente: gramínea de invierno → leguminosa de verano.' },
+    'Trigo→Maíz':               { score:4, riesgo:'bajo',  nota:'Muy buena: diversificación de épocas y excelente cobertura de rastrojo.' },
+    'Trigo→Trigo':              { score:1, riesgo:'alto',  nota:'Muy alto riesgo de Fusarium, manchas foliares y roya. Evitar.' },
+    'Trigo→Cebada':             { score:2, riesgo:'alto',  nota:'Dos cereales de invierno seguidos: alta presión de manchas foliares.' },
+    'Trigo→Girasol':            { score:4, riesgo:'bajo',  nota:'Muy buena: gramínea → oleaginosa.' },
+    'Trigo→Sorgo':              { score:4, riesgo:'bajo',  nota:'Buena: alterna invierno/verano con alta cobertura.' },
+    'Trigo→Colza':              { score:4, riesgo:'bajo',  nota:'Muy buena: diversifica familia dentro de cultivos invernales.' },
+    'Trigo→Servicio':           { score:4, riesgo:'bajo',  nota:'Buena alternativa regenerativa.' },
+    'Trigo→Barbecho':           { score:4, riesgo:'bajo',  nota:'Válido para recarga hídrica hacia gruesa de 1ª.' },
+
+    'Cebada→Soja':              { score:5, riesgo:'bajo',  nota:'Excelente doble cultivo por cosecha temprana.' },
+    'Cebada→Maíz':              { score:4, riesgo:'bajo',  nota:'Muy buena diversificación invierno/verano.' },
+    'Cebada→Cebada':            { score:1, riesgo:'alto',  nota:'Evitar: fuerte acumulación de mancha en red y escaldadura.' },
+    'Cebada→Trigo':             { score:2, riesgo:'alto',  nota:'Dos cereales de invierno seguidos: evitar.' },
+    'Cebada→Girasol':           { score:4, riesgo:'bajo',  nota:'Buena rotación gramínea → oleaginosa.' },
+    'Cebada→Sorgo':             { score:4, riesgo:'bajo',  nota:'Buena cobertura y sanidad.' },
+    'Cebada→Colza':             { score:4, riesgo:'bajo',  nota:'Buena rotación de familias invernales.' },
+
+    'Girasol→Maíz':             { score:5, riesgo:'bajo',  nota:'Excelente: oleaginosa → gramínea de alto aporte de rastrojo.' },
+    'Girasol→Trigo/Soja 2ª':    { score:4, riesgo:'bajo',  nota:'Muy buena: trigo corta el puente de Sclerotinia.' },
+    'Girasol→Trigo':            { score:4, riesgo:'bajo',  nota:'Buena: trigo corta ciclo de Sclerotinia.' },
+    'Girasol→Sorgo':            { score:4, riesgo:'bajo',  nota:'Buena diversificación hacia gramínea rústica.' },
+    'Girasol→Soja':             { score:2, riesgo:'medio', nota:'Riesgo de Sclerotinia cruzada (dos dicotiledóneas seguidas).' },
+    'Girasol→Girasol':          { score:1, riesgo:'alto',  nota:'Prohibido: acumulación severa de Sclerotinia y Phoma (esperar 3–4 años).' },
+
+    'Sorgo→Soja':               { score:4, riesgo:'bajo',  nota:'Muy buena: leguminosa corta ciclo sanitario del sorgo.' },
+    'Sorgo→Girasol':            { score:4, riesgo:'bajo',  nota:'Buena: gramínea → oleaginosa.' },
+    'Sorgo→Trigo/Soja 2ª':      { score:4, riesgo:'bajo',  nota:'Buena intensificación; vigilar N inicial por rastrojo C/N alto.' },
+    'Sorgo→Maíz':               { score:2, riesgo:'alto',  nota:'Dos gramíneas de verano seguidas: presión de malezas gramíneas.' },
+    'Sorgo→Sorgo':              { score:2, riesgo:'alto',  nota:'Evitar repetición: alelopatía y sanidad.' },
+
+    'Colza→Maíz':               { score:5, riesgo:'bajo',  nota:'Excelente: raíz pivotante de colza mejora estructura para Maíz.' },
+    'Colza→Trigo':              { score:5, riesgo:'bajo',  nota:'Excelente corte sanitario para cereales de invierno.' },
+    'Colza→Sorgo':              { score:5, riesgo:'bajo',  nota:'Excelente corte sanitario y aprovechamiento de N.' },
+    'Colza→Soja':               { score:3, riesgo:'medio', nota:'Aceptable: vigilar Sclerotinia.' },
+    'Colza→Girasol':            { score:2, riesgo:'alto',  nota:'Ambas oleaginosas susceptibles a Sclerotinia.' },
+    'Colza→Colza':              { score:1, riesgo:'alto',  nota:'Prohibido repetir: Phoma y Sclerotinia.' },
+
+    'Servicio→Maíz':            { score:5, riesgo:'bajo',  nota:'Excelente: aporte de N biológico (vicia) + supresión de malezas.' },
+    'Servicio→Girasol':         { score:5, riesgo:'bajo',  nota:'Muy buena: cobertura viva y corte de malezas.' },
+    'Servicio→Soja':            { score:4, riesgo:'bajo',  nota:'Muy buena: centeno/avena aportan cobertura que frena Yuyo colorado.' },
+    'Servicio→Sorgo':           { score:5, riesgo:'bajo',  nota:'Excelente inicio limpio de malezas.' },
+
+    'Barbecho→Maíz':            { score:4, riesgo:'bajo',  nota:'Recarga hídrica favorable para Maíz de 1ª.' },
+    'Barbecho→Girasol':         { score:4, riesgo:'bajo',  nota:'Recarga hídrica favorable para Girasol de 1ª.' },
+    'Barbecho→Soja':            { score:4, riesgo:'bajo',  nota:'Buena recarga hídrica.' },
+    'Barbecho→Sorgo':           { score:4, riesgo:'bajo',  nota:'Buena estabilidad.' },
+    'Barbecho→Barbecho':        { score:1, riesgo:'alto',  nota:'Dos años sin cultivo: erosión, pérdida de carbono y lucro cesante.' },
   };
 
-  // ── ESTADO ────────────────────────────────────────────
+  var PRESETS = {
+    nucleo:       ['Trigo/Soja 2ª', 'Maíz', 'Soja', 'Trigo/Soja 2ª', 'Maíz'],
+    nea:          ['Trigo/Soja 2ª', 'Maíz', 'Girasol', 'Trigo/Soja 2ª', 'Sorgo'],
+    nina:         ['Trigo', 'Girasol', 'Sorgo', 'Soja', 'Trigo/Soja 2ª'],
+    regenerativa: ['Servicio', 'Maíz', 'Trigo/Soja 2ª', 'Servicio', 'Girasol']
+  };
+
   var _chart = null;
-  var _secuencia = [];  // array de nombres de cultivo, hasta 5
+  var _secuencia = [];
+  var _lastEval = null;
 
-  // ── HELPERS ───────────────────────────────────────────
-  function gi(id)  { return document.getElementById(id); }
-  function gv(id)  { var e = gi(id); return e ? (e.value || '').trim() : ''; }
+  function gi(id) { return document.getElementById(id); }
+  function gv(id) { var e = gi(id); return e ? (e.value || '').trim() : ''; }
 
-  function ls(k) {
-    try { return localStorage.getItem(k) || ''; } catch(e) { return ''; }
+  function _normCultivo(raw) {
+    if (!raw) return null;
+    if (CULTIVOS[raw]) return raw;
+    var n = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    var found = Object.keys(CULTIVOS).find(function (c) {
+      return c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === n;
+    });
+    return found || null;
+  }
+
+  function _campLabels() {
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = now.getMonth() + 1;
+    var yAct = m <= 5 ? y - 1 : y;
+    var s2 = function (yr) { return String(yr).slice(-2); };
+    // Slot 0 = Antecesor (campaña pasada), Slot 1 = Actual, Slot 2 = Próxima, Slot 3 = +2, Slot 4 = +3
+    return [yAct - 1, yAct, yAct + 1, yAct + 2, yAct + 3].map(function (yr) {
+      return yr + '/' + s2(yr + 1);
+    });
   }
 
   function cultOpts(selId, selected) {
-    var opts = Object.keys(CULTIVOS).map(function(c) {
-      var d = CULTIVOS[c];
-      return '<option value="' + c + '"' + (c === selected ? ' selected' : '') + '>' +
-             d.emoji + ' ' + c + '</option>';
-    }).join('');
     var el = gi(selId);
-    if (el) el.innerHTML = opts;
+    if (!el) return;
+    el.innerHTML = Object.keys(CULTIVOS).map(function (c) {
+      var d = CULTIVOS[c];
+      return '<option value="' + c + '"' + (c === selected ? ' selected' : '') + '>' + d.emoji + ' ' + c + '</option>';
+    }).join('');
   }
 
-  // ── INICIALIZAR SECUENCIA DESDE LOTE ACTIVO ───────────
-  function inicializar() {
+  function _secuenciaDesdeLote(lote) {
+    var d = (lote && lote.data) || {};
+    var ps = d.planificacionSiembra || {};
+    var pVer = ps.verano || {};
+    var pInv = ps.invierno || {};
+    var prox = pVer.proximaCampana || {};
+
+    var ant = _normCultivo(d.antecesor) || (pInv.cultivo ? _normCultivo(pInv.cultivo) : null) || 'Trigo';
+    var cAct = _normCultivo(pVer.cultivo || d.cultivo) || 'Maíz';
+    var cProx = _normCultivo(prox.cultivo) || (cAct === 'Maíz' ? 'Soja' : cAct === 'Soja' ? 'Maíz' : 'Girasol');
+    var c3 = cProx === 'Soja' ? 'Trigo/Soja 2ª' : (cProx === 'Girasol' ? 'Maíz' : 'Trigo/Soja 2ª');
+    var c4 = c3 === 'Trigo/Soja 2ª' ? 'Maíz' : 'Soja';
+    return [ant, cAct, cProx, c3, c4];
+  }
+
+  function inicializar(forzarDesdeLote) {
     var lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
-    var guardada = lote && lote.data && Array.isArray(lote.data.rotacion) && lote.data.rotacion.length === 5
-      ? lote.data.rotacion.filter(function(c) { return !!CULTIVOS[c]; })
+    var guardada = !forzarDesdeLote && lote && lote.data && Array.isArray(lote.data.rotacion) && lote.data.rotacion.length === 5
+      ? lote.data.rotacion.map(_normCultivo).filter(Boolean)
       : null;
 
     if (guardada && guardada.length === 5) {
       _secuencia = guardada.slice();
     } else {
-      var cultActivo = (lote && lote.data && lote.data.cultivo) || ls('am_cultivo') || ls('s-cultivo-val') || 'Soja';
-      var nombre = Object.keys(CULTIVOS).find(function(c) {
-        return c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'') === String(cultActivo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-      }) || 'Soja';
-      _secuencia = [nombre, 'Maíz', 'Trigo', 'Soja', 'Maíz'];
+      _secuencia = _secuenciaDesdeLote(lote);
     }
 
-    // Rellenar los selects
-    for (var i = 0; i < 5; i++) {
-      cultOpts('rot-cult-' + i, _secuencia[i]);
+    for (var i = 0; i < 5; i++) cultOpts('rot-cult-' + i, _secuencia[i]);
+    var labels = _campLabels();
+    for (var j = 0; j < 5; j++) {
+      var lbl = gi('rot-anio-lbl-' + j);
+      if (lbl) lbl.textContent = labels[j];
     }
-
-    // Marcar año 0 como "este año" visualmente
-    actualizarEtiquetas();
-  }
-
-  function actualizarEtiquetas() {
-    var anioBase = new Date().getFullYear();
-    for (var i = 0; i < 5; i++) {
-      var lbl = gi('rot-anio-lbl-' + i);
-      if (lbl) lbl.textContent = anioBase + i;
+    var note = gi('rot-lote-sync-note');
+    if (note && lote) {
+      note.textContent = 'Lote activo: ' + (lote.nombre || 'Lote') + (guardada ? ' · secuencia guardada' : ' · armada desde tu planificación');
     }
   }
 
-  // ── CALCULAR BALANCE N ────────────────────────────────
-  function calcularN(secuencia) {
+  // ── CÁLCULOS AGRONÓMICOS ──────────────────────────────
+  function calcularMetricas(secuencia) {
     var nAcum = 0;
-    var result = [];
-    secuencia.forEach(function(nombre) {
+    var nData = [];
+    var totRastrojo = 0;
+    var totDiasVerdes = 0;
+    var cntGram = 0, cntDicot = 0, cntMixto = 0;
+
+    secuencia.forEach(function (nombre) {
       var d = CULTIVOS[nombre] || CULTIVOS['Soja'];
-      // N disponibilizado = fijación + aporte residuos - extracción por cosecha
       var nBalance = d.nFij + d.nRes - d.nExt;
       nAcum += nBalance;
-      result.push({ nombre: nombre, nBalance: nBalance, nAcum: nAcum });
+      totRastrojo += d.rastrojoTms;
+      totDiasVerdes += d.diasVerdes;
+      if (d.tipo === 'graminea') cntGram++;
+      else if (d.tipo === 'dicot') cntDicot++;
+      else if (d.tipo === 'mixto') cntMixto++;
+      nData.push({ nombre: nombre, nBalance: nBalance, nAcum: nAcum, rastrojo: d.rastrojoTms, diasVerdes: d.diasVerdes });
     });
-    return result;
-  }
 
-  // ── CALCULAR COMPATIBILIDADES ─────────────────────────
-  function calcularCompat(secuencia) {
-    var result = [];
+    var compatData = [];
+    var sumCompat = 0, nCompat = 0;
     for (var i = 0; i < secuencia.length; i++) {
       var actual = secuencia[i];
-      var anterior = i > 0 ? secuencia[i-1] : null;
+      var anterior = i > 0 ? secuencia[i - 1] : null;
       var key = anterior ? (anterior + '→' + actual) : null;
-      var compat = key ? (COMPAT[key] || { score:3, riesgo:'medio', nota:'Sin datos específicos.' }) : null;
-      result.push({ cultivo: actual, anterior: anterior, compat: compat });
+      var compat = key ? (COMPAT[key] || { score: 3, riesgo: 'medio', nota: 'Secuencia intermedia — vigilar malezas y fertilidad.' }) : null;
+      if (compat) { sumCompat += compat.score; nCompat++; }
+      compatData.push({ cultivo: actual, anterior: anterior, compat: compat });
     }
-    return result;
-  }
 
-  // ── CALCULAR SCORE GLOBAL ─────────────────────────────
-  function calcularScore(secuencia) {
-    if (secuencia.length < 2) return 100;
-    var suma = 0;
-    var n = 0;
-    for (var i = 1; i < secuencia.length; i++) {
-      var key = secuencia[i-1] + '→' + secuencia[i];
-      var c = COMPAT[key];
-      if (c) { suma += c.score; n++; }
-    }
-    return n > 0 ? Math.round((suma / n) * 20) : 60;  // 1-5 → 0-100
-  }
-
-  // Conteo de cultivos para diversidad
-  function calcularDiversidad(secuencia) {
     var uniq = {};
-    secuencia.forEach(function(c) { uniq[c] = true; });
-    return Object.keys(uniq).length;
+    secuencia.forEach(function (c) { uniq[c] = true; });
+    var diversidad = Object.keys(uniq).length;
+
+    var rastrojoProm = totRastrojo / Math.max(1, secuencia.length);
+    var intensifPct = Math.min(100, Math.round((totDiasVerdes / (secuencia.length * 365)) * 100));
+
+    // Score compuesto 0–100: 60% compatibilidad sanitaria + 25% carbono/rastrojo + 15% diversidad
+    var scoreCompat = nCompat > 0 ? (sumCompat / nCompat) * 20 : 60;
+    var scoreCarb = Math.min(100, Math.round((rastrojoProm / 7.5) * 100));
+    var scoreDiv = Math.min(100, diversidad * 25);
+    var score = Math.round(scoreCompat * 0.60 + scoreCarb * 0.25 + scoreDiv * 0.15);
+
+    // Riesgo de malezas resistentes (balance gramíneas vs dicotiledóneas)
+    var totalCult = cntGram + cntDicot + cntMixto;
+    var ratioGram = totalCult > 0 ? Math.round(((cntGram + cntMixto * 0.5) / totalCult) * 100) : 0;
+    var malNivel = 'Bajo', malTone = 'ok', malNota = 'Buen equilibrio gramíneas/dicotiledóneas (' + ratioGram + '% gramíneas) para rotar modos de acción HRAC.';
+    if (ratioGram < 30 || ratioGram > 75 || diversidad <= 2) {
+      malNivel = 'Alto'; malTone = 'err';
+      malNota = ratioGram < 30
+        ? 'Predominio fuerte de dicotiledóneas (' + (100 - ratioGram) + '%): alta presión de Yuyo colorado / Rama negra.'
+        : 'Predominio de gramíneas (' + ratioGram + '%): riesgo de Eleusine, Echinochloa y Lolium resistentes.';
+    } else if (ratioGram < 40 || ratioGram > 65) {
+      malNivel = 'Moderado'; malTone = 'warn';
+      malNota = 'Desbalance moderado (' + ratioGram + '% gramíneas): alternar preemergentes y modos HRAC.';
+    }
+
+    return {
+      nData: nData,
+      compatData: compatData,
+      score: score,
+      diversidad: diversidad,
+      rastrojoProm: Math.round(rastrojoProm * 10) / 10,
+      intensifPct: intensifPct,
+      ratioGram: ratioGram,
+      malNivel: malNivel,
+      malTone: malTone,
+      malNota: malNota
+    };
   }
 
-  // ── RENDER TABLA ──────────────────────────────────────
-  function renderTabla(secuencia, nData, compatData) {
+  // ── RENDER KPIs, TABLA, DIAGNÓSTICO Y GRÁFICO DARK EXECUTIVE ────────
+  function renderKPIs(ev) {
+    var colScore = ev.score >= 80 ? '#7EE09B' : ev.score >= 60 ? '#F5D27E' : '#F59886';
+    if (gi('rot-score-val')) { gi('rot-score-val').textContent = ev.score + '/100'; gi('rot-score-val').style.color = colScore; }
+    if (gi('rot-score-bar')) { gi('rot-score-bar').style.width = ev.score + '%'; gi('rot-score-bar').style.background = colScore; }
+    if (gi('rot-score-lbl')) {
+      gi('rot-score-lbl').textContent = ev.score >= 80 ? 'Excelente' : ev.score >= 60 ? 'Aceptable' : 'Mejorar';
+      gi('rot-score-lbl').style.color = colScore;
+    }
+
+    var colC = ev.rastrojoProm >= 6.5 ? '#7EE09B' : ev.rastrojoProm >= 5.0 ? '#F5D27E' : '#F59886';
+    if (gi('rot-c-val')) { gi('rot-c-val').textContent = ev.rastrojoProm.toFixed(1) + ' t MS/ha'; gi('rot-c-val').style.color = colC; }
+    if (gi('rot-c-sub')) {
+      gi('rot-c-sub').textContent = ev.rastrojoProm >= 6.5
+        ? 'Balance positivo de Carbono / MO (meta ≥ 6.5 t MS)'
+        : (ev.rastrojoProm >= 5.0 ? 'Equilibrio justo — sumar gramíneas o servicio' : 'Déficit de rastrojo — riesgo de pérdida de MO y erosión');
+    }
+
+    var colInt = ev.intensifPct >= 55 ? '#7EE09B' : ev.intensifPct >= 40 ? '#F5D27E' : '#F59886';
+    if (gi('rot-int-val')) { gi('rot-int-val').textContent = ev.intensifPct + '% verde'; gi('rot-int-val').style.color = colInt; }
+    if (gi('rot-int-sub')) {
+      gi('rot-int-sub').textContent = ev.diversidad + ' especies/secuencias distintas · ' + Math.round(ev.intensifPct * 3.65) + ' días verdes/año';
+    }
+
+    var colMal = ev.malTone === 'ok' ? '#7EE09B' : ev.malTone === 'warn' ? '#F5D27E' : '#F59886';
+    if (gi('rot-mal-val')) { gi('rot-mal-val').textContent = ev.malNivel; gi('rot-mal-val').style.color = colMal; }
+    if (gi('rot-mal-sub')) { gi('rot-mal-sub').textContent = ev.ratioGram + '% gramíneas · ' + (100 - ev.ratioGram) + '% dicotiledóneas'; }
+  }
+
+  function renderTabla(secuencia, ev) {
     var cont = gi('rot-tabla');
     if (!cont) return;
+    var labels = _campLabels();
+    var riesgoCol = { bajo: '#7EE09B', medio: '#F5D27E', alto: '#F59886' };
+    var scoreCol = function (s) { return s >= 4 ? '#7EE09B' : s === 3 ? '#F5D27E' : '#F59886'; };
 
-    var riesgoColor = { 'bajo':'#2e7d32', 'medio':'#e65100', 'alto':'#c62828' };
-    var scoreColor  = function(s) { return s >= 4 ? '#2e7d32' : s === 3 ? '#e65100' : '#c62828'; };
-
-    var html = '<table class="rot-tbl">' +
-      '<thead><tr>' +
-      '<th>Año</th><th>Cultivo</th><th>Antecesor</th>' +
-      '<th>Compat.</th><th>Riesgo sanitario</th>' +
-      '<th>Balance N (kg/ha)</th><th>N acum. (kg/ha)</th>' +
+    var html = '<table class="dt rot-tbl"><thead><tr>' +
+      '<th>Campaña</th><th>Cultivo / Secuencia</th><th>Antecesor</th>' +
+      '<th style="text-align:center">Compat.</th><th style="text-align:center">Riesgo</th>' +
+      '<th class="mn">Rastrojo (t MS)</th><th class="mn">Balance N</th><th class="mn">N acum.</th>' +
       '</tr></thead><tbody>';
 
-    var anioBase = new Date().getFullYear();
-
-    secuencia.forEach(function(nombre, i) {
-      var nd = nData[i];
-      var cd = compatData[i];
-      var scoreVal = cd.compat ? cd.compat.score : '—';
-      var riesgoVal = cd.compat ? cd.compat.riesgo : '—';
-      var d = CULTIVOS[nombre] || {};
-
-      html += '<tr>' +
-        '<td style="font-weight:600;color:#5A3A10">' + (anioBase+i) + '</td>' +
-        '<td>' +
-          '<span style="display:inline-flex;align-items:center;gap:.35rem">' +
-          '<span style="width:10px;height:10px;border-radius:50%;background:' + (d.color||'#888') + ';flex-shrink:0"></span>' +
-          nombre + '</span></td>' +
-        '<td style="color:rgba(74,46,26,.6);font-size:.75rem">' + (cd.anterior || '—') + '</td>' +
-        '<td style="font-weight:700;color:' + (cd.compat ? scoreColor(scoreVal) : '#888') + ';text-align:center">' +
-          (cd.compat ? '★'.repeat(scoreVal) + '☆'.repeat(5-scoreVal) : '—') + '</td>' +
-        '<td style="font-weight:600;color:' + (riesgoColor[riesgoVal]||'#888') + ';text-align:center">' +
-          (riesgoVal.charAt(0).toUpperCase()+riesgoVal.slice(1)) + '</td>' +
-        '<td style="text-align:right;font-weight:600;color:' + (nd.nBalance >= 0 ? '#2e7d32' : '#c62828') + '">' +
-          (nd.nBalance >= 0 ? '+' : '') + nd.nBalance + '</td>' +
-        '<td style="text-align:right;font-weight:700;color:' + (nd.nAcum >= 0 ? '#2e7d32' : '#c62828') + '">' +
-          (nd.nAcum >= 0 ? '+' : '') + nd.nAcum + '</td>' +
+    secuencia.forEach(function (nombre, i) {
+      var nd = ev.nData[i], cd = ev.compatData[i], d = CULTIVOS[nombre] || {};
+      var scV = cd.compat ? cd.compat.score : null;
+      var rgV = cd.compat ? cd.compat.riesgo : '—';
+      html += '<tr' + (i === 1 ? ' class="hl"' : '') + '>' +
+        '<td><strong>' + labels[i] + '</strong>' + (i === 1 ? ' <small style="color:#8DD8A0">(Actual)</small>' : '') + '</td>' +
+        '<td><span style="display:inline-flex;align-items:center;gap:.4rem"><span style="width:9px;height:9px;border-radius:50%;background:' + (d.color || '#888') + '"></span><strong>' + nombre + '</strong></span></td>' +
+        '<td style="opacity:.7">' + (cd.anterior || '—') + '</td>' +
+        '<td style="text-align:center;font-weight:800;color:' + (scV ? scoreCol(scV) : '#888') + '">' + (scV ? ('★'.repeat(scV) + '☆'.repeat(5 - scV)) : '—') + '</td>' +
+        '<td style="text-align:center;font-weight:700;color:' + (riesgoCol[rgV] || '#888') + '">' + (rgV === '—' ? '—' : rgV.charAt(0).toUpperCase() + rgV.slice(1)) + '</td>' +
+        '<td class="mn" style="color:' + (nd.rastrojo >= 6 ? '#7EE09B' : '#F5D27E') + '">' + nd.rastrojo.toFixed(1) + ' t</td>' +
+        '<td class="mn" style="color:' + (nd.nBalance >= 0 ? '#7EE09B' : '#F59886') + '">' + (nd.nBalance >= 0 ? '+' : '') + nd.nBalance + ' kg</td>' +
+        '<td class="mn" style="font-weight:800;color:' + (nd.nAcum >= 0 ? '#7EE09B' : '#EDE0C4') + '">' + (nd.nAcum >= 0 ? '+' : '') + nd.nAcum + ' kg</td>' +
       '</tr>';
     });
-
     html += '</tbody></table>';
     cont.innerHTML = html;
   }
 
-  // ── RENDER OBSERVACIONES ──────────────────────────────
-  function renderObservaciones(secuencia, compatData, score, diversidad) {
+  function renderObservaciones(secuencia, ev) {
     var cont = gi('rot-obs');
     if (!cont) return;
-
+    var labels = _campLabels();
     var obs = [];
 
-    // Score global
-    if (score >= 80) {
-      obs.push({ nivel:'ok',   texto:'Rotación <strong>excelente</strong> — alta diversificación y bajo riesgo sanitario.' });
-    } else if (score >= 60) {
-      obs.push({ nivel:'warn', texto:'Rotación <strong>aceptable</strong> — hay margen de mejora en secuencias de bajo puntaje.' });
-    } else {
-      obs.push({ nivel:'err',  texto:'Rotación <strong>deficiente</strong> — alto riesgo sanitario y/o baja diversificación.' });
+    if (ev.score >= 80) obs.push({ nivel: 'ok', texto: 'Rotación <strong>excelente (' + ev.score + '/100)</strong> — alta sustentabilidad, buen balance de carbono y bajo riesgo sanitario.' });
+    else if (ev.score >= 60) obs.push({ nivel: 'warn', texto: 'Rotación <strong>aceptable (' + ev.score + '/100)</strong> — revisá los pases con menor puntuación abajo.' });
+    else obs.push({ nivel: 'err', texto: 'Rotación <strong>riesgosa (' + ev.score + '/100)</strong> — alto riesgo sanitario o déficit severo de carbono.' });
+
+    obs.push({ nivel: ev.malTone, texto: '<strong>Malezas / HRAC:</strong> ' + ev.malNota });
+
+    if (ev.rastrojoProm < 5.2) {
+      obs.push({ nivel: 'warn', texto: '<strong>Balance de Carbono negativo (' + ev.rastrojoProm.toFixed(1) + ' t MS/ha·año):</strong> incorporar Maíz, Sorgo, Trigo/Soja 2ª o Cultivo de Servicio para superar 6.5 t MS/ha.' });
     }
 
-    // Diversidad
-    if (diversidad < 3) {
-      obs.push({ nivel:'warn', texto:'Baja diversidad: solo ' + diversidad + ' cultivo(s) distintos. Considerá incorporar más especies para reducir riesgos.' });
-    }
-
-    // Detectar repeticiones
-    for (var i = 1; i < secuencia.length; i++) {
-      if (secuencia[i] === secuencia[i-1]) {
-        var key = secuencia[i-1] + '→' + secuencia[i];
-        var c = COMPAT[key];
-        obs.push({ nivel: c && c.score <= 2 ? 'err' : 'warn',
-          texto: '<strong>' + secuencia[i] + '</strong> dos años seguidos — ' +
-                 (c ? c.nota : 'revisar riesgo sanitario.') });
-      }
-    }
-
-    // Advertencia Soja-Soja extendida (3+ años)
-    var sojaConsec = 0;
-    secuencia.forEach(function(c) {
-      if (c === 'Soja') sojaConsec++;
-      else sojaConsec = 0;
-      if (sojaConsec >= 3) {
-        obs.push({ nivel:'err', texto:'<strong>3 o más años de soja consecutivos</strong> — riesgo muy alto de SCN (nematodo del quiste de soja) y enfermedades de suelo.' });
-        sojaConsec = 0;
-      }
-    });
-
-    // Falta de cereal
-    var tieneCereal = secuencia.some(function(c) {
-      return CULTIVOS[c] && CULTIVOS[c].grupo.includes('cereal');
-    });
-    if (!tieneCereal) {
-      obs.push({ nivel:'warn', texto:'Rotación sin cereales — considerá incorporar Trigo, Maíz o Sorgo para diversificar y controlar malezas de hoja ancha.' });
-    }
-
-    // Recomendaciones de mejora
-    compatData.forEach(function(cd, i) {
+    ev.compatData.forEach(function (cd, i) {
       if (cd.compat && cd.compat.score <= 2) {
-        obs.push({ nivel:'err',
-          texto:'Año ' + (new Date().getFullYear()+i) + ': <strong>' + (cd.anterior||'—') + ' → ' + cd.cultivo + '</strong> — ' + cd.compat.nota });
+        obs.push({ nivel: 'err', texto: '<strong>' + labels[i] + ' (' + cd.anterior + ' → ' + cd.cultivo + '):</strong> ' + cd.compat.nota });
       }
     });
 
-    var nivColor = { ok:'#e8f5e9', warn:'#fff8e1', err:'#ffebee' };
-    var nivBorder = { ok:'#a5d6a7', warn:'#ffe082', err:'#ef9a9a' };
-    var nivIcon = { ok:'✅', warn:'⚠️', err:'❌' };
-
-    cont.innerHTML = obs.map(function(o) {
-      return '<div style="display:flex;gap:.5rem;align-items:flex-start;padding:.45rem .65rem;' +
-        'border-radius:6px;margin-bottom:.35rem;font-size:.77rem;line-height:1.4;' +
-        'background:' + nivColor[o.nivel] + ';border:1px solid ' + nivBorder[o.nivel] + '">' +
-        '<span>' + nivIcon[o.nivel] + '</span>' +
-        '<span>' + o.texto + '</span></div>';
+    var ico = { ok: '✅', warn: '⚠️', err: '🚫' };
+    cont.innerHTML = obs.map(function (o) {
+      return '<div class="rot-obs-item rot-obs-' + o.nivel + '"><span>' + ico[o.nivel] + '</span><span>' + o.texto + '</span></div>';
     }).join('');
   }
 
-  // ── RENDER SCORE ──────────────────────────────────────
-  function renderScore(score) {
-    var el = gi('rot-score-val');
-    var bar = gi('rot-score-bar');
-    var lbl = gi('rot-score-lbl');
-    if (!el) return;
-
-    el.textContent = score + '/100';
-    var col = score >= 80 ? '#2e7d32' : score >= 60 ? '#e65100' : '#c62828';
-    el.style.color = col;
-
-    if (bar) {
-      bar.style.width = score + '%';
-      bar.style.background = col;
-    }
-    if (lbl) {
-      lbl.textContent = score >= 80 ? 'Excelente' : score >= 60 ? 'Aceptable' : 'Mejorar';
-      lbl.style.color = col;
-    }
-  }
-
-  // ── RENDER GRÁFICO ────────────────────────────────────
-  function renderGrafico(secuencia, nData) {
+  function renderGrafico(secuencia, ev) {
     var canvas = gi('rot-chart');
     if (!canvas || typeof Chart === 'undefined') return;
-
     if (_chart) { _chart.destroy(); _chart = null; }
-
-    var anioBase = new Date().getFullYear();
-    var labels   = secuencia.map(function(c, i) { return (anioBase+i) + '\n' + c; });
-    var nBalData = nData.map(function(d) { return d.nBalance; });
-    var nAcumData = nData.map(function(d) { return d.nAcum; });
-
-    var mobile = window.innerWidth < 480;
-    canvas.parentElement.style.height = (mobile ? 180 : 220) + 'px';
+    var labels = _campLabels().map(function (yr, i) { return yr + ' · ' + secuencia[i]; });
 
     _chart = new Chart(canvas.getContext('2d'), {
       data: {
@@ -364,82 +372,63 @@
         datasets: [
           {
             type: 'bar',
-            label: 'Balance N por año (kg/ha)',
-            data: nBalData,
-            backgroundColor: nBalData.map(function(v) {
-              return v >= 0 ? 'rgba(46,125,50,.55)' : 'rgba(198,40,40,.45)';
-            }),
-            borderColor: nBalData.map(function(v) {
-              return v >= 0 ? 'rgba(46,125,50,.9)' : 'rgba(198,40,40,.8)';
-            }),
+            label: 'Rastrojo aportado (t MS/ha)',
+            data: ev.nData.map(function (d) { return d.rastrojo; }),
+            backgroundColor: 'rgba(109, 191, 130, 0.45)',
+            borderColor: '#6DBF82',
             borderWidth: 1.5,
-            borderRadius: 4,
-            order: 2,
+            borderRadius: 6,
+            yAxisID: 'yC',
+            order: 2
           },
           {
             type: 'line',
-            label: 'N acumulado (kg/ha)',
-            data: nAcumData,
-            borderColor: '#2A5A8C',
-            backgroundColor: 'rgba(42,90,140,.08)',
+            label: 'Balance N por campaña (kg/ha)',
+            data: ev.nData.map(function (d) { return d.nBalance; }),
+            borderColor: '#4fc3f7',
+            backgroundColor: 'rgba(79, 195, 247, 0.12)',
             borderWidth: 2.5,
             pointRadius: 5,
-            pointBackgroundColor: '#2A5A8C',
-            fill: true,
+            pointBackgroundColor: '#4fc3f7',
             tension: 0.3,
-            order: 1,
-          },
-        ],
+            yAxisID: 'yN',
+            order: 1
+          }
+        ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: { mode:'index', intersect:false },
+        interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: {
-            position: 'top',
-            labels: { font:{family:"'DM Sans',sans-serif",size:11}, padding:12, usePointStyle:true },
-          },
-          tooltip: {
-            backgroundColor: 'rgba(252,249,242,.97)',
-            borderColor: 'rgba(60,34,16,.12)',
-            borderWidth: 1,
-            titleColor: 'rgba(28,18,8,.8)',
-            bodyColor: 'rgba(28,18,8,.65)',
-            callbacks: {
-              label: function(ctx) {
-                return ' ' + ctx.dataset.label + ': ' + (ctx.parsed.y >= 0 ? '+' : '') + ctx.parsed.y + ' kg N/ha';
-              },
-            },
-          },
+          legend: { labels: { color: '#EDE0C4', font: { family: "'DM Sans',sans-serif", size: 11 }, usePointStyle: true } }
         },
         scales: {
           x: {
-            grid: { color:'rgba(60,34,16,.05)' },
-            ticks: { font:{family:"'DM Sans',sans-serif",size:10}, color:'rgba(28,18,8,.55)' },
+            grid: { color: 'rgba(237,224,196,.06)' },
+            ticks: { color: 'rgba(237,224,196,.78)', font: { size: 10 } }
           },
-          y: {
-            grid: { color:'rgba(60,34,16,.06)' },
-            ticks: {
-              font:{family:"'DM Sans',sans-serif",size:10},
-              color:'rgba(28,18,8,.55)',
-              callback: function(v) { return (v >= 0 ? '+' : '') + v + ' N'; },
-            },
+          yC: {
+            position: 'left',
+            beginAtZero: true,
+            grid: { color: 'rgba(237,224,196,.08)' },
+            ticks: { color: '#8DD8A0', font: { size: 10 }, callback: function (v) { return v + ' t'; } }
           },
-        },
-      },
+          yN: {
+            position: 'right',
+            grid: { drawOnChartArea: false },
+            ticks: { color: '#9CD6FA', font: { size: 10 }, callback: function (v) { return (v >= 0 ? '+' : '') + v + ' N'; } }
+          }
+        }
+      }
     });
   }
 
-  // ── ACTUALIZAR (llamado en cada cambio) ───────────────
+  // ── ACCIONES GLOBALES ─────────────────────────────────
   window.rotActualizar = function () {
-    // Leer secuencia de los selects
     _secuencia = [];
-    for (var i = 0; i < 5; i++) {
-      _secuencia.push(gv('rot-cult-' + i) || 'Soja');
-    }
+    for (var i = 0; i < 5; i++) _secuencia.push(gv('rot-cult-' + i) || 'Soja');
 
-    // Persistir rotación en lote.data para que sobreviva recargas y sync cloud
     try {
       var loteRot = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
       if (loteRot) {
@@ -452,25 +441,73 @@
       }
     } catch (_) {}
 
-    var nData      = calcularN(_secuencia);
-    var compatData = calcularCompat(_secuencia);
-    var score      = calcularScore(_secuencia);
-    var diversidad = calcularDiversidad(_secuencia);
-
-    renderScore(score);
-    renderTabla(_secuencia, nData, compatData);
-    renderObservaciones(_secuencia, compatData, score, diversidad);
-    setTimeout(function() { renderGrafico(_secuencia, nData); }, 60);
+    _lastEval = calcularMetricas(_secuencia);
+    renderKPIs(_lastEval);
+    renderTabla(_secuencia, _lastEval);
+    renderObservaciones(_secuencia, _lastEval);
+    setTimeout(function () { renderGrafico(_secuencia, _lastEval); }, 60);
+    return _lastEval;
   };
 
-  // ── EXPORTAR PNG ──────────────────────────────────────
+  window.rotAplicarPreset = function (key) {
+    var seq = PRESETS[key];
+    if (!seq) return;
+    _secuencia = seq.slice();
+    for (var i = 0; i < 5; i++) cultOpts('rot-cult-' + i, _secuencia[i]);
+    window.rotActualizar();
+    if (typeof window.amToast === 'function') window.amToast('Plantilla de rotación aplicada', 'ok');
+  };
+
+  window.rotImportarDesdeLote = function () {
+    inicializar(true);
+    window.rotActualizar();
+    if (typeof window.amToast === 'function') window.amToast('Secuencia actualizada desde la planificación del lote', 'ok');
+  };
+
+  window.rotSincronizarPlan = function () {
+    var lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote || !_secuencia.length) return false;
+    lote.data = lote.data || {};
+    lote.data.rotacion = _secuencia.slice();
+
+    // Antecesor = Slot 0; Campaña actual = Slot 1; Próxima campaña = Slot 2
+    var mapGruesa = function (c) {
+      if (c === 'Trigo/Soja 2ª' || c === 'Cebada/Soja 2ª') return 'Soja';
+      return ['Soja', 'Maíz', 'Girasol', 'Sorgo'].indexOf(c) >= 0 ? c : '';
+    };
+    var ant0 = _secuencia[0] === 'Trigo/Soja 2ª' ? 'Soja' : (_secuencia[0] === 'Cebada/Soja 2ª' ? 'Soja' : _secuencia[0]);
+    if (ant0 && ant0 !== 'Barbecho') lote.data.antecesor = ant0;
+
+    lote.data.planificacionSiembra = lote.data.planificacionSiembra || {};
+    lote.data.planificacionSiembra.verano = lote.data.planificacionSiembra.verano || {};
+    var g1 = mapGruesa(_secuencia[1]);
+    if (g1) lote.data.planificacionSiembra.verano.cultivo = g1;
+    var g2 = mapGruesa(_secuencia[2]);
+    if (g2) {
+      lote.data.planificacionSiembra.verano.proximaCampana = lote.data.planificacionSiembra.verano.proximaCampana || {};
+      lote.data.planificacionSiembra.verano.proximaCampana.cultivo = g2;
+      if (_secuencia[2] === 'Trigo/Soja 2ª') lote.data.planificacionSiembra.verano.proximaCampana.puenteInvierno = 'Trigo';
+      else if (_secuencia[2] === 'Cebada/Soja 2ª') lote.data.planificacionSiembra.verano.proximaCampana.puenteInvierno = 'Cebada';
+    }
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    if (typeof window.amBitacoraAgregar === 'function') {
+      window.amBitacoraAgregar({
+        tipo: 'rotacion',
+        titulo: 'Plan de Rotación 5 campañas guardado',
+        nota: _secuencia.join(' → ') + (_lastEval ? (' · Score ' + _lastEval.score + '/100 · ' + _lastEval.rastrojoProm + ' t MS/ha') : '')
+      });
+    }
+    if (typeof window.amToast === 'function') window.amToast('💾 Rotación sincronizada con Planificación y Bitácora', 'ok');
+    return true;
+  };
+
   window.rotExportar = function () {
     var canvas = gi('rot-chart');
     if (!canvas) return;
     var tmp = document.createElement('canvas');
     tmp.width = canvas.width; tmp.height = canvas.height;
     var ctx = tmp.getContext('2d');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#0f2318';
     ctx.fillRect(0, 0, tmp.width, tmp.height);
     ctx.drawImage(canvas, 0, 0);
     var a = document.createElement('a');
@@ -479,24 +516,54 @@
     a.click();
   };
 
-  window.rotCargarLoteActivo = function () {
-    inicializar();
-    rotActualizar();
+  window.rotExportarPDF = function () {
+    if (!_lastEval) window.rotActualizar();
+    var jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+    if (!jsPDFCtor || !_lastEval) return;
+    var clean = function (s) { return String(s || '').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, '').replace(/ª/g, 'a').replace(/→/g, '->').trim(); };
+    var lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    var labels = _campLabels();
+    var doc = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    doc.setFillColor(14, 34, 22);
+    doc.rect(0, 0, 210, 28, 'F');
+    doc.setTextColor(245, 240, 230);
+    doc.setFontSize(15);
+    doc.text('AgroMotor - Plan de Rotacion Multianal (5 Campanas)', 14, 13);
+    doc.setFontSize(9.5);
+    doc.setTextColor(180, 224, 192);
+    doc.text(clean('Lote: ' + ((lote && lote.nombre) || 'Lote activo') + ' | Score: ' + _lastEval.score + '/100 | Rastrojo: ' + _lastEval.rastrojoProm + ' t MS/ha | Intensif: ' + _lastEval.intensifPct + '%'), 14, 22);
+
+    var y = 38;
+    doc.setTextColor(25, 35, 28);
+    doc.setFontSize(10);
+    _secuencia.forEach(function (c, i) {
+      var nd = _lastEval.nData[i], cd = _lastEval.compatData[i];
+      doc.text(clean(labels[i] + '  |  ' + c + '  |  Rastrojo: ' + nd.rastrojo + ' t MS  |  Bal N: ' + nd.nBalance + ' kg  |  Compat: ' + (cd.compat ? cd.compat.score + '/5' : '-')), 14, y);
+      y += 7;
+    });
+    y += 5;
+    doc.setFontSize(9.5);
+    doc.text(clean('Riesgo Malezas / HRAC: ' + _lastEval.malNivel + ' - ' + _lastEval.malNota), 14, y);
+    doc.save('rotacion_' + clean((lote && lote.nombre) || 'lote').replace(/\s+/g, '_') + '.pdf');
+    if (typeof window.amToast === 'function') window.amToast('📄 PDF de Rotación descargado', 'ok');
   };
 
-  // ── INIT ─────────────────────────────────────────────
+  window.rotCargarLoteActivo = function () {
+    inicializar(false);
+    window.rotActualizar();
+  };
+
+  window.rotEvaluarSecuencia = calcularMetricas;
+
   function init() {
-    // Esperar un tick para que el panel esté en DOM
-    setTimeout(function() {
-      inicializar();
-      rotActualizar();
+    setTimeout(function () {
+      if (gi('rot-cult-0')) {
+        inicializar(false);
+        window.rotActualizar();
+      }
     }, 120);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

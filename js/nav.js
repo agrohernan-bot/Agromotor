@@ -620,6 +620,7 @@ function _activarModulo(mod) {
   }
   if (mod === 'seguimiento' && typeof segInit === 'function') segInit();
   if (mod === 'cosecha' && typeof cosInit === 'function') cosInit();
+  if (mod === 'rotacion') setTimeout(function() { if (typeof window.rotCargarLoteActivo === 'function') window.rotCargarLoteActivo(); }, 80);
   if (mod === 'siembra-variable'  && typeof svInit === 'function') svInit();
   if (mod === 'alerta-sanitaria'  && typeof asInit === 'function') {
     asInit();

@@ -4229,6 +4229,114 @@
 </div>
 <!-- ══ FIN MÓDULO HUELLA DE CARBONO ══════════════════════ -->
 
+<!-- ══ MÓDULO ROTACIÓN DE CULTIVOS ═════════════════════════ -->
+<div id="mod-rotacion" class="module-panel">
+  <div class="rot-header-top">
+    <div>
+      <div class="module-title">🔄 Rotación de <em>Cultivos</em></div>
+      <div class="module-subtitle">Secuencia 5 campañas · Doble cultivo y servicios · Balance N y Carbono · Riesgo sanitario y malezas resistentes (INTA / AACREA)</div>
+    </div>
+    <div class="rot-header-btns">
+      <button type="button" class="dc-btn-ghost" onclick="window.rotExportarPDF && window.rotExportarPDF()">📄 PDF Rotación</button>
+      <button type="button" class="dc-btn-ghost" onclick="window.rotExportar && window.rotExportar()">📷 Gráfico PNG</button>
+      <button type="button" class="dc-btn-wa" onclick="window.rotSincronizarPlan && window.rotSincronizarPlan()">💾 Sincronizar con Planificación</button>
+    </div>
+  </div>
+
+  <!-- PLANTILLAS REGIONALES 1 CLIC -->
+  <div class="rot-presets-bar">
+    <span class="rot-presets-lbl">Plantillas recomendadas:</span>
+    <button type="button" class="rot-preset-btn" onclick="window.rotAplicarPreset('nucleo')">🌾 Núcleo Intensificada (T/S2ª · Mz · Sj)</button>
+    <button type="button" class="rot-preset-btn" onclick="window.rotAplicarPreset('nea')">🌽 Entre Ríos / NEA (T/S2ª · Mz · Gir · T/S2ª)</button>
+    <button type="button" class="rot-preset-btn" onclick="window.rotAplicarPreset('nina')">☀️ Defensiva La Niña (Tr · Gir · Sor · Sj)</button>
+    <button type="button" class="rot-preset-btn" onclick="window.rotAplicarPreset('regenerativa')">🌿 Regenerativa (Serv · Mz · T/S2ª · Gir)</button>
+    <button type="button" class="rot-preset-btn rot-preset-lote" onclick="window.rotImportarDesdeLote && window.rotImportarDesdeLote()">📍 Cargar desde este lote</button>
+  </div>
+
+  <!-- TIMELINE VISUAL DE 5 CAMPAÑAS -->
+  <div class="rot-timeline-card">
+    <div class="rot-timeline-head">
+      <span>📅 Secuencia de 5 campañas del lote</span>
+      <span id="rot-lote-sync-note" class="rot-sync-note">Heredando historial y planificación activa</span>
+    </div>
+    <div class="rot-timeline-grid">
+      <div class="rot-slot">
+        <div class="rot-slot-tag">Antecesor</div>
+        <div class="rot-slot-yr" id="rot-anio-lbl-0">2025/26</div>
+        <select id="rot-cult-0" class="rot-sel" onchange="rotActualizar()"></select>
+      </div>
+      <div class="rot-slot is-actual">
+        <div class="rot-slot-tag">Campaña actual</div>
+        <div class="rot-slot-yr" id="rot-anio-lbl-1">2026/27</div>
+        <select id="rot-cult-1" class="rot-sel" onchange="rotActualizar()"></select>
+      </div>
+      <div class="rot-slot is-prox">
+        <div class="rot-slot-tag">Próxima campaña</div>
+        <div class="rot-slot-yr" id="rot-anio-lbl-2">2027/28</div>
+        <select id="rot-cult-2" class="rot-sel" onchange="rotActualizar()"></select>
+      </div>
+      <div class="rot-slot">
+        <div class="rot-slot-tag">Año +2</div>
+        <div class="rot-slot-yr" id="rot-anio-lbl-3">2028/29</div>
+        <select id="rot-cult-3" class="rot-sel" onchange="rotActualizar()"></select>
+      </div>
+      <div class="rot-slot">
+        <div class="rot-slot-tag">Año +3</div>
+        <div class="rot-slot-yr" id="rot-anio-lbl-4">2029/30</div>
+        <select id="rot-cult-4" class="rot-sel" onchange="rotActualizar()"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 KPIs EJECUTIVOS DE ROTACIÓN -->
+  <div class="rot-kpi-grid">
+    <div class="rot-kpi-card">
+      <div class="rot-kpi-lbl">Score de rotación</div>
+      <div class="rot-kpi-main">
+        <strong id="rot-score-val">—</strong>
+        <span id="rot-score-lbl" class="rot-kpi-badge">—</span>
+      </div>
+      <div class="rot-score-track"><div id="rot-score-bar" class="rot-score-fill"></div></div>
+    </div>
+    <div class="rot-kpi-card">
+      <div class="rot-kpi-lbl">Balance Carbono / Rastrojo</div>
+      <div class="rot-kpi-main"><strong id="rot-c-val">—</strong></div>
+      <div class="rot-kpi-sub" id="rot-c-sub">t MS/ha·año aportadas (siembra directa)</div>
+    </div>
+    <div class="rot-kpi-card">
+      <div class="rot-kpi-lbl">Intensificación verde</div>
+      <div class="rot-kpi-main"><strong id="rot-int-val">—</strong></div>
+      <div class="rot-kpi-sub" id="rot-int-sub">Índice de ocupación del suelo con raíces vivas</div>
+    </div>
+    <div class="rot-kpi-card">
+      <div class="rot-kpi-lbl">Riesgo malezas / HRAC</div>
+      <div class="rot-kpi-main"><strong id="rot-mal-val">—</strong></div>
+      <div class="rot-kpi-sub" id="rot-mal-sub">Balance gramíneas vs. dicotiledóneas</div>
+    </div>
+  </div>
+
+  <!-- GRILLA 2 COLUMNAS: GRÁFICO + DIAGNÓSTICO SANITARIO -->
+  <div class="rot-main-grid">
+    <div class="card">
+      <div class="card-title">📊 Balance de Nitrógeno y Aporte de Carbono (5 campañas)</div>
+      <div style="position:relative;height:240px">
+        <canvas id="rot-chart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🧠 Diagnóstico agronómico, sanidad y malezas</div>
+      <div id="rot-obs"></div>
+    </div>
+  </div>
+
+  <!-- TABLA DETALLADA DE SECUENCIA -->
+  <div class="card" style="margin-top:1rem">
+    <div class="card-title">📋 Matriz de compatibilidad campaña por campaña</div>
+    <div id="rot-tabla" style="overflow-x:auto"></div>
+  </div>
+</div>
+<!-- ══ FIN MÓDULO ROTACIÓN DE CULTIVOS ═════════════════════ -->
+
 <!-- ══ MÓDULO HISTORIAL DE CAMPAÑAS ══════════════════════ -->
 <div id="mod-hist-campanas" class="module-panel">
 </div>
@@ -5467,7 +5575,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=258"></script>
+<script src="js/config.js?v=259"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

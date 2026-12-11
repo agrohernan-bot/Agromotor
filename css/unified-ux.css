@@ -4491,3 +4491,191 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 @media (max-width: 600px) {
   .ec-crop-strip, .grid-3-ec, .ec-alq-grid { grid-template-columns: 1fr; }
 }
+
+/* ── Rotación de Cultivos v2 — Dark Executive (v260) ── */
+.rot-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: .9rem;
+}
+.rot-header-btns {
+  display: flex;
+  gap: .48rem;
+  flex-wrap: wrap;
+}
+.rot-presets-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .7rem .95rem;
+  border-radius: 12px;
+  background: rgba(13, 30, 20, .86);
+  border: 1px solid rgba(237, 224, 196, .12);
+  margin-bottom: .9rem;
+}
+.rot-presets-lbl {
+  font-size: .66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: rgba(237, 224, 196, .58);
+  margin-right: .2rem;
+}
+.rot-preset-btn {
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(237, 224, 196, .15);
+  color: #EDE0C4;
+  border-radius: 999px;
+  padding: .28rem .68rem;
+  font-size: .71rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all .15s;
+}
+.rot-preset-btn:hover { background: rgba(109, 191, 130, .18); border-color: rgba(109, 191, 130, .45); color: #fff; }
+.rot-preset-lote { background: rgba(79, 195, 247, .12); border-color: rgba(79, 195, 247, .38); color: #B4E5FF; }
+
+.rot-timeline-card {
+  background: linear-gradient(145deg, rgba(16, 38, 25, .92), rgba(10, 24, 16, .96));
+  border: 1px solid rgba(109, 191, 130, .28);
+  border-radius: 14px;
+  padding: .95rem 1.1rem;
+  margin-bottom: 1rem;
+}
+.rot-timeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+  font-size: .82rem;
+  font-weight: 800;
+  color: #F5F0E6;
+  margin-bottom: .75rem;
+}
+.rot-sync-note {
+  font-size: .7rem;
+  font-weight: 600;
+  color: #8DD8A0;
+}
+.rot-timeline-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .65rem;
+}
+.rot-slot {
+  background: rgba(0, 0, 0, .26);
+  border: 1px solid rgba(237, 224, 196, .14);
+  border-radius: 10px;
+  padding: .65rem .7rem;
+  display: flex;
+  flex-direction: column;
+  gap: .28rem;
+}
+.rot-slot.is-actual {
+  border-color: rgba(109, 191, 130, .55);
+  background: rgba(109, 191, 130, .1);
+}
+.rot-slot.is-prox {
+  border-color: rgba(79, 195, 247, .45);
+  background: rgba(79, 195, 247, .07);
+}
+.rot-slot-tag {
+  font-size: .6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: rgba(237, 224, 196, .58);
+}
+.rot-slot.is-actual .rot-slot-tag { color: #8DD8A0; }
+.rot-slot.is-prox .rot-slot-tag   { color: #9CD6FA; }
+.rot-slot-yr {
+  font-size: .84rem;
+  font-weight: 800;
+  color: #F5F0E6;
+}
+.rot-sel {
+  width: 100%;
+  background: rgba(6, 17, 11, .86) !important;
+  border: 1px solid rgba(237, 224, 196, .22) !important;
+  color: #F5F0E6 !important;
+  border-radius: 8px !important;
+  padding: .42rem .5rem !important;
+  font-size: .76rem !important;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.rot-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.rot-kpi-card {
+  background: rgba(13, 30, 20, .88);
+  border: 1px solid rgba(237, 224, 196, .12);
+  border-radius: 12px;
+  padding: .85rem 1rem;
+}
+.rot-kpi-lbl {
+  font-size: .64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: rgba(237, 224, 196, .58);
+}
+.rot-kpi-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-top: .25rem;
+}
+.rot-kpi-main strong { font-size: 1.35rem; font-weight: 800; color: #F5F0E6; }
+.rot-kpi-badge { font-size: .72rem; font-weight: 800; }
+.rot-kpi-sub { font-size: .7rem; color: rgba(237, 224, 196, .62); margin-top: .25rem; line-height: 1.35; }
+.rot-score-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .09);
+  margin-top: .45rem;
+  overflow: hidden;
+}
+.rot-score-fill { height: 100%; border-radius: 999px; transition: width .25s; }
+
+.rot-main-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1rem;
+  align-items: stretch;
+}
+.rot-obs-item {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .55rem .72rem;
+  border-radius: 9px;
+  margin-bottom: .45rem;
+  font-size: .76rem;
+  line-height: 1.42;
+  color: #F4EFE4;
+  border: 1px solid transparent;
+}
+.rot-obs-ok   { background: rgba(109, 191, 130, .14); border-color: rgba(109, 191, 130, .35); }
+.rot-obs-warn { background: rgba(232, 184, 75, .14);  border-color: rgba(232, 184, 75, .38); }
+.rot-obs-err  { background: rgba(224, 99, 66, .16);   border-color: rgba(224, 99, 66, .42); }
+
+@media (max-width: 980px) {
+  .rot-timeline-grid { grid-template-columns: repeat(2, 1fr); }
+  .rot-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .rot-main-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .rot-timeline-grid, .rot-kpi-grid { grid-template-columns: 1fr; }
+}

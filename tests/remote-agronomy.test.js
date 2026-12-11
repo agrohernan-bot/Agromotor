@@ -2726,3 +2726,52 @@ test('Economia de Campana v2 (v259): Maiz sin tilde NO cae a Soja, puerto+flete 
   assert.ok(loteConcordia.data.economiaPlan && loteConcordia.data.economiaPlan.cult === 'Maíz');
   assert.ok(saved >= 1 && bitacora >= 1);
 });
+
+test('Rotacion de Cultivos v2 (v260): #mod-rotacion restaurado en app.html, doble cultivo, balance C/N, malezas HRAC y sync con Planificacion', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('id="mod-rotacion"') && htmlSrc.includes('id="rot-cult-0"') && htmlSrc.includes('rotSincronizarPlan'), '#mod-rotacion debe existir completo en app.html');
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) els[id] = { id, value: '', textContent: '', innerHTML: '', style: {} };
+    return els[id];
+  };
+  let saved = 0, bitacora = 0;
+  const lote = {
+    id: 'coco-rot',
+    nombre: 'El Coco',
+    data: {
+      antecesor: 'Trigo',
+      cultivo: 'Maíz',
+      planificacionSiembra: { verano: { cultivo: 'Maíz', proximaCampana: { cultivo: 'Girasol' } } }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, setTimeout: () => {},
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { saved++; },
+    amBitacoraAgregar: () => { bitacora++; },
+    amToast: () => {},
+    document: { readyState: 'complete', getElementById: getEl, addEventListener() {} },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/rotacion.js'), 'utf8'), ctx);
+
+  // 1. Evaluar secuencia sustentable vs monocultivo de Soja
+  const evBuena = ctx.rotEvaluarSecuencia(['Trigo/Soja 2ª', 'Maíz', 'Girasol', 'Trigo/Soja 2ª', 'Sorgo']);
+  const evMala  = ctx.rotEvaluarSecuencia(['Soja', 'Soja', 'Soja', 'Soja', 'Soja']);
+  assert.ok(evBuena.score >= 80 && evBuena.rastrojoProm >= 7.0 && evBuena.intensifPct >= 50, 'Secuencia intensificada debe puntuar >=80 con balance C positivo');
+  assert.ok(evMala.score < 50 && evMala.rastrojoProm < 4.5 && evMala.malNivel === 'Alto', 'Monocultivo de soja debe marcar bajo score, déficit C y riesgo alto de malezas');
+
+  // 2. Preset + sincronización bidireccional con Planificación y Bitácora
+  ctx.rotAplicarPreset('nea');
+  ['Trigo/Soja 2ª', 'Maíz', 'Girasol', 'Trigo/Soja 2ª', 'Sorgo'].forEach((c, i) => { getEl('rot-cult-' + i).value = c; });
+  ctx.rotActualizar();
+  assert.equal(ctx.rotSincronizarPlan(), true);
+  assert.equal(lote.data.planificacionSiembra.verano.cultivo, 'Maíz');
+  assert.equal(lote.data.planificacionSiembra.verano.proximaCampana.cultivo, 'Girasol');
+  assert.ok(saved >= 1 && bitacora >= 1);
+});
