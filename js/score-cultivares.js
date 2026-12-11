@@ -1154,9 +1154,12 @@
     var ensoEscenario = esProxCampana
       ? (proxPlan.ensoEscenario || 'auto')
       : (psGrupoObj.ensoEscenario || 'auto');
-    var fase = _resolverFaseSim(ensoEscenario, faseAuto);
     var esEnsoSimulado = ensoEscenario !== 'auto';
     var fueraHorizonteNoaa = diasHastaSiembra > 240;
+    // En Próxima campaña fuera del horizonte NOAA (>8 meses) con Auto, usar Neutro base
+    // en lugar de arrastrar la fase ENSO de la campaña actual (consistente con Comparador 2C)
+    var faseEfectivaAuto = (esProxCampana && fueraHorizonteNoaa) ? 'neutro' : faseAuto;
+    var fase = _resolverFaseSim(ensoEscenario, faseEfectivaAuto);
 
     // Antecesor y lógica fina/post-fina (sin encadenar el Trigo de 2026 a la 1ª época 2027/28)
     var antecesor = d.antecesor || '';
@@ -1255,7 +1258,7 @@
     html +=   '<div class="sc-titulo">🏆 Score de cultivos <span class="sc-subtitulo">' + grupoLabel + (esProxCampana ? ' · ' + esc(campInfo.proxLbl) : '') + '</span></div>';
     html +=   '<div class="sc-meta">';
     if (pctAgua >= 0) html += '<span class="sc-chip sc-chip-ok" title="' + esc(aguaFuente) + '">💧 ' + (esProxCampana ? 'Recarga est.' : (pctAgua + '% perfil')) + '</span>';
-    if (faseLabel)    html += '<span class="sc-chip' + (esEnsoSimulado ? ' sc-chip-sim' : '') + '">🌊 ' + esc(faseLabel) + (esEnsoSimulado ? ' (sim.)' : '') + '</span>';
+    if (faseLabel)    html += '<span class="sc-chip' + (esEnsoSimulado ? ' sc-chip-sim' : '') + '">🌊 ' + esc(faseLabel) + (esEnsoSimulado ? ' (sim.)' : (esProxCampana && fueraHorizonteNoaa ? ' (base)' : '')) + '</span>';
     html += '<span class="sc-chip">💵 ' + esc(_fobFuente === 'MAGyP FOB' ? 'FOB MAGyP' : 'Precios ref.') + ' · campo propio</span>';
     html +=   '</div>';
     html += '</div>';
@@ -1319,7 +1322,7 @@
         html += '<button type="button" class="sc-prox-pill' + (ensoEscenario === e.k ? ' active' : '') + '" onclick="window.dlSetEnsoSim(\'' + e.k + '\',\'' + lIdBar + '\',\'' + gBar + '\')">' + e.lbl + '</button>';
       });
       if (fueraHorizonteNoaa && ensoEscenario === 'auto') {
-        html += '<span class="sc-prox-hint">Fuera de horizonte NOAA (&gt;8 meses) · probá Neutro o La Niña</span>';
+        html += '<span class="sc-prox-hint">Sin pronóstico NOAA (&gt;8 meses) · usando Neutro base — simulá El Niño o La Niña</span>';
       }
       html += '</div>';
       html += '</div>';

@@ -682,16 +682,27 @@
 
       html += '<div class="sp-rec-sec">';
 
+      var textoVentanaOk = (modClase === 'segunda')
+        ? 'dentro de la ventana de 2ª época'
+        : ((modClase === 'tardia' || modClase === 'muy-tardia')
+          ? ('dentro de la ventana ' + (tieneFinaOAntecesor ? 'de 2ª/tardía' : 'tardía'))
+          : 'en ventana óptima');
+      var textoVentanaFuera = (modClase === 'segunda')
+        ? 'la ventana de 2ª época'
+        : ((modClase === 'tardia' || modClase === 'muy-tardia')
+          ? ('la ventana ' + (tieneFinaOAntecesor ? 'de 2ª/tardía' : 'tardía'))
+          : 'ventana óptima');
+
       if (modCerrada) {
         html += '<span class="sp-rec-texto sp-rec-rojo">⛔ Ventana de siembra cerrada para ' + esc(cultivo) + ' en esta fecha — adelantá la fecha o elegí un cultivo de 2ª/tardía en Score.</span>';
       } else if (esTemprano) {
         html += '<span class="sp-rec-texto sp-rec-amarillo">⚠ Siembra temprana planificada: se recomienda esperar ' + diasEspera + ' ' + (diasEspera === 1 ? 'día' : 'días') + ' (hasta el ' + formatFechaObj(wOpt.ini) + ') para entrar en la ventana óptima de ' + (tieneFina ? '2ª época' : '1ª época') + '.</span>';
       } else if (pct1 >= 95) {
-        html += '<span class="sp-rec-texto sp-rec-verde">✓ Podés sembrar toda la superficie en ventana óptima.</span>';
+        html += '<span class="sp-rec-texto sp-rec-verde">✓ Podés sembrar toda la superficie ' + textoVentanaOk + '.</span>';
         if (nMaq > 1) html += '<span class="sp-rec-sub">Con ' + nMaq + ' sembradoras terminás en ' + activo.dias.toFixed(1) + ' días.</span>';
       } else if (pct1 >= 70) {
         var hFuera = Math.round(sup * (1 - pct1 / 100));
-        html += '<span class="sp-rec-texto sp-rec-amarillo">⚠ ~' + hFuera + ' ha quedarían fuera de ventana óptima por atraso.</span>';
+        html += '<span class="sp-rec-texto sp-rec-amarillo">⚠ ~' + hFuera + ' ha quedarían fuera de ' + textoVentanaFuera + ' por atraso.</span>';
         if (nMaq < 3 && analisis[nMaq] && analisis[nMaq].pctVentana > pct1 + 10) {
           html += '<span class="sp-rec-sub">Con ×' + (nMaq + 1) + ' sembradoras mejorás a ' + analisis[nMaq].pctVentana + '% en ventana.</span>';
         }
