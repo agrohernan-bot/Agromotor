@@ -973,34 +973,38 @@ function renderCompactacion(c, sg) {
 // Etapa 2: Matba-Rofex API para precios automáticos
 // ════════════════════════════════════════════════════════
 
-// DB de costos por defecto por cultivo (USD/ha · zona pampeana · campaña 2025/26)
+// DB de costos por defecto por cultivo (USD/ha · Argentina campaña 2025/26-26/27 · Márgenes Agropecuarios / CREA / FACMA)
 const EC_COSTOS_BASE = {
-  Soja:   { semilla:65, fertil:50,  agroquim:70, siembra:35, cosecha:45, otros:15 },
-  Maíz:   { semilla:110,fertil:130, agroquim:65, siembra:40, cosecha:55, otros:20 },
-  Trigo:  { semilla:55, fertil:100, agroquim:60, siembra:35, cosecha:40, otros:15 },
-  Girasol:{ semilla:50, fertil:55,  agroquim:55, siembra:35, cosecha:40, otros:12 },
-  Cebada: { semilla:50, fertil:90,  agroquim:55, siembra:35, cosecha:40, otros:15 },
-  Sorgo:  { semilla:40, fertil:70,  agroquim:45, siembra:30, cosecha:40, otros:12 },
+  Soja:    { semilla:78,  fertil:75,  agroquim:115, siembra:48, pulv:28, cosecha:72, otros:22, secadoTon:2 },
+  'Maíz':  { semilla:225, fertil:230, agroquim:110, siembra:55, pulv:26, cosecha:92, otros:28, secadoTon:6 },
+  Maiz:    { semilla:225, fertil:230, agroquim:110, siembra:55, pulv:26, cosecha:92, otros:28, secadoTon:6 },
+  Trigo:   { semilla:72,  fertil:165, agroquim:70,  siembra:45, pulv:22, cosecha:70, otros:20, secadoTon:2 },
+  Girasol: { semilla:165, fertil:95,  agroquim:85,  siembra:50, pulv:24, cosecha:74, otros:20, secadoTon:4 },
+  Cebada:  { semilla:68,  fertil:155, agroquim:75,  siembra:45, pulv:22, cosecha:70, otros:20, secadoTon:2 },
+  Sorgo:   { semilla:75,  fertil:125, agroquim:75,  siembra:48, pulv:22, cosecha:72, otros:18, secadoTon:3 },
+  Colza:   { semilla:82,  fertil:170, agroquim:85,  siembra:45, pulv:26, cosecha:78, otros:22, secadoTon:3 },
 };
 
-// Mes de cosecha y contrato futuro de referencia por cultivo
+// Mes de cosecha y contrato futuro de referencia por cultivo (el año se calcula dinámicamente en economia.js)
 const EC_COSECHA_INFO = {
-  Soja:    { mes:'Mayo',      contrato:'SOJ/MAY26', spreadHist:-12 },
-  Maíz:    { mes:'Abril',     contrato:'MAI/ABR26', spreadHist:-8  },
-  Trigo:   { mes:'Diciembre', contrato:'TRI/DIC25', spreadHist:-15 },
-  Girasol: { mes:'Marzo',     contrato:'GIR/MAR26', spreadHist:-10 },
-  Cebada:  { mes:'Diciembre', contrato:'CEB/DIC25', spreadHist:-12 },
-  Sorgo:   { mes:'Abril',     contrato:'SOR/ABR26', spreadHist:-8  },
+  Soja:    { mes:'Mayo',      prefijo:'SOJ/MAY', contrato:'SOJ/MAY27', spreadHist:-10 },
+  'Maíz':  { mes:'Abril',     prefijo:'MAI/ABR', contrato:'MAI/ABR27', spreadHist:-8  },
+  Maiz:    { mes:'Abril',     prefijo:'MAI/ABR', contrato:'MAI/ABR27', spreadHist:-8  },
+  Trigo:   { mes:'Diciembre', prefijo:'TRI/DIC', contrato:'TRI/DIC26', spreadHist:-12 },
+  Girasol: { mes:'Marzo',     prefijo:'GIR/MAR', contrato:'GIR/MAR27', spreadHist:-10 },
+  Cebada:  { mes:'Diciembre', prefijo:'CEB/DIC', contrato:'CEB/DIC26', spreadHist:-10 },
+  Sorgo:   { mes:'Abril',     prefijo:'SOR/ABR', contrato:'SOR/ABR27', spreadHist:-8  },
+  Colza:   { mes:'Noviembre', prefijo:'COL/NOV', contrato:'COL/NOV26', spreadHist:-10 },
 };
 
 // Rendimientos típicos por cultivo (t/ha · zona pampeana media)
 const EC_REND_BASE = {
-  Soja:3.2, Maíz:7.5, Trigo:3.8, Girasol:2.2, Cebada:3.5, Sorgo:5.0
+  Soja:3.5, 'Maíz':8.5, Maiz:8.5, Trigo:4.0, Girasol:2.5, Cebada:4.2, Sorgo:6.0, Colza:2.1
 };
 
-// Factor conversión t → qq (1 t = 10 qq para soja; ajuste por densidad)
+// Factor conversión t → qq (1 t = 10 qq)
 function ecToneladasAqq(cult) {
-  return { Soja:10, Maíz:10, Trigo:10, Girasol:10, Cebada:10, Sorgo:10 }[cult] || 10;
+  return { Soja:10, 'Maíz':10, Maiz:10, Trigo:10, Girasol:10, Cebada:10, Sorgo:10, Colza:10 }[cult] || 10;
 }
 
 // ════════════════════════════════════════════════════════

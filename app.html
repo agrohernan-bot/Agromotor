@@ -953,274 +953,276 @@
 
 <!-- ══ MÓDULO ECONOMÍA ══ -->
 <div id="mod-economia" class="module-panel">
-  <div class="module-title">Economía de <em>Campaña</em>
-    <span id="mod-lote-badge-economia" class="am-lote-badge" style="display:none"></span>
-  </div>
-  <div class="module-subtitle">Margen bruto actual y a cosecha · Precios Rosario · Dólar en tiempo real · Insumos · Flete · Arrendamiento</div>
-
-  <div class="grid-2">
-    <!-- COLUMNA IZQUIERDA: INPUTS -->
+  <div class="ec-header-top">
     <div>
+      <div class="module-title">Economía de <em>Campaña</em>
+        <span id="mod-lote-badge-economia" class="am-lote-badge" style="display:none"></span>
+      </div>
+      <div class="module-subtitle">Margen bruto y neto · Precio en tranquera · Flete CATAC al puerto · Alquiler de indiferencia · Matriz de sensibilidad 5×5</div>
+    </div>
+    <div class="ec-header-btns">
+      <button type="button" class="dc-btn-ghost" onclick="ecActualizarDolar()">💱 Actualizar dólar</button>
+      <button type="button" class="dc-btn-ghost" onclick="ecExportarPDF()">📄 PDF Presupuesto</button>
+      <button type="button" class="dc-btn-wa" onclick="ecGuardarPresupuesto()">💾 Guardar en el lote</button>
+    </div>
+  </div>
 
-      <!-- PRECIOS DE GRANOS -->
+  <div class="ec-main-grid">
+    <!-- COLUMNA IZQUIERDA: INPUTS HEREDADOS Y EDITABLES -->
+    <div class="ec-col-inputs">
+
+      <!-- PRECIOS Y PRODUCCIÓN -->
       <div class="card">
-        <div class="card-title">🌾 Precios de granos
-          <span id="ec-dolar-badge" style="margin-left:auto;font-size:.68rem;font-weight:500;color:rgba(74,46,26,.4)">cargando dólar...</span>
+        <div class="card-title">🌾 Precios y Producción
+          <span id="ec-dolar-badge" style="margin-left:auto;font-size:.68rem;font-weight:600;opacity:.72">cargando dólar...</span>
         </div>
-        <div class="sl" style="margin-bottom:.6rem">Cultivo principal</div>
-        <div class="fg">
-          <label>Cultivo <span style="font-size:.65rem;color:rgba(74,46,26,.5);font-weight:normal">(Lote Activo)</span></label>
-          <div style="background:rgba(255,255,255,.5);border:1px solid rgba(200,162,85,.3);border-radius:6px;padding:.5rem .8rem;font-size:.85rem;color:#5A3A10;font-weight:600" id="ec-lbl-cult">
-            Calculando...
+        <div class="ec-crop-strip">
+          <div>
+            <div class="sl" style="margin-bottom:.25rem">Cultivo activo</div>
+            <div id="ec-lbl-cult" class="ec-crop-pill">Calculando...</div>
           </div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Precio disponible (hoy · Rosario)</div>
-        <div class="grid-2">
-          <div class="fg">
-            <label>USD/t <span class="it" title="Precio pizarra Rosario disponible hoy">?</span></label>
-            <input type="number" inputmode="decimal" id="ec-precio-disp" value="290" min="50" max="800" oninput="ecCalc()">
-          </div>
-          <div class="fg">
-            <label>Convertido USD/qq</label>
-            <input type="number" inputmode="decimal" id="ec-precio-qq" readonly style="background:rgba(74,140,92,.06);font-weight:600">
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="sl">Precio a cosecha (futuro Matba-Rofex)
-          <span id="ec-futuro-label" style="font-size:.68rem;font-weight:400;color:var(--leaf)"> — Mayo 2026</span>
-        </div>
-        <div class="grid-2">
-          <div class="fg">
-            <label>USD/t
-              <span class="it" title="Precio del contrato de futuro a cosecha. Etapa 2: se cargará automáticamente desde Matba-Rofex.">?</span>
-            </label>
-            <input type="number" inputmode="decimal" id="ec-precio-fut" value="280" min="50" max="800" oninput="ecCalc()">
-          </div>
-          <div class="fg">
-            <label>Diferencia vs. disponible</label>
-            <input type="number" inputmode="decimal" id="ec-spread" readonly style="background:rgba(74,46,26,.06);font-weight:600">
-          </div>
-        </div>
-        <div style="font-size:.72rem;color:rgba(74,46,26,.45);margin-top:.4rem;padding:.4rem .6rem;background:rgba(200,162,85,.08);border-radius:6px">
-          💡 <strong>Etapa 2:</strong> estos precios se cargarán automáticamente desde Matba-Rofex en tiempo real. Por ahora ingresalos manualmente consultando <a href="https://www.bcr.com.ar/es/mercados/mercado-de-granos/cotizaciones/cotizaciones-locales-0" target="_blank" style="color:var(--leaf)">BCR Rosario</a>.
-        </div>
-      </div>
-
-      <!-- PRODUCCIÓN -->
-      <div class="card" style="margin-top:1rem">
-        <div class="card-title">📊 Producción del lote</div>
-        <div class="grid-2">
-          <div class="fg">
+          <div class="fg" style="margin:0">
             <label>Superficie (ha)</label>
-            <input type="number" inputmode="decimal" id="ec-sup" value="100" min="1" max="10000" oninput="ecCalc()">
+            <input type="number" inputmode="decimal" id="ec-sup" value="100" min="1" max="10000" oninput="this.dataset.userEdited='1';ecCalc()">
           </div>
-          <div class="fg">
-            <label>Rendimiento esperado (t/ha)</label>
-            <input type="number" inputmode="decimal" id="ec-rend" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
+          <div class="fg" style="margin:0">
+            <label>Rinde esperado (t/ha)</label>
+            <input type="number" inputmode="decimal" id="ec-rend" value="8.2" step="0.1" min="0.5" max="20" oninput="this.dataset.userEdited='1';ecCalc()">
           </div>
         </div>
-        <div class="fg">
-          <label>Rendimiento a cosecha (t/ha) <span class="it" title="Puede ser diferente al esperado si ajustás por pronóstico o condiciones del lote">?</span></label>
-          <input type="number" inputmode="decimal" id="ec-rend-fut" value="3.2" step="0.1" min="0.5" max="15" oninput="ecCalc()">
+
+        <div class="divider"></div>
+        <div class="sl">Precio disponible Rosario (FOB / Pizarra)</div>
+        <div class="grid-2">
+          <div class="fg">
+            <label>USD/t <a href="https://www.bcr.com.ar/es/mercados/mercado-de-granos/cotizaciones/cotizaciones-locales-0" target="_blank" rel="noopener" style="color:#8DD8A0;font-weight:600;margin-left:4px;font-size:.66rem">BCR ↗</a></label>
+            <input type="number" inputmode="decimal" id="ec-precio-disp" value="205" min="50" max="900" oninput="this.dataset.userEdited='1';ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Equivalente USD/qq</label>
+            <input type="number" inputmode="decimal" id="ec-precio-qq" readonly style="font-weight:700">
+          </div>
+        </div>
+
+        <div class="sl" style="margin-top:.35rem">Precio a cosecha <span id="ec-futuro-label" style="color:#8DD8A0;font-weight:600"> — Futuro</span></div>
+        <div class="grid-3-ec">
+          <div class="fg">
+            <label>Futuro USD/t</label>
+            <input type="number" inputmode="decimal" id="ec-precio-fut" value="195" min="50" max="900" oninput="this.dataset.userEdited='1';ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Rinde cosecha (t/ha)</label>
+            <input type="number" inputmode="decimal" id="ec-rend-fut" value="8.2" step="0.1" min="0.5" max="20" oninput="this.dataset.userEdited='1';ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Spread vs. hoy</label>
+            <input type="text" id="ec-spread" readonly style="font-weight:700">
+          </div>
         </div>
       </div>
 
-      <!-- COSTOS -->
-      <div class="card" style="margin-top:1rem">
-        <div class="card-title">💸 Costos de producción (USD/ha)</div>
-        <div class="sl" style="margin-bottom:.5rem">Labores e insumos</div>
+      <!-- COSTOS DIRECTOS -->
+      <div class="card" style="margin-top:.9rem">
+        <div class="card-title">💸 Costos directos de producción (USD/ha)</div>
         <div class="grid-2">
-          <div class="fg"><label>Semilla</label><input type="number" inputmode="decimal" id="ec-semilla" value="65" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Fertilizantes</label><input type="number" inputmode="decimal" id="ec-fertil" value="80" min="0" oninput="ecCalc()"></div>
+          <div class="fg">
+            <label>Semilla <span id="ec-src-semilla" class="ec-src-badge">Ref. 2026</span></label>
+            <input type="number" inputmode="decimal" id="ec-semilla" value="225" min="0" oninput="this.dataset.userEdited='1';ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Fertilizantes <span id="ec-src-fertil" class="ec-src-badge">Ref. 2026</span></label>
+            <input type="number" inputmode="decimal" id="ec-fertil" value="230" min="0" oninput="this.dataset.userEdited='1';ecCalc()">
+          </div>
         </div>
         <div class="grid-2">
-          <div class="fg"><label>Herbicidas / Fungicidas</label><input type="number" inputmode="decimal" id="ec-agroquim" value="55" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Siembra (labor)</label><input type="number" inputmode="decimal" id="ec-siembra" value="35" min="0" oninput="ecCalc()"></div>
+          <div class="fg"><label>Fitosanitarios (Herb./Fung./Ins.)</label><input type="number" inputmode="decimal" id="ec-agroquim" value="110" min="0" oninput="this.dataset.userEdited='1';ecCalc()"></div>
+          <div class="fg"><label>Siembra (labor)</label><input type="number" inputmode="decimal" id="ec-siembra" value="55" min="0" oninput="this.dataset.userEdited='1';ecCalc()"></div>
         </div>
-        <div class="grid-2">
-          <div class="fg"><label>Cosecha (labor)</label><input type="number" inputmode="decimal" id="ec-cosecha" value="45" min="0" oninput="ecCalc()"></div>
-          <div class="fg"><label>Seguros y otros</label><input type="number" inputmode="decimal" id="ec-otros" value="15" min="0" oninput="ecCalc()"></div>
+        <div class="grid-3-ec">
+          <div class="fg"><label>Pulverizaciones</label><input type="number" inputmode="decimal" id="ec-pulv" value="26" min="0" oninput="this.dataset.userEdited='1';ecCalc()"></div>
+          <div class="fg"><label>Cosecha (labor)</label><input type="number" inputmode="decimal" id="ec-cosecha" value="92" min="0" oninput="this.dataset.userEdited='1';ecCalc()"></div>
+          <div class="fg"><label>Seguro / Otros</label><input type="number" inputmode="decimal" id="ec-otros" value="28" min="0" oninput="this.dataset.userEdited='1';ecCalc()"></div>
         </div>
 
         <div class="divider"></div>
-        <div class="sl">Comercialización</div>
+        <div class="sl" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.3rem">
+          <span>🚚 Flete CATAC y Comercialización</span>
+          <span id="ec-puerto-tag" class="ec-port-tag">📍 Puerto detectado</span>
+        </div>
         <div class="grid-2">
           <div class="fg">
-            <label>Flete (km a acopio)</label>
-            <input type="number" inputmode="decimal" id="ec-km" value="30" min="0" max="500" oninput="ecCalc()">
+            <label>Flete corto (km a acopio)</label>
+            <input type="number" inputmode="decimal" id="ec-km" value="25" min="0" max="150" oninput="this.dataset.userEdited='1';ecCalc()">
           </div>
           <div class="fg">
-            <label>Tarifa flete (USD/t/100km)</label>
-            <input type="number" inputmode="decimal" id="ec-flete-tar" value="8.5" step="0.5" min="1" oninput="ecCalc()">
+            <label>Flete largo (km a puerto)</label>
+            <input type="number" inputmode="decimal" id="ec-km-largo" value="180" min="0" max="1400" oninput="this.dataset.userEdited='1';ecCalc()">
           </div>
         </div>
         <div class="grid-2">
           <div class="fg">
-            <label>Paritaria / Comisión (%)</label>
-            <input type="number" inputmode="decimal" id="ec-comision" value="2.5" step="0.5" min="0" max="10" oninput="ecCalc()">
+            <label>Paritaria / Comisión / Sellado (%)</label>
+            <input type="number" inputmode="decimal" id="ec-comision" value="2.5" step="0.5" min="0" max="12" oninput="ecCalc()">
           </div>
           <div class="fg">
-            <label>Secado / Acondicionamiento</label>
-            <input type="number" inputmode="decimal" id="ec-secado" value="0" min="0" oninput="ecCalc()">
+            <label>Secado / Acondic. (USD/t)</label>
+            <input type="number" inputmode="decimal" id="ec-secado" value="6" min="0" max="40" oninput="this.dataset.userEdited='1';ecCalc()">
           </div>
         </div>
+        <div id="ec-flete-resumen" class="ec-flete-pill"></div>
 
         <div class="divider"></div>
-        <div class="sl">Tierra</div>
+        <div class="sl">🏞️ Tierra, Financiamiento y Estructura</div>
         <div class="grid-2">
           <div class="fg">
-            <label>Tipo de tenencia</label>
+            <label>Modalidad de tenencia</label>
             <select id="ec-tenencia" onchange="ecCalc()">
               <option value="propia">Campo propio</option>
-              <option value="arriendo">Arrendamiento</option>
+              <option value="arriendo">Arrendamiento (qq soja/ha)</option>
+              <option value="arriendo_usd">Arrendamiento fijo (USD/ha)</option>
+              <option value="aparceria">Aparcería (% a cosecha)</option>
             </select>
           </div>
-          <div class="fg" id="ec-arriendo-box">
-            <label>Arrendamiento (qq soja/ha)</label>
+          <div class="fg" id="ec-arriendo-box" style="display:none">
+            <label>Alquiler (qq soja/ha)</label>
             <input type="number" inputmode="decimal" id="ec-arriendo-qq" value="10" step="0.5" min="0" max="30" oninput="ecCalc()">
           </div>
+          <div class="fg" id="ec-arriendo-usd-box" style="display:none">
+            <label>Alquiler fijo (USD/ha)</label>
+            <input type="number" inputmode="decimal" id="ec-arriendo-usd" value="300" step="10" min="0" max="1500" oninput="ecCalc()">
+          </div>
+          <div class="fg" id="ec-aparceria-box" style="display:none">
+            <label>% para el dueño del campo</label>
+            <input type="number" inputmode="decimal" id="ec-aparceria-pct" value="35" step="1" min="5" max="60" oninput="ecCalc()">
+          </div>
         </div>
-
-        <div class="divider"></div>
-        <button class="btn btn-p btn-full btn-lg" onclick="ecActualizarDolar()">
-          💱 Actualizar dólar y recalcular
-        </button>
+        <div class="grid-3-ec">
+          <div class="fg">
+            <label>Tasa financ. (% anual)</label>
+            <input type="number" inputmode="decimal" id="ec-tasa-fin" value="0" step="1" min="0" max="50" oninput="ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Meses inmovil.</label>
+            <input type="number" inputmode="decimal" id="ec-meses-fin" value="6" step="1" min="1" max="12" oninput="ecCalc()">
+          </div>
+          <div class="fg">
+            <label>Estructura (USD/ha)</label>
+            <input type="number" inputmode="decimal" id="ec-estructura" value="0" step="5" min="0" max="500" oninput="ecCalc()">
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- COLUMNA DERECHA: RESULTADOS -->
-    <div>
+    <!-- COLUMNA DERECHA: RESULTADOS EJECUTIVOS -->
+    <div class="ec-col-results">
       <!-- DÓLAR EN TIEMPO REAL -->
-      <div class="card" style="background:#f0f5f1;border:1px solid rgba(74,140,92,.2)">
+      <div class="card">
         <div class="card-title">💱 Tipo de cambio — tiempo real</div>
         <div id="ec-dolar-panel">
-          <div style="text-align:center;padding:1rem;color:rgba(74,46,26,.4);font-size:.85rem">Cargando...</div>
+          <div style="text-align:center;padding:.8rem;opacity:.55;font-size:.82rem">Cargando...</div>
         </div>
       </div>
 
       <!-- COMPARATIVO: HOY vs. COSECHA -->
-      <div class="card" style="margin-top:1rem" id="ec-res-card">
-        <div class="card-title">📈 Comparativo de márgenes</div>
-        <div id="ec-res-placeholder" style="text-align:center;padding:2rem 1rem;color:rgba(74,46,26,.35)">
-          <div style="font-size:3rem;margin-bottom:.8rem">💰</div>
-          <div style="font-size:.88rem;margin-bottom:1rem">Completá los datos y el motor<br>calcula el margen actual y a cosecha</div>
-          <button onclick="ecCalc()" class="btn btn-p" style="font-size:.82rem;padding:.5rem 1.4rem">
-            📊 Calcular margen
-          </button>
+      <div class="card" style="margin-top:.9rem" id="ec-res-card">
+        <div class="card-title">📈 Análisis Económico y Márgenes</div>
+        <div id="ec-res-placeholder" style="text-align:center;padding:2rem 1rem;opacity:.55">
+          <div style="font-size:2.5rem;margin-bottom:.6rem">💰</div>
+          <div style="font-size:.85rem;margin-bottom:.9rem">Completá los datos y el motor calcula márgenes, precio en chacra y sensibilidad</div>
+          <button onclick="ecCalc()" class="btn btn-p" style="font-size:.82rem;padding:.5rem 1.4rem">📊 Calcular margen</button>
         </div>
         <div id="ec-res" class="hidden">
 
-          <!-- Cards comparativas -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:1rem">
-
-            <!-- HOY -->
-            <div style="background:linear-gradient(135deg,#1A3320,#2D5A3D);border-radius:12px;padding:1rem;color:white">
-              <div style="font-size:.6rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;opacity:.6;margin-bottom:.6rem">📍 PRECIO HOY</div>
-              <div style="font-size:.75rem;opacity:.7;margin-bottom:.2rem">Precio disponible Rosario</div>
-              <div style="font-size:1.6rem;font-weight:700;font-family:'DM Serif Display',serif" id="ec-r-precio-disp">—</div>
-              <div style="font-size:.7rem;opacity:.6;margin-top:.8rem;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.15)">
-                Ingreso bruto: <strong id="ec-r-ing-disp">—</strong>
+          <!-- Cards comparativas HOY vs COSECHA -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.9rem">
+            <div style="background:linear-gradient(135deg,#13301E,#215035);border:1px solid rgba(109,191,130,.32);border-radius:12px;padding:.9rem 1rem;color:white">
+              <div style="font-size:.6rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8DD8A0;margin-bottom:.35rem">📍 PRECIO HOY</div>
+              <div style="font-size:.73rem;opacity:.75;margin-bottom:.15rem">Disponible Rosario</div>
+              <div style="font-size:1.55rem;font-weight:700;font-family:'DM Serif Display',serif" id="ec-r-precio-disp">—</div>
+              <div style="font-size:.7rem;opacity:.78;margin-top:.55rem;padding-top:.5rem;border-top:1px solid rgba(255,255,255,.14)">
+                <strong id="ec-r-ing-disp">—</strong>
               </div>
             </div>
-
-            <!-- COSECHA -->
-            <div style="background:linear-gradient(135deg,#3A2A0E,#6A4A1A);border-radius:12px;padding:1rem;color:white">
-              <div style="font-size:.6rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;opacity:.6;margin-bottom:.6rem">🎯 PRECIO COSECHA</div>
-              <div style="font-size:.75rem;opacity:.7;margin-bottom:.2rem" id="ec-r-futuro-mes">Futuro Rosario</div>
-              <div style="font-size:1.6rem;font-weight:700;font-family:'DM Serif Display',serif" id="ec-r-precio-fut">—</div>
-              <div style="font-size:.7rem;opacity:.6;margin-top:.8rem;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.15)">
-                Ingreso bruto: <strong id="ec-r-ing-fut">—</strong>
+            <div style="background:linear-gradient(135deg,#33240D,#583E17);border:1px solid rgba(232,184,75,.32);border-radius:12px;padding:.9rem 1rem;color:white">
+              <div style="font-size:.6rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#F5D27E;margin-bottom:.35rem">🎯 PRECIO COSECHA</div>
+              <div style="font-size:.73rem;opacity:.75;margin-bottom:.15rem" id="ec-r-futuro-mes">Futuro Rosario</div>
+              <div style="font-size:1.55rem;font-weight:700;font-family:'DM Serif Display',serif" id="ec-r-precio-fut">—</div>
+              <div style="font-size:.7rem;opacity:.78;margin-top:.55rem;padding-top:.5rem;border-top:1px solid rgba(255,255,255,.14)">
+                <strong id="ec-r-ing-fut">—</strong>
               </div>
             </div>
           </div>
+
+          <!-- 4 KPIs equilibrados en 1 sola fila -->
+          <div class="ec-kpi-grid4" id="ec-kpis"></div>
 
           <!-- Tabla de márgenes -->
-          <div style="overflow-x:auto">
-          <table class="dt">
-            <thead>
-              <tr>
-                <th>Concepto</th>
-                <th class="mn">Hoy (USD/ha)</th>
-                <th class="mn">Cosecha (USD/ha)</th>
-              </tr>
-            </thead>
-            <tbody id="ec-tabla-body"></tbody>
-          </table>
+          <div style="overflow-x:auto;margin-top:.9rem">
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Concepto</th>
+                  <th class="mn">Hoy (USD/ha)</th>
+                  <th class="mn">Cosecha (USD/ha)</th>
+                </tr>
+              </thead>
+              <tbody id="ec-tabla-body"></tbody>
+            </table>
           </div>
 
-          <!-- KPI PRINCIPALES -->
-          <div class="rg" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:1rem" id="ec-kpis"></div>
+          <!-- Estructura visual de costos -->
+          <div id="ec-cost-bar" class="ec-section-box"></div>
 
-          <!-- RELACIÓN INSUMO/PRODUCTO -->
-          <div style="margin-top:1rem" id="ec-relaciones"></div>
+          <!-- Alquiler Máximo de Indiferencia -->
+          <div id="ec-alquiler-card" class="ec-section-box"></div>
 
-          <!-- PUNTO DE EQUILIBRIO -->
+          <!-- Punto de equilibrio semáforo -->
           <div id="ec-breakeven" style="margin-top:.8rem"></div>
 
-                    <!-- GRÁFICOS ECONOMÍA -->
+          <!-- Matriz de Sensibilidad 5x5 interactiva -->
+          <div id="ec-sens-matrix" class="ec-section-box"></div>
+
+          <!-- Relaciones insumo/producto múltiples -->
+          <div id="ec-relaciones" class="ec-section-box"></div>
+
+          <!-- GRÁFICOS AVANZADOS (curva + waterfall) -->
           <div style="margin-top:.9rem">
             <button id="ge-toggle-btn" onclick="geTogglePanel()"
               class="btn btn-p"
-              style="width:100%;background:linear-gradient(135deg,rgba(200,162,85,.3),rgba(200,162,85,.15));
-                     color:#5A3A10;border:1px solid rgba(200,162,85,.5);font-size:.82rem">
-              📈 Ver gráficos de análisis económico
+              style="width:100%;background:rgba(200,162,85,.14);color:#F6DC97;border:1px solid rgba(200,162,85,.38);font-size:.8rem">
+              📈 Ver gráficos detallados (Curva Margen + Waterfall)
             </button>
             <div id="ge-panel" style="display:none;margin-top:.8rem">
-
-              <div id="ge-be-info" style="padding:.5rem .85rem;background:#e3f2fd;border-radius:7px;
-                   font-size:.78rem;color:#1565c0;margin-bottom:.9rem"></div>
-
-              <!-- 1. Curva margen vs precio -->
-              <div class="card" style="margin-bottom:1rem;padding:.85rem 1rem">
+              <div id="ge-be-info" style="padding:.5rem .85rem;background:rgba(79,195,247,.12);border-radius:7px;font-size:.76rem;color:#B4E5FF;margin-bottom:.8rem"></div>
+              <div class="card" style="margin-bottom:.85rem;padding:.85rem 1rem">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
-                  <span style="font-size:.78rem;font-weight:700;color:#4a2e1a">📈 Curva margen vs precio</span>
-                  <button onclick="geExportar('ge-curva-canvas','margen-precio')"
-                    style="font-size:.68rem;padding:.18rem .55rem;border:1px solid #b0bec5;border-radius:5px;
-                           background:#f5f5f5;color:#555;cursor:pointer;line-height:1.4">⬇ PNG</button>
+                  <span style="font-size:.78rem;font-weight:700">📈 Curva margen vs precio</span>
+                  <button onclick="geExportar('ge-curva-canvas','margen-precio')" class="dc-btn-ghost" style="padding:.18rem .55rem;font-size:.68rem">⬇ PNG</button>
                 </div>
-                <div style="height:220px;position:relative">
-                  <canvas id="ge-curva-canvas"></canvas>
-                </div>
+                <div style="height:220px;position:relative"><canvas id="ge-curva-canvas"></canvas></div>
               </div>
-
-              <!-- 2. Tabla de sensibilidad -->
-              <div class="card" style="margin-bottom:1rem;padding:.85rem 1rem;overflow-x:auto">
+              <div class="card" style="margin-bottom:.85rem;padding:.85rem 1rem;overflow-x:auto">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
-                  <span style="font-size:.78rem;font-weight:700;color:#4a2e1a">🗂 Sensibilidad rendimiento × precio (USD/ha)</span>
-                  <button onclick="geExportarTabla()"
-                    style="font-size:.68rem;padding:.18rem .55rem;border:1px solid #b0bec5;border-radius:5px;
-                           background:#f5f5f5;color:#555;cursor:pointer;line-height:1.4;white-space:nowrap">⬇ CSV</button>
+                  <span style="font-size:.78rem;font-weight:700">🗂 Sensibilidad exportable (CSV)</span>
+                  <button onclick="geExportarTabla()" class="dc-btn-ghost" style="padding:.18rem .55rem;font-size:.68rem">⬇ CSV</button>
                 </div>
                 <div id="ge-sens-table"></div>
-                <div id="ge-sens-leyenda" style="font-size:.68rem;color:#888;margin-top:.4rem"></div>
+                <div id="ge-sens-leyenda" style="font-size:.68rem;opacity:.6;margin-top:.4rem"></div>
               </div>
-
-              <!-- 3. Waterfall de costos -->
               <div class="card" style="padding:.85rem 1rem">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
-                  <span style="font-size:.78rem;font-weight:700;color:#4a2e1a">🏗 Descomposición de costos (waterfall)</span>
-                  <button onclick="geExportar('ge-waterfall-canvas','waterfall-costos')"
-                    style="font-size:.68rem;padding:.18rem .55rem;border:1px solid #b0bec5;border-radius:5px;
-                           background:#f5f5f5;color:#555;cursor:pointer;line-height:1.4">⬇ PNG</button>
+                  <span style="font-size:.78rem;font-weight:700">🏗 Descomposición de costos (waterfall)</span>
+                  <button onclick="geExportar('ge-waterfall-canvas','waterfall-costos')" class="dc-btn-ghost" style="padding:.18rem .55rem;font-size:.68rem">⬇ PNG</button>
                 </div>
-                <div style="height:220px;position:relative">
-                  <canvas id="ge-waterfall-canvas"></canvas>
-                </div>
-                <div id="ge-wf-resumen" style="display:flex;flex-wrap:wrap;gap:.35rem .9rem;
-                     font-size:.73rem;color:#555;margin-top:.6rem;padding-top:.5rem;
-                     border-top:1px solid #eee"></div>
+                <div style="height:220px;position:relative"><canvas id="ge-waterfall-canvas"></canvas></div>
+                <div id="ge-wf-resumen" style="display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.73rem;margin-top:.6rem;padding-top:.5rem;border-top:1px solid rgba(237,224,196,.12)"></div>
               </div>
-
             </div>
           </div>
 
-<!-- NOTA METODOLÓGICA -->
-          <div style="margin-top:.8rem;padding:.55rem .8rem;background:#fbf6ec;border-radius:8px;font-size:.7rem;color:rgba(74,46,26,.45)">
-            📊 <strong>Fuente precios:</strong> BCR Rosario (ingreso manual) · Dólar: proxy AgroMotor/DolarAPI · Tarifas flete: referencia FADEEAC ·
-            <strong>Etapa 2:</strong> precios en tiempo real desde API Matba-Rofex.
+          <!-- Nota metodológica limpia -->
+          <div class="ec-foot-note">
+            📊 Precios FOB MAGyP / referencia BCR Rosario · Dólar tiempo real vía AgroMotor · Flete corto y largo según curva CATAC/FADEEAC · Todos los rubros son editables para tu zona.
           </div>
         </div>
       </div>
@@ -5465,7 +5467,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=257"></script>
+<script src="js/config.js?v=258"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

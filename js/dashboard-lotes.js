@@ -1142,6 +1142,10 @@
         return fS ? { txt: '📅 Siembra ' + String(fS).slice(0, 10).split('-').reverse().join('/'), tone: 'info' } : null;
       }
       if (modKey === 'economia') {
+        if (_dSec.economiaPlan && isFinite(Number(_dSec.economiaPlan.resNetoDisp))) {
+          var ep = _dSec.economiaPlan;
+          return { txt: (ep.resNetoDisp >= 0 ? '+USD ' : 'USD ') + Math.round(ep.resNetoDisp) + '/ha · PE ' + ep.peDisp + ' t', tone: ep.resNetoDisp >= 0 ? 'ok' : 'warn' };
+        }
         var mb = parseFloat(_ckSec['am_eco_margen_bruto']);
         if (Number.isFinite(mb)) return { txt: (mb >= 0 ? '+USD ' : 'USD ') + Math.round(mb) + '/ha', tone: mb >= 0 ? 'ok' : 'warn' };
         return null;

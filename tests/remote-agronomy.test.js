@@ -2650,3 +2650,79 @@ test('Siembra Variable v2 (v258): relieve 30m habilitado, viabilidad VRA, herenc
   const cart = ctx.dcConstruirCarritoLote(lote);
   assert.ok(cart.items.some(i => i.fuente === 'Siembra Variable' && i.cantidad.includes('VRA 3 amb.')), 'Dónde Comprar debe heredar bolsas exactas desde Siembra Variable');
 });
+
+test('Economia de Campana v2 (v259): Maiz sin tilde NO cae a Soja, puerto+flete CATAC por GPS, alquiler de indiferencia, matriz 5x5 y guardado', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('Etapa 2: estos precios se cargarán'), 'No debe quedar cartel viejo de Etapa 2 en #mod-economia');
+  assert.ok(htmlSrc.includes('id="ec-sens-matrix"') && htmlSrc.includes('id="ec-alquiler-card"') && htmlSrc.includes('id="ec-km-largo"') && htmlSrc.includes('value="aparceria"'));
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) {
+      els[id] = {
+        id, value: '', textContent: '', innerHTML: '', dataset: {}, style: {},
+        classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);}, contains(c){return this._s.has(c);} }
+      };
+    }
+    return els[id];
+  };
+
+  let saved = 0, bitacora = 0;
+  const loteConcordia = {
+    id: 'coco-ec',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maiz', // sin tilde a propósito!
+      superficie: 11.1,
+      coord: '-31.39, -58.02',
+      planificacionSiembra: { verano: { cultivo: 'Maiz', fechaSiembraPlan: '2026-12-17', rendimientoObjetivo: 8.2 } },
+      nutricionPlan: { cultivo: 'Maíz', costoTotal: 215 }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => loteConcordia,
+    amGuardarLotesEstado: () => { saved++; },
+    amBitacoraAgregar: () => { bitacora++; },
+    amToast: () => {},
+    amGetPrecioGranoSync: (c) => /soja/i.test(c) ? { disponible: 295 } : { disponible: 205 },
+    $: getEl,
+    gv: (id) => (getEl(id) ? getEl(id).value : ''),
+    gi: (id) => parseFloat(getEl(id) ? getEl(id).value : '') || 0,
+    document: { getElementById: getEl },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/siembra-apis.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/economia.js'), 'utf8'), ctx);
+
+  // 1. Maiz sin tilde hereda costos reales de Maíz (225 semilla, 215 Nutrición, NO 65 de Soja) y contrato MAI/JUL27
+  const inp = ctx.ecBuildInputsDesdeLote(loteConcordia);
+  assert.equal(inp.cult, 'Maíz');
+  assert.ok(inp.semilla >= 200, 'Maíz sin tilde no debe caer a semilla de Soja ($65)');
+  assert.equal(inp.fertil, 215);
+  assert.equal(inp.info.contrato, 'MAI/JUL27', 'Maíz sembrado en dic 2026 debe proyectar contrato MAI/JUL27');
+  assert.ok(inp.puerto.kmLargo >= 300 && inp.puerto.kmLargo <= 420, 'Concordia debe detectar ~350-380 km al puerto San Lorenzo/Rosario');
+
+  // 2. Tandil detecta Quequén
+  const pTandil = ctx.ecDetectarPuertoCercano({ data: { coord: '-37.32, -59.13' } });
+  assert.ok(pTandil.nombre.includes('Quequén'));
+
+  // 3. ecActualizarCultivo + ecCalc produce PE realista (~4.5-6.2 t/ha, NO 2.1 t/ha), matriz 5x5, alquiler indiferencia y guardado
+  getEl('ec-tenencia').value = 'propia';
+  getEl('ec-comision').value = '2.5';
+  ctx.ecActualizarCultivo();
+  const res = ctx.ecGetLastResult();
+  assert.ok(res.peDisp >= 4.2 && res.peDisp <= 6.5, 'PE real de Maíz en Concordia debe rondar 4.2-6.5 t/ha (fue ' + res.peDisp + ')');
+  assert.ok(res.precioNetoChacraDisp < res.pDisp - 30, 'Precio neto en chacra en Concordia debe descontar flete largo real (>30 USD/t)');
+  assert.ok(getEl('ec-sens-matrix').innerHTML.includes('ec-sens-tbl') && getEl('ec-sens-matrix').innerHTML.includes('ec-cell-base'));
+  assert.ok(getEl('ec-alquiler-card').innerHTML.includes('qq soja/ha'));
+  assert.ok(getEl('ec-cost-bar').innerHTML.includes('ec-stacked-bar'));
+  assert.ok(getEl('ec-relaciones').innerHTML.includes('MAP') && getEl('ec-relaciones').innerHTML.includes('Gasoil'));
+
+  assert.equal(ctx.ecGuardarPresupuesto(), true);
+  assert.ok(loteConcordia.data.economiaPlan && loteConcordia.data.economiaPlan.cult === 'Maíz');
+  assert.ok(saved >= 1 && bitacora >= 1);
+});
