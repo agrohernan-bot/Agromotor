@@ -2310,3 +2310,102 @@ test('Maquinaria v2 + Siembra v2 (v253): #mod-maquinaria restaurado, Linea de Hu
   assert.ok(siembraSrc.includes('summaryMode: true'), 'Guardrails de surco en Siembra deben renderizarse en summaryMode compacto');
   assert.ok(siembraSrc.includes('_siembraSm1Delta'), 'Pronóstico 16 días debe reconciliar sm39 con la humedad del lote');
 });
+
+test('Planificacion Multi-Campana + Comparador de Secuencias 2 Campanas (v256): caso Armstrong post-Trigo -> 1a 2027/28 La Nina', () => {
+  const lote = {
+    id: 'armstrong-1',
+    nombre: 'Lote Armstrong',
+    _hidricoLive: { pct: 48, aguaUtilMm: 85 },
+    data: {
+      coord: '-32.78, -61.60',
+      antecesor: 'Trigo',
+      planificacionSiembra: {
+        verano: {
+          cultivo: 'Maíz',
+          fechaSiembraPlan: '2026-12-17',
+          modoFecha: 'campana',
+          proximaCampana: {
+            fechaSiembraPlan: '2027-10-05',
+            puenteInvierno: 'barbecho',
+            ensoEscenario: 'nina',
+            antecesor: 'Maíz'
+          },
+          secuenciaSim: {
+            abierto: true,
+            inviernoPuente: 'barbecho',
+            ensoFuturo: 'nina',
+            fechaFutura: '2027-10-05'
+          }
+        }
+      }
+    }
+  };
+  let saved = 0;
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    AM_LOTES: [lote],
+    amGuardarLotesEstado: () => { saved++; },
+    amRenderSelectLotes: () => {},
+    amToast: () => {},
+    amEnsoGetOutlookCampania: () => ({ fase: 'nino', label: 'El Niño', probabilidad: 90 }),
+    amGetPrecioGranoSync: (c) => ({ Soja: 295, 'Maíz': 195, Girasol: 345, Sorgo: 170, Trigo: 205, Cebada: 200 }[c] ? { disponible: { Soja: 295, 'Maíz': 195, Girasol: 345, Sorgo: 170, Trigo: 205, Cebada: 200 }[c], fuente: 'MAGyP FOB' } : null),
+    CV_ZONAS: {
+      pampeana_norte: {
+        label: 'Pampeana Norte', latMin: -35.5, latMax: -31,
+        cultivos: {
+          Soja:    { ventana: { primera: '15-oct al 15-nov', segunda: '20-nov al 25-dic', temprana: '1-oct al 14-oct', tardia: '26-dic al 15-ene' } },
+          'Maíz':  { ventana: { primera: '15-sep al 31-oct', segunda: '1-nov al 30-nov',  temprana: '1-sep al 14-sep', tardia: '1-dic al 20-dic' } },
+          Girasol: { ventana: { primera: '15-sep al 31-oct', segunda: '1-nov al 30-nov',  temprana: '1-sep al 14-sep', tardia: '1-dic al 10-dic' } },
+        }
+      }
+    },
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/score-cultivares.js'), 'utf8'), ctx);
+
+  // 1. Próxima campaña 2027/28 mantiene date picker editable, NO fuerza 2ª época por Trigo 2026 y simula La Niña
+  const htmlProx = ctx.dlRenderScoreCultivares(lote, 'verano');
+  assert.ok(htmlProx.includes('id="sc-fprob-armstrong-1"') && htmlProx.includes('value="2027-10-05"'), 'Próxima campaña debe conservar selector de fecha probable editable');
+  assert.ok(!htmlProx.includes('sc-mod-segunda">2ª época'), 'Con Barbecho largo en 2027 no debe forzar 2ª época por el Trigo 2026');
+  assert.ok(htmlProx.includes('La Niña (sim.)'), 'Debe reflejar el escenario ENSO simulado La Niña');
+  assert.ok(htmlProx.includes('Comparador de Secuencias'), 'Debe renderizar el Comparador de Secuencias 2 Campañas');
+
+  // 2. Guardar cultivo en Próxima campaña NO pisa el cultivo activo de 2026/27
+  ctx.dlSeleccionarCultivoProx('Girasol', 'armstrong-1', 'verano');
+  assert.equal(lote.data.planificacionSiembra.verano.cultivo, 'Maíz', 'Campaña actual 2026/27 debe quedar intacta');
+  assert.equal(lote.data.planificacionSiembra.verano.proximaCampana.cultivo, 'Girasol', 'Próxima campaña debe guardar Girasol aislado');
+
+  // 3. Simulador de secuencias 2 campañas: excluye Girasol hoy (cerrada 17/12), alerta Sclerotinia en Soja→Girasol y premia Maíz→Girasol
+  const sim = ctx.amSimularSecuencias2Campanas({
+    zona: 'pampeana_norte',
+    fecha1: '2026-12-17',
+    antecesor1: 'Trigo',
+    esPostFina1: true,
+    fase1: 'El Niño',
+    pctAgua: 48,
+    aguaMm: 85,
+    capMax: 175,
+    inviernoPuente: 'barbecho',
+    enso2: 'nina',
+    fecha2: '2027-10-05'
+  });
+  const maizGir = sim.secuencias.find(s => s.c1 === 'Maíz' && s.c2 === 'Girasol');
+  const sojaGir = sim.secuencias.find(s => s.c1 === 'Soja' && s.c2 === 'Girasol');
+  const girHoy  = sim.secuencias.find(s => s.c1 === 'Girasol');
+  assert.equal(girHoy, undefined, 'Girasol con ventana cerrada el 17/12 no debe proponerse para 2026/27');
+  assert.ok(maizGir && sojaGir, 'Debe incluir secuencias Maíz→Girasol y Soja→Girasol');
+  assert.equal(maizGir.rotScore, 5, 'Maíz→Girasol debe puntuar rotación 5/5');
+  assert.ok(sojaGir.rotScore <= 2.5 && sojaGir.rotNota.includes('Sclerotinia'), 'Soja→Girasol debe advertir riesgo de Sclerotinia');
+  assert.ok(sojaGir.invHoy < maizGir.invHoy, 'Inversión inicial hoy de Soja 2ª debe ser menor que Maíz 2ª');
+
+  // 4. Aplicar secuencia sincroniza ambas campañas y lote.data.rotacion
+  ctx.dlAplicarSecuencia2C('Maíz', 'barbecho', 'Girasol', '2027-10-05', 'nina', 'armstrong-1', 'verano');
+  assert.equal(lote.data.planificacionSiembra.verano.cultivo, 'Maíz');
+  assert.equal(lote.data.planificacionSiembra.verano.proximaCampana.cultivo, 'Girasol');
+  assert.deepEqual(Array.from(lote.data.rotacion.slice(0, 4)), ['Trigo', 'Maíz', 'Barbecho', 'Girasol']);
+  assert.ok(saved >= 2);
+});

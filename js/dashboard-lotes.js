@@ -1164,6 +1164,12 @@
         return _dSec.ambientesRinde ? { txt: '✓ Mapa de rinde cargado', tone: 'ok' } : null;
       }
       if (modKey === 'rotacion') {
+        var proxRot = _dSec.planificacionSiembra && _dSec.planificacionSiembra.verano && _dSec.planificacionSiembra.verano.proximaCampana;
+        var cultHoyR = (_dSec.planificacionSiembra && _dSec.planificacionSiembra.verano && _dSec.planificacionSiembra.verano.cultivo) || '';
+        if (proxRot && proxRot.cultivo) {
+          var seqLbl = cultHoyR ? (cultHoyR + ' → ' + proxRot.cultivo) : ('Próx: ' + proxRot.cultivo);
+          return { txt: '✓ ' + seqLbl, tone: 'ok' };
+        }
         return _dSec.antecesor && _dSec.antecesor !== 'no_se' ? { txt: 'Antecesor: ' + _dSec.antecesor, tone: 'info' } : null;
       }
       if (modKey === 'historial') {
