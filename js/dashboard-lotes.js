@@ -820,6 +820,7 @@
 
     // Acciones rápidas del lote (mostrar Cerrar campaña solo si hay cultivo sembrado activo)
     var _tieneSembradoHub = !!(
+      estado === 'sembrado' || estado === 'alerta' || estado === 'cosecha' ||
       (d.siembraRealizada && ((d.siembraRealizada.verano && d.siembraRealizada.verano.fecha) || (d.siembraRealizada.invierno && d.siembraRealizada.invierno.fecha))) ||
       (d.faseGrupos && (d.faseGrupos.verano === 'monitoreo' || d.faseGrupos.verano === 'cosecha' || d.faseGrupos.invierno === 'monitoreo' || d.faseGrupos.invierno === 'cosecha'))
     );
@@ -895,6 +896,7 @@
             pills.push({ txt: cvEleg, tone: 'info' });
           }
           var objR = Number(pg.rendimientoObjetivo || (key === 'plangruesa' ? d.rendimientoObjetivo : 0)) || 0;
+          if (objR > 25) objR = objR / 10; // normalizar si quedó guardado en qq/ha
           if (objR > 0) pills.push({ txt: '🎯 ' + objR.toFixed(1) + ' t/ha', tone: 'info' });
           var fchP = (sr && sr.fecha) || pg.fechaSiembraConf || pg.fechaSiembraPlan || '';
           if (fchP) {
@@ -909,7 +911,13 @@
           var sVer = d.siembraRealizada && d.siembraRealizada.verano;
           var sInv = d.siembraRealizada && d.siembraRealizada.invierno;
           var sAct = (sVer && sVer.fecha) ? sVer : sInv;
-          if (sAct && sAct.cultivo) pills.push({ txt: '🌿 Activo: ' + sAct.cultivo, tone: 'ok' });
+          var cultMon = (sAct && sAct.cultivo) || cultivo || '';
+          var finC = typeof window.amEvaluarFinDeCiclo === 'function' ? window.amEvaluarFinDeCiclo(lote) : null;
+          if (finC && finC.vencido) {
+            pills.push({ txt: '🌾 ' + (cultMon || finC.cultivo) + ' · ciclo completo (listo p/cosecha)', tone: 'warn' });
+          } else if (cultMon) {
+            pills.push({ txt: '🌿 Sembrado: ' + cultMon, tone: 'ok' });
+          }
         } else {
           pills.push({ txt: '⏳ En espera de siembra', tone: 'warn' });
         }
