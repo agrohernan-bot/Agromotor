@@ -2775,3 +2775,76 @@ test('Rotacion de Cultivos v2 (v260): #mod-rotacion restaurado en app.html, dobl
   assert.equal(lote.data.planificacionSiembra.verano.proximaCampana.cultivo, 'Girasol');
   assert.ok(saved >= 1 && bitacora >= 1);
 });
+
+test('Historial de Campanas v3 (v263): herencia viva del lote, sync nube+LS, carga manual, brecha, margen y sync a Rotacion', () => {
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes("modKey === 'hist-campanas'"), 'dashboard-lotes debe mostrar pill vivo para hist-campanas');
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) els[id] = { id, value: '', textContent: '', innerHTML: '', style: {} };
+    return els[id];
+  };
+  let saved = 0;
+  const lote = {
+    id: 'coco-hc',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 36 },
+    data: {
+      cultivo: 'Maíz',
+      rendimientoObjetivo: 8.2,
+      planificacionSiembra: { verano: { cultivo: 'Maíz', fecha: '2026-12-17', rendimientoObjetivo: 8.2 } },
+      economiaPlan: { cultivo: 'Maíz', precioDisp: 205, costoTotalHa: 640 },
+      historialCampanas: [
+        { id: 101, campana: '2024/25', cultivo: 'Soja', fechaSiem: '2024-11-12', rendP50: 36, rendReal: 42, precioQq: 29.5, costoHa: 510, enso: 'neutro', ts: 1731400000000 }
+      ]
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, setTimeout: () => {},
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { saved++; },
+    amToast: () => {},
+    document: { getElementById: getEl, addEventListener() {} },
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/historial-campanas.js'), 'utf8'), ctx);
+
+  // 1. Capturar hereda rendimiento objetivo (82 qq/ha), agua viva (36%), precio (20.5/qq) y costo (640)
+  const cap = ctx._histCampTestAPI.capturar();
+  assert.equal(cap.cultivo, 'Maíz');
+  assert.equal(cap.rendP50, 82);
+  assert.equal(cap.aguaPct, 36);
+  assert.equal(cap.precioQq, 20.5);
+  assert.equal(cap.costoHa, 640);
+
+  // 2. Brecha y margen sobre la campaña guardada (42 real vs 36 P50 = +17%, ingreso 1239 - 510 = +729)
+  const loaded = ctx._histCampTestAPI.cargar();
+  assert.equal(loaded.length, 1);
+  assert.equal(ctx._histCampTestAPI.brechaPct(loaded[0]), 17);
+  assert.equal(ctx._histCampTestAPI.ingresoBrutoHa(loaded[0]), 1239);
+  assert.equal(ctx._histCampTestAPI.margenNetoHa(loaded[0]), 729);
+
+  // 3. Carga manual de campaña pasada persiste en lote.data.historialCampanas (nube) y renderiza tabla Dark Executive
+  getEl('hc-m-camp').value = '2025/26';
+  getEl('hc-m-cult').value = 'Trigo';
+  getEl('hc-m-fecha').value = '2025-06-15';
+  getEl('hc-m-rinde').value = '44';
+  getEl('hc-m-precio').value = '21';
+  getEl('hc-m-costo').value = '480';
+  getEl('hc-m-enso').value = 'neutro';
+  getEl('hc-m-estres').value = '2';
+  getEl('hc-m-notas').value = 'Cosecha seca';
+  ctx.histCampAgregarManual();
+  assert.equal(lote.data.historialCampanas.length, 2);
+  assert.ok(saved >= 1);
+  assert.ok(getEl('mod-hist-campanas').innerHTML.includes('hc-kpi-grid') && getEl('mod-hist-campanas').innerHTML.includes('Trigo'));
+
+  // 4. Sincronizar a Rotación toma la última campaña del historial (Trigo) como antecesor
+  assert.equal(ctx.histCampSyncRotacion(), true);
+  assert.equal(lote.data.antecesor, 'Trigo');
+  assert.equal(lote.data.rotacion[0], 'Trigo');
+});

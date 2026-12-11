@@ -1181,9 +1181,17 @@
         }
         return _dSec.antecesor && _dSec.antecesor !== 'no_se' ? { txt: 'Antecesor: ' + _dSec.antecesor, tone: 'info' } : null;
       }
-      if (modKey === 'historial') {
+      if (modKey === 'historial' || modKey === 'hist-campanas') {
         var nH = Array.isArray(_dSec.historialCampanas) ? _dSec.historialCampanas.length : 0;
-        return nH > 0 ? { txt: nH + (nH === 1 ? ' campaña cerrada' : ' campañas cerradas'), tone: 'ok' } : null;
+        if (!nH) {
+          try {
+            var uidH = (window.AM_SESION && window.AM_SESION.id) ? window.AM_SESION.id : 'local';
+            var safeH = function (v) { return String(v || 'local').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80); };
+            var lsH = JSON.parse(localStorage.getItem('am_campanas_hist_' + safeH(uidH) + '_' + safeH(loteId)) || '[]');
+            if (Array.isArray(lsH)) nH = lsH.length;
+          } catch (_) {}
+        }
+        return nH > 0 ? { txt: '✓ ' + nH + (nH === 1 ? ' campaña registrada' : ' campañas registradas'), tone: 'ok' } : null;
       }
       return null;
     }
