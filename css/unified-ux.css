@@ -1163,6 +1163,20 @@ select {
 .dl-hub-live-pill.is-info  { background: rgba(79, 195, 247, .14); border: 1px solid rgba(79, 195, 247, .32); color: #A8DBFC; }
 .dl-hub-live-pill.is-warn  { background: rgba(232, 184, 75, .15); border: 1px solid rgba(232, 184, 75, .36); color: #F5D27E; }
 .dl-hub-live-pill.is-muted { background: rgba(255, 255, 255, .05); border: 1px solid rgba(237, 224, 196, .15); color: rgba(237, 224, 196, .7); }
+
+/* Contraste Dark Executive para botones del encabezado de Mis Lotes */
+.dl-btn-clasica {
+  background: rgba(255, 255, 255, .075) !important;
+  border: 1px solid rgba(237, 224, 196, .22) !important;
+  color: #F2EADB !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+.dl-btn-clasica:hover {
+  background: rgba(109, 191, 130, .18) !important;
+  border-color: rgba(109, 191, 130, .48) !important;
+  color: #FFFFFF !important;
+}
 .dl-cli-report-bar {
   display: flex;
   align-items: center;

@@ -108,8 +108,35 @@
       return n === 'ATENCION' || n === 'MEDIA' || n === 'MED' || n === 'AMARILLO';
     });
 
-    var riesgoSanAltas = (d.riesgoSanitario && Array.isArray(d.riesgoSanitario.altas)) ? d.riesgoSanitario.altas : [];
-    var riesgoPlAltas = (d.riesgoPlagas && Array.isArray(d.riesgoPlagas.altas)) ? d.riesgoPlagas.altas : [];
+    var cultivoActivo = String(d.cultivo || ck.am_siembra_cultivo || '').trim();
+    var cultNorm = cultivoActivo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    var finCiclo = typeof window.amEvaluarFinDeCiclo === 'function' ? window.amEvaluarFinDeCiclo(lote) : null;
+    var cicloCompleto = !!(finCiclo && finCiclo.vencido);
+
+    function _plagaCompatibleConCultivo(item, cNorm) {
+      if (!item || !cNorm) return true;
+      var nom = String(item.name || item.titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      var esInv = /^(trigo|cebada|colza|avena)/.test(cNorm);
+      var esVer = /^(soja|maiz|girasol|sorgo)/.test(cNorm);
+      if (esInv && /(cogoller|chicharrita|dalbulus|isoca bolillera|barrenador del tallo|diatraea|chinche verde)/.test(nom)) return false;
+      if (esVer && /(roya del trigo|fusarium de la espiga|mancha en red|escaldadura)/.test(nom)) return false;
+      return true;
+    }
+
+    function _riesgoVigente(obj) {
+      if (!obj || !Array.isArray(obj.altas) || !obj.altas.length) return [];
+      if (cicloCompleto) return [];
+      if (obj.cultivo && cultNorm) {
+        var rc = String(obj.cultivo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (rc && rc !== cultNorm) return [];
+      }
+      var diasR = _diasDesde(obj.ts || obj.fecha || obj.updatedAt);
+      if (diasR != null && diasR > 12) return [];
+      return obj.altas.filter(function (x) { return _plagaCompatibleConCultivo(x, cultNorm); });
+    }
+
+    var riesgoSanAltas = _riesgoVigente(d.riesgoSanitario);
+    var riesgoPlAltas = _riesgoVigente(d.riesgoPlagas);
 
     if ((riesgoSanAltas.length > 0 || riesgoPlAltas.length > 0) && (!resSan || _diasDesde(resSan.ts) > 5)) {
       var nombres = riesgoSanAltas.concat(riesgoPlAltas).slice(0, 2).map(function (x) { return x.name; }).join(', ');
@@ -118,7 +145,7 @@
       if (accion.tipo !== 'visita') {
         accion = { label: 'Emitir receta / Sanidad', mod: riesgoSanAltas.length ? 'alerta-sanitaria' : 'plagas', tipo: 'visita' };
       }
-    } else if (alertasCriticas.length > 0) {
+    } else if (!cicloCompleto && alertasCriticas.length > 0) {
       var al0 = alertasCriticas[0];
       var esSan = al0.origen === 'plagas' || al0.origen === 'alerta-sanitaria' || al0.categoria === 'sanidad';
       score += 35;
@@ -149,12 +176,15 @@
     var aguaMm = parseFloat(ck.am_hidrico_agua_actual_mm);
     var aguaCC = parseFloat(ck.am_hidrico_cap_max_mm);
     var hidCalcDias = _diasDesde(ck.am_hidrico_calculado_at);
+    var bhCalibradoReciente = !!(ck.am_hidrico_calculado_at && hidCalcDias !== null && hidCalcDias <= 7 && isFinite(aguaMm) && aguaMm >= 0 && isFinite(aguaCC) && aguaCC > 0 && aguaMm <= aguaCC * 1.15);
     var manualVigente = isFinite(aguaMm) && aguaMm > 0 && isFinite(aguaCC) && aguaCC > 0 && (hidCalcDias === null || hidCalcDias <= 14);
     var manualPct = manualVigente ? Math.max(0, Math.min(100, Math.round((aguaMm / aguaCC) * 100))) : null;
 
-    var aguaPct = hydLive
-      ? Math.max(0, Math.min(100, Math.round(Number(hydLive.pct))))
-      : (hydAutoPct != null ? Math.max(0, Math.min(100, hydAutoPct)) : manualPct);
+    var aguaPct = bhCalibradoReciente
+      ? Math.max(0, Math.min(100, Math.round((aguaMm / aguaCC) * 100)))
+      : (hydLive
+        ? Math.max(0, Math.min(100, Math.round(Number(hydLive.pct))))
+        : (hydAutoPct != null ? Math.max(0, Math.min(100, hydAutoPct)) : manualPct));
     var saturadoReal = !!(hydLive && hydLive.saturado)
       || (hydLive == null && hydAutoPct != null && hydAutoPct >= 98);
     var diasEstres = hydAuto && hydAuto.model_stress_days != null && isFinite(Number(hydAuto.model_stress_days))
@@ -193,11 +223,21 @@
       }
     }
 
-    // 5. Plan nutricional sin cierre operativo
-    if (d.nutricionPlan && !d.ultimaResolucionNutricion) {
+    // 5. Ciclo completo pendiente de cierre de cosecha O fertilización pendiente en cultivo ya sembrado activo
+    var _fechaSiemAct = d.fechaSiembraReal || d.fechaSiembra || d.fecha || '';
+    var _hoyIsoRf = new Date().toISOString().slice(0, 10);
+    var _sembradoActivo = !cicloCompleto && !!(
+      (d.siembraRealizada && ((d.siembraRealizada.verano && d.siembraRealizada.verano.fecha) || (d.siembraRealizada.invierno && d.siembraRealizada.invierno.fecha))) ||
+      (_fechaSiemAct && String(_fechaSiemAct).slice(0, 10) <= _hoyIsoRf)
+    );
+    if (cicloCompleto && finCiclo) {
+      score += 14;
+      razonesRemoto.push('🌾 ' + (finCiclo.cultivo || cultivoActivo || 'Cultivo') + ' completó ciclo (' + finCiclo.pctCiclo + '%) — registrar cosecha');
+      if (accion.tipo === 'ok') accion = { label: 'Registrar cosecha', mod: 'cosecha', tipo: 'remoto' };
+    } else if (_sembradoActivo && d.nutricionPlan && !d.ultimaResolucionNutricion) {
       score += 10;
-      razonesRemoto.push('Plan nutricional calculado sin cierre');
-      if (accion.tipo === 'ok') accion = { label: 'Cerrar nutrición', mod: 'nutricion', tipo: 'remoto' };
+      razonesRemoto.push('Fertilización planificada pendiente de confirmar');
+      if (accion.tipo === 'ok') accion = { label: 'Confirmar nutrición', mod: 'nutricion', tipo: 'remoto' };
     }
 
     // 6. Telemetría satelital desactualizada en lote implantado

@@ -2868,3 +2868,53 @@ test('Hub del Lote v2 (v265): agua reconciliada con Balance Hidrico, antecesor r
   });
   assert.ok(htmlDif.includes('Antecesor activo: Trigo') && !htmlDif.includes('Antecesor: Soja'), 'Si lote.data.antecesor cambio a Trigo, no debe mostrar Antecesor: Soja');
 });
+
+test('Mis Lotes y Radar v2 (v267): ignora Oruga Cogollera en Trigo, sin falso alerta nutricion, ciclo completo y agua reconciliada', () => {
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    amEvaluarFinDeCiclo: (lote) => lote.id === 'monona-trigo' ? { cultivo: 'Trigo', pctCiclo: 100, vencido: true } : null,
+    window: null,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/radar-flota.js'), 'utf8'), ctx);
+
+  // 1. La Monona: Trigo 100% con riesgoPlagas viejo de Oruga Cogollera NO dispara alerta de visita por cogollera
+  const monona = {
+    id: 'monona-trigo',
+    nombre: 'La Monona',
+    data: {
+      cultivo: 'Trigo',
+      riesgoPlagas: { altas: [{ name: 'Oruga Cogollera' }] }
+    }
+  };
+  const evMonona = ctx.amRadarEvaluarLote(monona);
+  assert.notEqual(evMonona.nivel, 'visita', 'Oruga Cogollera en Trigo al 100% no debe disparar visita sanitaria');
+  assert.ok(!evMonona.motivo.includes('Cogollera') && evMonona.motivo.includes('cosecha'), 'Debe priorizar cierre de cosecha');
+
+  // 2. Trigo en curso (no vencido) tampoco debe disparar Oruga Cogollera (plaga de Maíz)
+  const trigoActivo = {
+    id: 'trigo-activo',
+    nombre: 'Trigo Activo',
+    data: {
+      cultivo: 'Trigo',
+      riesgoPlagas: { altas: [{ name: 'Oruga Cogollera' }], ts: Date.now() }
+    }
+  };
+  const evTrigo = ctx.amRadarEvaluarLote(trigoActivo);
+  assert.equal(evTrigo.nivel, 'ok');
+
+  // 3. El Coco en planificación con nutricionPlan calculado NO dispara alerta falsa "sin cierre"
+  const coco = {
+    id: 'coco-plan',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      nutricionPlan: { cultivo: 'Maíz', nKgHa: 90 },
+      calcKeys: { am_hidrico_agua_actual_mm: '62', am_hidrico_cap_max_mm: '171', am_hidrico_calculado_at: new Date().toISOString() }
+    }
+  };
+  const evCoco = ctx.amRadarEvaluarLote(coco);
+  assert.equal(evCoco.nivel, 'ok', 'Plan nutricional calculado en planificación no debe generar alerta remota');
+});

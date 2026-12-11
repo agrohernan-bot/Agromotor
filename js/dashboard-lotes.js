@@ -625,7 +625,14 @@
 
   function renderEnsoResumenCard(lote, cultivo, fecha) {
     if (typeof window.amEnsoGetOutlookCampania !== 'function') return '';
-    var outlook = window.amEnsoGetOutlookCampania(cultivo, fecha);
+    // Si el cultivo ya completó su ciclo (>=95% o vencido), mostrar el ENSO vigente actual
+    // en lugar de enganchar un trimestre del año siguiente (evita La Niña 2027 en Trigos 2026)
+    var finCiclo = typeof window.amEvaluarFinDeCiclo === 'function' ? window.amEvaluarFinDeCiclo(lote) : null;
+    var cicloCerrado = !!(finCiclo && (finCiclo.vencido || finCiclo.pctCiclo >= 95));
+    var hoyIso = new Date().toISOString().slice(0, 10);
+    var outlook = cicloCerrado
+      ? window.amEnsoGetOutlookCampania('', hoyIso)
+      : window.amEnsoGetOutlookCampania(cultivo, fecha);
     if (!outlook) {
       if (typeof window.amEnsoGetProbabilidades === 'function' && !_ensoProbSolicitado) {
         _ensoProbSolicitado = true;
@@ -639,10 +646,11 @@
     var nina = Math.max(0, Number(outlook.nina) || 0);
     var neutro = Math.max(0, Number(outlook.neutro) || 0);
     var nino = Math.max(0, Number(outlook.nino) || 0);
+    var prefLbl = cicloCerrado ? '🌊 ENSO vigente · ' : '🌊 ENSO · ';
     return '<div onclick="event.stopPropagation();window.dlAbrirLote(\'' + esc(lote.id) + '\');setTimeout(function(){window.dlAbrirSeccion&&window.dlAbrirSeccion(\'monitoreo\')},30)" '
       + 'style="margin-top:.5rem;padding:.45rem .6rem;border-radius:10px;background:rgba(91,155,240,.08);border:1px solid rgba(91,155,240,.22);cursor:pointer" title="Ver evolución ENSO de la campaña">'
       + '<div style="display:flex;justify-content:space-between;gap:.45rem;align-items:center">'
-      + '<span style="font-size:.66rem;color:rgba(237,224,196,.68);font-weight:700" aria-label="ENSO proximo">🌊 ENSO · ' + esc(outlook.temporada || outlook.season || 'campaña') + '</span>'
+      + '<span style="font-size:.66rem;color:rgba(237,224,196,.68);font-weight:700" aria-label="ENSO proximo">' + prefLbl + esc(outlook.temporada || outlook.season || 'campaña') + '</span>'
       + '<strong style="font-size:.72rem;color:' + col + '">' + esc(outlook.label) + ' ' + outlook.probabilidad + '%</strong>'
       + '</div>'
       + '<div style="display:flex;height:4px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:.32rem;gap:1px">'
@@ -716,7 +724,7 @@
     // cultivo/fecha/fenología solo aparecen una vez planificado.
     var tieneDatos = sup || sueloTex || coords || aguaCC > 0;
     html += '<div class="dl-card-body">';
-    if (cultivo)  html += kv('🌾 Cultivo', cultivo);
+    html += kv('🌾 Cultivo', cultivo || 'Sin definir');
     if (fecha)    html += kv('📅 Siembra', fecha);
     if (fenEtapa) html += kv('🌱 Etapa',   fenEtapa);
     if (sup)      html += kv('📐 Área',    sup + ' ha');
@@ -2397,30 +2405,46 @@
       el.innerHTML = '';
       return;
     }
-    var pct = Math.round(perfil.pct);
+    // Reconciliar con Balance Hídrico calibrado reciente (<=7d) para evitar contradicciones
+    // entre Mis Lotes, Hub y Planificación/Balance Hídrico
+    var ckCard = (lote && lote.data && lote.data.calcKeys) || {};
+    var bhMmC = parseFloat(ckCard['am_hidrico_agua_actual_mm']);
+    var bhCcC = parseFloat(ckCard['am_hidrico_cap_max_mm']);
+    var bhAtC = ckCard['am_hidrico_calculado_at'] ? new Date(ckCard['am_hidrico_calculado_at']).getTime() : NaN;
+    var bhEdadDias = isFinite(bhAtC) ? (Date.now() - bhAtC) / 86400000 : 999;
+    var usarBhCalibrado = isFinite(bhAtC) && bhEdadDias <= 7 && isFinite(bhMmC) && bhMmC >= 0 && isFinite(bhCcC) && bhCcC > 0 && bhMmC <= bhCcC * 1.15;
+
+    var pct = usarBhCalibrado
+      ? Math.max(0, Math.min(100, Math.round((bhMmC / bhCcC) * 100)))
+      : Math.round(perfil.pct);
     var color = pct < 30 ? '#D4522A' : pct < 60 ? '#C8A255' : '#6DBF82';
-    var bajoPmp = perfil.thetaVolumetrica <= perfil.pmp || pct <= 0;
+    var bajoPmp = !usarBhCalibrado && (perfil.thetaVolumetrica <= perfil.pmp || pct <= 0);
     var valorPct = bajoPmp ? 'PMP est.' : pct + '%';
-    var detalleAgua = bajoPmp
-      ? 'θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · 0 mm utiles estimados sobre PMP (no es 0 mm totales)'
-      : 'θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · ' + Math.round(perfil.aguaUtilMm) + ' mm útiles';
-    var title = 'Open-Meteo ' + perfil.profundidadCm + ' cm · θ ' +
-      (perfil.thetaVolumetrica * 100).toFixed(1) + '% vol · PMP ' +
-      (perfil.pmp * 100).toFixed(0) + '% · estrés ' +
-      (perfil.critica * 100).toFixed(0) + '% · CC ' + (perfil.cc * 100).toFixed(0) + '%' + (cur && cur._omReconciledClass ? ' · normalizado desde ' + cur._omReconciledClass : '');
+    var detalleAgua = usarBhCalibrado
+      ? Math.round(bhMmC) + ' / ' + Math.round(bhCcC) + ' mm útiles · Balance hídrico'
+      : (bajoPmp
+        ? 'θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · 0 mm utiles estimados sobre PMP (no es 0 mm totales)'
+        : 'θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · ' + Math.round(perfil.aguaUtilMm) + ' mm útiles');
+    var title = usarBhCalibrado
+      ? ('Balance hídrico calibrado del lote: ' + Math.round(bhMmC) + ' / ' + Math.round(bhCcC) + ' mm útiles (' + pct + '%)')
+      : ('Open-Meteo ' + perfil.profundidadCm + ' cm · θ ' +
+        (perfil.thetaVolumetrica * 100).toFixed(1) + '% vol · PMP ' +
+        (perfil.pmp * 100).toFixed(0) + '% · estrés ' +
+        (perfil.critica * 100).toFixed(0) + '% · CC ' + (perfil.cc * 100).toFixed(0) + '%' + (cur && cur._omReconciledClass ? ' · normalizado desde ' + cur._omReconciledClass : ''));
     el.innerHTML = '<div class="dl-hidrico" title="' + esc(title) + '">' +
       '<div class="dl-hidrico-top"><span>💧 Agua útil actual</span><strong style="color:' + color + '">' + valorPct + '</strong></div>' +
       '<div class="dl-hidrico-bar"><div class="dl-hidrico-fill" style="width:' + pct + '%;background:' + color + '"></div></div>' +
-      '<div style="font-size:.62rem;color:rgba(237,224,196,.48);margin-top:.22rem">' + detalleAgua + '</div>' +
+      '<div style="font-size:.62rem;color:rgba(237,224,196,.54);margin-top:.22rem">' + detalleAgua + '</div>' +
       '</div>';
     lote._hidricoLive = {
       pct: pct,
       theta: perfil.thetaVolumetrica,
       cc: perfil.cc,
       pmp: perfil.pmp,
-      aguaUtilMm: Math.round(perfil.aguaUtilMm),
-      capMaxMm: Math.round(perfil.capacidadUtilMm || 0),
-      saturado: (perfil.cc > 0 && perfil.thetaVolumetrica >= perfil.cc * 1.08) || pct >= 98,
+      aguaUtilMm: usarBhCalibrado ? Math.round(bhMmC) : Math.round(perfil.aguaUtilMm),
+      capMaxMm: usarBhCalibrado ? Math.round(bhCcC) : Math.round(perfil.capacidadUtilMm || 0),
+      saturado: usarBhCalibrado ? (pct >= 98) : ((perfil.cc > 0 && perfil.thetaVolumetrica >= perfil.cc * 1.08) || pct >= 98),
+      fuente: usarBhCalibrado ? 'balance_hidrico' : 'open_meteo_live',
       ts: Date.now()
     };
     _syncRadarConTelemetriaViva(lote);

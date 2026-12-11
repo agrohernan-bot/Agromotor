@@ -2225,7 +2225,7 @@ body.dl-modo-clasico #dl-btn-nueva-vista {
 }
 .rf-pills {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: .48rem;
 }
 .rf-pill {
