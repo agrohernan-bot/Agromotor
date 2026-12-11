@@ -241,6 +241,11 @@ function capturar() {
     ? Number(ld.hydricAutomation.model_stress_days)
     : _lsI('am_hidrico_dias_estres');
 
+  var bhAguaMm   = parseFloat(ck['am_hidrico_agua_actual_mm']) || 0;
+  var bhCapMax   = parseFloat(ck['am_hidrico_cap_max_mm']) || 0;
+  var bhRecPct   = (ck['am_hidrico_calculado_at'] && bhCapMax > 0 && bhAguaMm >= 0)
+    ? Math.max(0, Math.min(100, Math.round((bhAguaMm / bhCapMax) * 100)))
+    : null;
   var hydLivePct = (lt && lt._hidricoLive && isFinite(Number(lt._hidricoLive.pct))) ? Math.round(Number(lt._hidricoLive.pct)) : null;
   var hydBalPct  = (ld.hidricoBalance && isFinite(Number(ld.hidricoBalance.aguaActualPct))) ? Math.round(Number(ld.hidricoBalance.aguaActualPct)) : null;
   var hydAutoPct = (ld.hydricAutomation && isFinite(Number(ld.hydricAutomation.current_pct != null ? ld.hydricAutomation.current_pct : ld.hydricAutomation.pct)))
@@ -248,7 +253,7 @@ function capturar() {
     : null;
   var aguaMm     = _lsN('am_hidrico_agua_actual_mm');
   var capMax     = _lsN('am_hidrico_cap_max_mm');
-  var aguaPct    = hydLivePct != null ? hydLivePct : (hydBalPct != null ? hydBalPct : (hydAutoPct != null ? hydAutoPct : (capMax > 0 ? Math.round(aguaMm / capMax * 100) : 0)));
+  var aguaPct    = bhRecPct != null ? bhRecPct : (hydBalPct != null ? hydBalPct : (hydLivePct != null ? hydLivePct : (hydAutoPct != null ? hydAutoPct : (capMax > 0 ? Math.round(aguaMm / capMax * 100) : 0))));
 
   // Rendimiento estimado P50 en qq/ha: priorizar objetivo del lote / economía / balance hídrico / proyección
   var rendP50 = 0;

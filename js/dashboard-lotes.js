@@ -55,7 +55,7 @@
     monitoreo: {
       titulo: 'Monitoreo',
       emoji:  '📡',
-      desc:   'Clima · Fenología · Plagas · NDVI · Economía · Cosecha',
+      desc:   'Clima · Fenología · Plagas · Enfermedades · Pulverización · Malezas · NDVI · Cosecha',
       color:  '#7B3F00',
       modulos: [
         { mod: 'siembra',          emoji: '🌱', titulo: 'Condiciones de siembra',   desc: 'Verificar aptitud de suelo y clima antes de sembrar' },
@@ -818,10 +818,14 @@
               '</span>';
     html +=   '</div>';
 
-    // Acciones rápidas del lote
+    // Acciones rápidas del lote (mostrar Cerrar campaña solo si hay cultivo sembrado activo)
+    var _tieneSembradoHub = !!(
+      (d.siembraRealizada && ((d.siembraRealizada.verano && d.siembraRealizada.verano.fecha) || (d.siembraRealizada.invierno && d.siembraRealizada.invierno.fecha))) ||
+      (d.faseGrupos && (d.faseGrupos.verano === 'monitoreo' || d.faseGrupos.verano === 'cosecha' || d.faseGrupos.invierno === 'monitoreo' || d.faseGrupos.invierno === 'cosecha'))
+    );
     html +=   '<div class="dl-hub-acciones">';
-    if (d.cultivo || (d.siembraRealizada && (d.siembraRealizada.verano || d.siembraRealizada.invierno))) {
-      html += '<button class="dl-hub-accion" onclick="window.amAbrirModalCierreCampana&&window.amAbrirModalCierreCampana(\'' + esc(loteId) + '\')" title="Registrar cosecha y cerrar campaña">🏁 Cerrar campaña</button>';
+    if (_tieneSembradoHub) {
+      html += '<button class="dl-hub-accion dl-hub-accion-cierre" onclick="window.amAbrirModalCierreCampana&&window.amAbrirModalCierreCampana(\'' + esc(loteId) + '\')" title="Registrar cosecha y cerrar campaña">🏁 Cerrar campaña</button>';
     }
     html +=     '<button class="dl-hub-accion dl-hub-accion-wa" onclick="window.amParteSemanalLoteWhatsApp&&window.amParteSemanalLoteWhatsApp(\'' + esc(loteId) + '\')" title="Enviar parte semanal del lote por WhatsApp">📲 Parte WA</button>';
     html +=     '<button class="dl-hub-accion" onclick="window.amParteSemanalLotePDF&&window.amParteSemanalLotePDF(\'' + esc(loteId) + '\')" title="Descargar parte semanal en PDF">📄 PDF</button>';
@@ -834,10 +838,17 @@
 
     // 3 botones grandes
     if (typeof window.amRenderBannerFinCiclo === 'function') html += window.amRenderBannerFinCiclo(lote, 'banner');
-    // Ficha Viva ejecutiva del lote (KPIs consolidados en 1 línea)
+    // Ficha Viva ejecutiva del lote (KPIs consolidados + accesos directos en 1 clic)
     var _evHub = typeof window.amRadarEvaluarLote === 'function' ? window.amRadarEvaluarLote(lote) : null;
-    var _hydHub = (lote._hidricoLive && isFinite(lote._hidricoLive.pct)) ? Math.round(lote._hidricoLive.pct)
-      : (d.hydricAutomation && isFinite(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) ? Math.round(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) : null);
+    var _ckHub = d.calcKeys || {};
+    var _bhMmHub = parseFloat(_ckHub['am_hidrico_agua_actual_mm']) || 0;
+    var _bhCcHub = parseFloat(_ckHub['am_hidrico_cap_max_mm']) || 0;
+    var _bhRecHub = !!(_ckHub['am_hidrico_calculado_at'] && _bhCcHub > 0 && _bhMmHub >= 0);
+    var _hydHub = _bhRecHub
+      ? Math.max(0, Math.min(100, Math.round((_bhMmHub / _bhCcHub) * 100)))
+      : ((lote._hidricoLive && isFinite(lote._hidricoLive.pct)) ? Math.round(lote._hidricoLive.pct)
+        : (d.hydricAutomation && isFinite(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) ? Math.round(Number(d.hydricAutomation.current_pct != null ? d.hydricAutomation.current_pct : d.hydricAutomation.pct)) : null));
+    var _hydSrcHub = _bhRecHub ? 'Balance hídrico' : (lote._hidricoLive ? 'Telemetría viva' : 'Balance diario');
     var _ndviHub = d.ndviSeguimiento && (d.ndviSeguimiento.mean != null ? Number(d.ndviSeguimiento.mean) : (d.ndviSeguimiento.estadisticas && d.ndviSeguimiento.estadisticas.mean != null ? Number(d.ndviSeguimiento.estadisticas.mean) : null));
     var _otsHub = Array.isArray(d.ordenesTrabajo) ? d.ordenesTrabajo.filter(function (o) { return o && o.estado === 'enviada'; }).length : 0;
     var _pulvHub = lote._climaPulvLive;
@@ -845,18 +856,77 @@
     if (_evHub) {
       var _evIco = _evHub.nivel === 'visita' ? '🔴' : _evHub.nivel === 'remoto' ? '🟡' : '🟢';
       var _evLbl = _evHub.nivel === 'visita' ? 'Requiere visita' : _evHub.nivel === 'remoto' ? 'Gestión remota' : 'Al día';
-      html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Estado Radar</span><strong class="dl-hub-kpi-v">' + _evIco + ' ' + _evLbl + '</strong></div>';
+      html += '<button type="button" class="dl-hub-kpi is-link" onclick="window.dlAbrirSeccion(\'monitoreo\')" title="Abrir tablero de Monitoreo">'
+            + '<span class="dl-hub-kpi-l">Estado Radar</span>'
+            + '<strong class="dl-hub-kpi-v">' + _evIco + ' ' + _evLbl + '</strong>'
+            + '<span class="dl-hub-kpi-sub">Ir a Monitoreo →</span></button>';
     }
-    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Agua útil</span><strong class="dl-hub-kpi-v">' + (_hydHub != null ? ('💧 ' + _hydHub + '% perfil') : '—') + '</strong></div>';
-    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Satélite NDVI</span><strong class="dl-hub-kpi-v">' + (_ndviHub != null && isFinite(_ndviHub) ? ('🛰️ ' + _ndviHub.toFixed(2)) : 'Sin escena') + '</strong></div>';
-    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">Pulverización hoy</span><strong class="dl-hub-kpi-v">' + (_pulvHub ? ((_pulvHub.estado === 'apto' ? '🟢 ' : _pulvHub.estado === 'precaucion' ? '🟡 ' : '🔴 ') + esc(_pulvHub.label)) : 'Ver en Monitoreo') + '</strong></div>';
-    html += '<div class="dl-hub-kpi"><span class="dl-hub-kpi-l">OTs pendientes</span><strong class="dl-hub-kpi-v">' + (_otsHub > 0 ? ('⏳ ' + _otsHub + ' abierta' + (_otsHub > 1 ? 's' : '')) : '✓ Al día') + '</strong></div>';
+    html += '<button type="button" class="dl-hub-kpi is-link" onclick="window.dlAbrirModulo(\'hidrico\',\'' + esc(loteId) + '\')" title="Abrir Balance Hídrico">'
+          + '<span class="dl-hub-kpi-l">Agua útil</span>'
+          + '<strong class="dl-hub-kpi-v">' + (_hydHub != null ? ('💧 ' + _hydHub + '% perfil') : '—') + '</strong>'
+          + '<span class="dl-hub-kpi-sub">' + (_hydHub != null ? esc(_hydSrcHub) + ' →' : 'Calcular balance →') + '</span></button>';
+    html += '<button type="button" class="dl-hub-kpi is-link" onclick="window.dlAbrirModulo(\'mapa\',\'' + esc(loteId) + '\')" title="Abrir Mapa Satelital Sentinel-2">'
+          + '<span class="dl-hub-kpi-l">Satélite NDVI</span>'
+          + '<strong class="dl-hub-kpi-v">' + (_ndviHub != null && isFinite(_ndviHub) ? ('🛰️ ' + _ndviHub.toFixed(2)) : '🛰️ Consultar NDVI') + '</strong>'
+          + '<span class="dl-hub-kpi-sub">' + (_ndviHub != null && isFinite(_ndviHub) ? 'Ver mapa satelital →' : 'Traer Sentinel-2 →') + '</span></button>';
+    html += '<button type="button" class="dl-hub-kpi is-link" onclick="window.dlAbrirModulo(\'pulverizacion\',\'' + esc(loteId) + '\')" title="Abrir Ventanas de Pulverización">'
+          + '<span class="dl-hub-kpi-l">Pulverización hoy</span>'
+          + '<strong class="dl-hub-kpi-v">' + (_pulvHub ? ((_pulvHub.estado === 'apto' ? '🟢 ' : _pulvHub.estado === 'precaucion' ? '🟡 ' : '🔴 ') + esc(_pulvHub.label)) : '💦 Ver ventana') + '</strong>'
+          + '<span class="dl-hub-kpi-sub">Abrir Pulverización →</span></button>';
+    html += '<button type="button" class="dl-hub-kpi is-link" onclick="window.dlAbrirModulo(\'bitacora\',\'' + esc(loteId) + '\')" title="Ver Bitácora y Órdenes de Trabajo">'
+          + '<span class="dl-hub-kpi-l">OTs pendientes</span>'
+          + '<strong class="dl-hub-kpi-v">' + (_otsHub > 0 ? ('⏳ ' + _otsHub + ' abierta' + (_otsHub > 1 ? 's' : '')) : '✓ Al día') + '</strong>'
+          + '<span class="dl-hub-kpi-sub">Ver Bitácora / OTs →</span></button>';
     html += '</div>';
+
+    // Pills de estado vivo para las 3 tarjetas grandes de sección
+    function _hubLivePills(key) {
+      var psAll = d.planificacionSiembra || {};
+      var pills = [];
+      if (key === 'plangruesa' || key === 'planfina') {
+        var grp = key === 'plangruesa' ? 'verano' : 'invierno';
+        var pg = psAll[grp] || {};
+        var sr = d.siembraRealizada && d.siembraRealizada[grp];
+        var cultP = (sr && sr.cultivo) || pg.cultivo || '';
+        if (cultP) {
+          pills.push({ txt: (sr && sr.fecha ? '✓ Sembrado: ' : '🌱 ') + cultP, tone: 'ok' });
+          var cvEleg = d.cultivarElegido && d.cultivarElegido.nombre;
+          if (cvEleg && (!d.cultivarElegido.cultivo || String(d.cultivarElegido.cultivo).toLowerCase() === String(cultP).toLowerCase())) {
+            pills.push({ txt: cvEleg, tone: 'info' });
+          }
+          var objR = Number(pg.rendimientoObjetivo || (key === 'plangruesa' ? d.rendimientoObjetivo : 0)) || 0;
+          if (objR > 0) pills.push({ txt: '🎯 ' + objR.toFixed(1) + ' t/ha', tone: 'info' });
+          var fchP = (sr && sr.fecha) || pg.fechaSiembraConf || pg.fechaSiembraPlan || '';
+          if (fchP) {
+            var pF = String(fchP).split('-');
+            pills.push({ txt: '📅 ' + (pF.length === 3 ? (pF[2] + '/' + pF[1] + '/' + pF[0]) : fchP), tone: 'muted' });
+          }
+        } else {
+          pills.push({ txt: key === 'planfina' ? 'Sin cultivo definido · Ventana May–Jul' : 'Sin cultivo elegido · Abrir Score', tone: 'muted' });
+        }
+      } else if (key === 'monitoreo') {
+        if (_tieneSembradoHub) {
+          var sVer = d.siembraRealizada && d.siembraRealizada.verano;
+          var sInv = d.siembraRealizada && d.siembraRealizada.invierno;
+          var sAct = (sVer && sVer.fecha) ? sVer : sInv;
+          if (sAct && sAct.cultivo) pills.push({ txt: '🌿 Activo: ' + sAct.cultivo, tone: 'ok' });
+        } else {
+          pills.push({ txt: '⏳ En espera de siembra', tone: 'warn' });
+        }
+        if (_pulvHub && _pulvHub.label) pills.push({ txt: '💦 ' + _pulvHub.label, tone: _pulvHub.estado === 'apto' ? 'ok' : 'warn' });
+        if (_ndviHub != null && isFinite(_ndviHub)) pills.push({ txt: '🛰️ NDVI ' + _ndviHub.toFixed(2), tone: 'info' });
+      }
+      if (!pills.length) return '';
+      return '<div class="dl-hub-live-pills">' + pills.map(function (p) {
+        return '<span class="dl-hub-live-pill is-' + p.tone + '">' + esc(p.txt) + '</span>';
+      }).join('') + '</div>';
+    }
+
     html += '<div class="dl-hub-grid">';
     Object.keys(SECCIONES).forEach(function (key) {
       var s = SECCIONES[key];
       var titulo = tituloSeccion(lote, key);
-      html += hubBtn(key, s.emoji, titulo, s.desc, s.color);
+      html += hubBtn(key, s.emoji, titulo, s.desc, s.color, _hubLivePills(key));
     });
     html += '</div>';
     if (typeof window.amOTRenderPanelLote === 'function') html += window.amOTRenderPanelLote(lote);
@@ -866,13 +936,14 @@
     return html;
   }
 
-  function hubBtn(key, emoji, titulo, desc, color) {
+  function hubBtn(key, emoji, titulo, desc, color, livePillsHtml) {
     return [
       '<div class="dl-hub-btn" onclick="window.dlAbrirSeccion(\'' + key + '\')" style="--hub-color:' + color + '">',
         '<div class="dl-hub-emoji">' + emoji + '</div>',
         '<div class="dl-hub-info">',
           '<div class="dl-hub-titulo">' + titulo + '</div>',
           '<div class="dl-hub-desc">' + desc + '</div>',
+          (livePillsHtml || ''),
         '</div>',
         '<div class="dl-hub-arrow">→</div>',
       '</div>'

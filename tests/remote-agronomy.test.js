@@ -2848,3 +2848,23 @@ test('Historial de Campanas v3 (v263): herencia viva del lote, sync nube+LS, car
   assert.equal(lote.data.antecesor, 'Trigo');
   assert.equal(lote.data.rotacion[0], 'Trigo');
 });
+
+test('Hub del Lote v2 (v265): agua reconciliada con Balance Hidrico, antecesor real sin contradiccion, KPIs clicables y pills vivos', () => {
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('_bhRecHub') && dlSrc.includes('dl-hub-kpi is-link') && dlSrc.includes('dl-hub-live-pills'), 'Hub debe reconciliar agua, hacer KPIs clicables y mostrar pills vivos');
+  assert.ok(dlSrc.includes('_tieneSembradoHub'), 'Cerrar campana solo debe mostrarse si hay cultivo sembrado activo');
+
+  const ccCtx = { console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, window: null };
+  ccCtx.window = ccCtx;
+  vm.createContext(ccCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cierre-campana.js'), 'utf8'), ccCtx);
+
+  const htmlDif = ccCtx.amRenderResumenUltimaCosecha({
+    id: 'l1',
+    data: {
+      antecesor: 'Trigo',
+      ultimaCosecha: { cultivo: 'Soja', fechaCosecha: '2026-12-08', rindeTha: 4.2, rindeQqHa: 42 }
+    }
+  });
+  assert.ok(htmlDif.includes('Antecesor activo: Trigo') && !htmlDif.includes('Antecesor: Soja'), 'Si lote.data.antecesor cambio a Trigo, no debe mostrar Antecesor: Soja');
+});

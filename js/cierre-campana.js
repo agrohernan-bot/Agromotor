@@ -599,6 +599,13 @@
     var uc = lote && lote.data && lote.data.ultimaCosecha;
     if (!uc) return '';
     var amb = lote.data.ambientesRinde;
+    var antRaw = lote.data.antecesor;
+    var antActivo = (antRaw && antRaw !== 'no_se' && antRaw !== 'ninguno') ? antRaw : uc.cultivo;
+    var difiereAnt = antActivo && uc.cultivo && String(antActivo).toLowerCase() !== String(uc.cultivo).toLowerCase();
+    var pillTxt = difiereAnt ? ('Antecesor activo: ' + _esc(antActivo)) : ('Antecesor: ' + _esc(antActivo));
+    var pillStyle = difiereAnt
+      ? 'font-size:.7rem;font-weight:700;color:#9CD6FA;background:rgba(79,195,247,.14);border:1px solid rgba(79,195,247,.35);padding:.22rem .65rem;border-radius:999px'
+      : 'font-size:.7rem;font-weight:700;color:#8DD8A0;background:rgba(109,191,130,.14);border:1px solid rgba(109,191,130,.3);padding:.22rem .65rem;border-radius:999px';
     return '<div class="dlw-panel" style="margin-top:.9rem;border-color:rgba(109,191,130,.24)">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">'
       +   '<div>'
@@ -609,7 +616,7 @@
       +       (amb ? ' · 🗺️ Ambientación 3 zonas lista (CV ' + amb.cvPct + '%)' : '')
       +     '</div>'
       +   '</div>'
-      +   '<span style="font-size:.7rem;font-weight:700;color:#8DD8A0;background:rgba(109,191,130,.14);border:1px solid rgba(109,191,130,.3);padding:.22rem .6rem;border-radius:999px">Antecesor: ' + _esc(uc.cultivo) + '</span>'
+      +   '<span style="' + pillStyle + '">' + pillTxt + '</span>'
       + '</div></div>';
   }
 
