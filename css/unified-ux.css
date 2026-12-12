@@ -1340,16 +1340,23 @@ select {
 }
 #mod-pulverizacion .tl-wrap {
   overflow-x: auto;
-  padding-bottom: .35rem;
+  padding: .45rem 0 .55rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(109, 191, 130, .42) rgba(255, 255, 255, .06);
 }
+#mod-pulverizacion .tl-wrap::-webkit-scrollbar { height: 7px; }
+#mod-pulverizacion .tl-wrap::-webkit-scrollbar-track { background: rgba(255, 255, 255, .05); border-radius: 999px; }
+#mod-pulverizacion .tl-wrap::-webkit-scrollbar-thumb { background: rgba(109, 191, 130, .38); border-radius: 999px; }
+#mod-pulverizacion .tl-wrap::-webkit-scrollbar-thumb:hover { background: rgba(109, 191, 130, .62); }
 #mod-pulverizacion .tl {
   display: flex;
   gap: .38rem;
   min-width: max-content;
 }
 #mod-pulverizacion .hour-block {
+  position: relative;
   min-width: 68px;
-  padding: .48rem .42rem;
+  padding: .52rem .42rem;
   border-radius: 10px;
   text-align: center;
   border: 1px solid rgba(237, 224, 196, .12);
@@ -1363,13 +1370,16 @@ select {
 #mod-pulverizacion .hour-block.parcial { background: rgba(212, 152, 42, .18); border-color: rgba(232, 184, 75, .42); }
 #mod-pulverizacion .hour-block.no-apto { background: rgba(214, 78, 52, .2);   border-color: rgba(238, 114, 88, .44); }
 #mod-pulverizacion .hour-now {
+  position: static !important;
+  transform: none !important;
   font-size: .54rem;
   font-weight: 800;
   background: #6DBF82;
   color: #09180f;
-  padding: .08rem .35rem;
+  padding: .08rem .38rem;
   border-radius: 999px;
   letter-spacing: .04em;
+  margin-bottom: .05rem;
 }
 #mod-pulverizacion .hour-day-tag {
   font-size: .54rem;
