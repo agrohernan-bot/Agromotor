@@ -6321,6 +6321,8 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 #pulv-agua .adyuvante-row {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  text-align: left !important;
   gap: .55rem;
   padding: .88rem .95rem !important;
   margin-bottom: .65rem !important;
@@ -6368,6 +6370,7 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   font-size: .76rem;
   color: rgba(237, 224, 196, .84);
   line-height: 1.45;
+  text-align: left !important;
 }
 #pulv-agua .ady-dosis-grid {
   display: grid;
