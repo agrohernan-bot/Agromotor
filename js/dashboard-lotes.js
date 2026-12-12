@@ -1280,6 +1280,60 @@
         }
         return nH > 0 ? { txt: '✓ ' + nH + (nH === 1 ? ' campaña registrada' : ' campañas registradas'), tone: 'ok' } : null;
       }
+      // ── Pills vivos para tarjetas de Monitoreo ──
+      var _ctxMon = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
+      var _fchMon = (_ctxMon && _ctxMon.fechaSiembra) || _fechaSiembraEfectiva(_dSec, _ckSec, (_ctxMon && _ctxMon.cultivoLabel) || _dSec.cultivo || '');
+      var _grpMon = (_ctxMon && _ctxMon.grupo) || _grupoPorCultivo((_ctxMon && _ctxMon.cultivoLabel) || _dSec.cultivo || '');
+      var _srMon  = _grpMon && _dSec.siembraRealizada ? _dSec.siembraRealizada[_grpMon] : null;
+      var _dMon   = diasDesdeIso(_fchMon);
+      var _esPreMon = !(_srMon && _srMon.fecha) && (_dMon !== null && _dMon < 0);
+
+      if (modKey === 'pulverizacion') {
+        var pvC = lote && lote._climaPulvLive;
+        if (pvC && pvC.label) {
+          var pvIco = pvC.estado === 'apto' ? '🟢 ' : pvC.estado === 'precaucion' ? '🟡 ' : '🔴 ';
+          var pvVto = isFinite(pvC.vientoKmh) ? (' · ' + Math.round(pvC.vientoKmh) + ' km/h') : '';
+          return { txt: pvIco + pvC.label + pvVto, tone: pvC.estado === 'apto' ? 'ok' : 'warn' };
+        }
+        return null;
+      }
+      if (modKey === 'plagas') {
+        if (_esPreMon) return { txt: '⏳ Pre-siembra', tone: 'info' };
+        var rPl = _dSec.riesgoPlagas && Array.isArray(_dSec.riesgoPlagas.altas) ? _dSec.riesgoPlagas.altas.length : 0;
+        return rPl > 0 ? { txt: '⚠️ ' + rPl + ' alerta' + (rPl > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Seguimiento activo', tone: 'ok' };
+      }
+      if (modKey === 'alerta-sanitaria') {
+        if (_esPreMon) return { txt: '⏳ Pre-siembra', tone: 'info' };
+        var rSn = _dSec.riesgoSanitario && Array.isArray(_dSec.riesgoSanitario.altas) ? _dSec.riesgoSanitario.altas.length : 0;
+        return rSn > 0 ? { txt: '⚠️ ' + rSn + ' alerta' + (rSn > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Sin alerta crítica', tone: 'ok' };
+      }
+      if (modKey === 'malezas') {
+        if (_esPreMon) return { txt: '🌿 Revisar barbecho', tone: 'warn' };
+        var nMal = Array.isArray(_dSec.malezasLote) ? _dSec.malezasLote.length : 0;
+        return nMal > 0 ? { txt: '🌿 ' + nMal + ' especies reg.', tone: 'info' } : null;
+      }
+      if (modKey === 'mapa') {
+        var ndvM = _dSec.ndviSeguimiento && (_dSec.ndviSeguimiento.mean != null ? Number(_dSec.ndviSeguimiento.mean) : (_dSec.ndviSeguimiento.estadisticas && _dSec.ndviSeguimiento.estadisticas.mean != null ? Number(_dSec.ndviSeguimiento.estadisticas.mean) : null));
+        if (ndvM != null && isFinite(ndvM)) return { txt: '🛰️ NDVI ' + ndvM.toFixed(2), tone: ndvM >= 0.45 ? 'ok' : 'warn' };
+        return { txt: '🛰️ Traer Sentinel-2', tone: 'info' };
+      }
+      if (modKey === 'cosecha') {
+        var finCM = typeof window.amEvaluarFinDeCiclo === 'function' ? window.amEvaluarFinDeCiclo(lote) : null;
+        if (finCM && finCM.vencido) return { txt: '🌾 Listo p/cosechar', tone: 'warn' };
+        var objC = Number((_dSec.planificacionSiembra && _dSec.planificacionSiembra.verano && _dSec.planificacionSiembra.verano.rendimientoObjetivo) || _dSec.rendimientoObjetivo || 0);
+        if (objC > 25) objC = objC / 10;
+        return objC > 0 ? { txt: 'Est. ' + objC.toFixed(1) + ' t/ha', tone: 'info' } : null;
+      }
+      if (modKey === 'bitacora') {
+        var otsM = Array.isArray(_dSec.ordenesTrabajo) ? _dSec.ordenesTrabajo.filter(function (o) { return o && o.estado === 'enviada'; }).length : 0;
+        if (otsM > 0) return { txt: '⏳ ' + otsM + ' OT abierta' + (otsM > 1 ? 's' : ''), tone: 'warn' };
+        var nBit = Array.isArray(_dSec.bitacora) ? _dSec.bitacora.length : 0;
+        return nBit > 0 ? { txt: '📓 ' + nBit + ' registro' + (nBit > 1 ? 's' : ''), tone: 'ok' } : null;
+      }
+      if (modKey === 'huella-carbono') {
+        var co2M = parseFloat(_ckSec['am_hc_ultimo_por_ton']) || 0;
+        return co2M > 0 ? { txt: '🌍 ' + Math.round(co2M) + ' kg CO₂/t', tone: 'ok' } : null;
+      }
       return null;
     }
 
@@ -1458,41 +1512,55 @@
       ].join('');
     }
 
-    var dias = diasDesdeIso(fechaSiembra);
-    if (dias === null || dias < 0) dias = 0;
-    var pctHoy = Math.min(100, Math.max(0, dias / ciclo * 100));
+    var diasRaw = diasDesdeIso(fechaSiembra);
+    var esPreSiembra = !(srFen && srFen.fecha) && (diasRaw !== null && diasRaw < 0);
+    var diasFaltan = esPreSiembra ? Math.abs(Math.round(diasRaw)) : 0;
+    var dias = (diasRaw === null || diasRaw < 0) ? 0 : diasRaw;
+    var pctHoy = esPreSiembra ? 0 : Math.min(100, Math.max(0, dias / ciclo * 100));
     var pctRound = Math.round(pctHoy);
     var ep = etapaPorPct(etapas, pctHoy);
-    var etapaActual = etapaGuardada || (ep.actual ? ep.actual.label : '');
+    var etapaActual = esPreSiembra
+      ? ('⏳ Pre-siembra · faltan ' + diasFaltan + (diasFaltan === 1 ? ' día' : ' días'))
+      : (etapaGuardada || (ep.actual ? ep.actual.label : ''));
     var diasRestantes = Math.max(0, Math.round(ciclo - dias));
 
-    var html = '<div class="dlw-panel dlw-fen-panel">';
+    var html = '<div class="dlw-panel dlw-fen-panel' + (esPreSiembra ? ' dlw-fen-presiembra' : '') + '">';
     html += '<div class="dlw-fen-head">';
     html +=   '<div>';
-    html +=     '<div class="dlw-panel-titulo">Fenologia del cultivo</div>';
-    html +=     '<div class="dlw-fen-stage">' + esc(etapaActual || 'Seguimiento activo') + '</div>';
+    html +=     '<div class="dlw-panel-titulo">' + (esPreSiembra ? 'Plan de siembra · Pre-siembra' : 'Fenologia del cultivo') + '</div>';
+    html +=     '<div class="dlw-fen-stage"' + (esPreSiembra ? ' style="color:#F5D27E"' : '') + '>' + esc(etapaActual || 'Seguimiento activo') + '</div>';
     html +=   '</div>';
     html +=   '<div class="dlw-fen-actions">';
-    html +=     '<div class="dlw-fen-pct">' + pctRound + '%</div>';
+    if (esPreSiembra && grupoFen) {
+      html += '<button type="button" class="dlw-fen-confirm-btn" onclick="window.dlRegistrarSiembra && window.dlRegistrarSiembra(\'' + esc(lote.id) + '\',\'' + esc(grupoFen) + '\')">🌱 Registrar siembra real</button>';
+    } else {
+      html += '<div class="dlw-fen-pct">' + pctRound + '%</div>';
+    }
     html +=     '<button type="button" class="dlw-fen-more" onclick="window.dlAbrirFenologiaDetalle && window.dlAbrirFenologiaDetalle(\'' + esc(lote.id) + '\')">Más detalles</button>';
     html +=   '</div>';
     html += '</div>';
     html += '<div class="dlw-fen-kpis">';
     html +=   '<span>' + esc(cultivo) + '</span>';
-    html +=   '<span>Siembra ' + esc(fmtFechaCorta(fechaSiembra)) + '</span>';
-    html +=   '<span>Dia ' + Math.round(dias) + ' / ' + Math.round(ciclo) + '</span>';
-    if (diasRestantes > 0) html += '<span>Restan ~' + diasRestantes + ' d</span>';
+    html +=   '<span>' + (esPreSiembra ? 'Siembra plan. ' : 'Siembra ') + esc(fmtFechaCorta(fechaSiembra)) + '</span>';
+    if (esPreSiembra) {
+      html += '<span>Faltan ' + diasFaltan + ' d</span>';
+      html += '<span>Ciclo est. ~' + Math.round(ciclo) + ' d</span>';
+    } else {
+      html += '<span>Dia ' + Math.round(dias) + ' / ' + Math.round(ciclo) + '</span>';
+      if (diasRestantes > 0) html += '<span>Restan ~' + diasRestantes + ' d</span>';
+    }
     html += '</div>';
     html += '<div class="dlw-fen-track-wrap"><div class="dlw-fen-track">';
     etapas.forEach(function(e, idx) {
       var cls = 'dlw-fen-seg' + (idx === etapas.length - 1 ? ' dlw-fen-seg-last' : '');
       var segLabel = e.pct >= 10 ? esc(e.label) : '';
-      html += '<div class="' + cls + '" style="width:' + e.pct + '%;background:' + e.color + '"><span>' + segLabel + '</span></div>';
+      html += '<div class="' + cls + '" style="width:' + e.pct + '%;background:' + e.color + (esPreSiembra ? ';opacity:.45' : '') + '"><span>' + segLabel + '</span></div>';
     });
-    html += '<div class="dlw-fen-marker" style="left:' + pctRound + '%"><span>Hoy</span></div>';
+    html += '<div class="dlw-fen-marker" style="left:' + pctRound + '%"><span>' + (esPreSiembra ? 'Pre' : 'Hoy') + '</span></div>';
     html += '</div></div>';
     html += '<div class="dlw-fen-foot">';
-    if (finEtapa) html += '<span>Proxima etapa estimada: ' + esc(finEtapa) + '</span>';
+    if (esPreSiembra) html += '<span>Lote aún sin sembrar — revisá humedad en cama de siembra (0–10 cm) y barbecho antes de iniciar.</span>';
+    else if (finEtapa) html += '<span>Proxima etapa estimada: ' + esc(finEtapa) + '</span>';
     else if (ep.idx < etapas.length - 1) html += '<span>Proxima etapa: ' + esc(etapas[ep.idx + 1].label) + '</span>';
     else html += '<span>Ciclo en tramo final</span>';
     html += '</div></div>';
@@ -1609,27 +1677,24 @@
       html += '</div>';
     }
 
-    // Ventana operativa + Alertas (sin duplicar ENSO que ya está en la barra superior)
-    html += '<div class="dlw-card">';
-    var _clPulvM = lote && lote._climaPulvLive;
-    html += '<div class="dlw-card-titulo">💦 Ventana de pulverización hoy</div>';
-    if (_clPulvM) {
-      var _pCol = _clPulvM.estado === 'apto' ? '#6DBF82' : _clPulvM.estado === 'precaucion' ? '#E8C56E' : '#E07A5F';
-      html += '<div class="dlw-valor" style="color:' + _pCol + '">' + esc(_clPulvM.label) + '</div>';
-      html += '<div class="dlw-meta">Viento ' + (isFinite(_clPulvM.vientoKmh) ? Math.round(_clPulvM.vientoKmh) + ' km/h' : '—') + ' · HR ' + (isFinite(_clPulvM.hrPct) ? Math.round(_clPulvM.hrPct) + '%' : '—') + (isFinite(_clPulvM.deltaT) ? (' · ΔT ' + _clPulvM.deltaT + '°C') : '') + '</div>';
-    } else {
-      html += '<div class="dlw-meta">Abrí Pulverización para ver el semáforo horario de viento, ΔT y deriva.</div>';
-    }
+    // Columna derecha: Clima actual en vivo + Alertas activas (sin duplicar Pulverización ni dejar espacio muerto)
+    html += '<div class="dlw-card dlw-clima-card" id="dlw-clima-vivo-' + esc(lote.id) + '">';
+    html += '<div class="dlw-card-titulo">📡 Clima actual · Open-Meteo</div>';
+    html += '<div class="dlw-meta" id="dlw-clima-live-body-' + esc(lote.id) + '">Consultando estación virtual del lote…</div>';
     if (alertasVisibles.length > 0) {
-      html += '<div class="dlw-card-titulo" style="margin-top:.7rem">⚠️ Alertas activas</div>';
+      html += '<div class="dlw-card-titulo" style="margin-top:.85rem">⚠️ Alertas activas</div>';
       alertasVisibles.slice(0, 3).forEach(function (a) {
         var txt = typeof a === 'string' ? a : (a.mensaje || a.texto || JSON.stringify(a));
         html += '<div class="dlw-alerta-item">' + esc(txt.substring(0, 80)) + '</div>';
       });
       if (alertasVisibles.length > 3) html += '<div class="dlw-meta">' + (alertasVisibles.length - 3) + ' alertas más →</div>';
     } else {
-      html += '<div class="dlw-meta" style="margin-top:.5rem;color:rgba(109,191,130,.75)">✓ Sin alertas críticas abiertas</div>';
+      html += '<div class="dlw-meta" style="margin-top:.75rem;color:rgba(141,216,160,.82)">✓ Sin alertas críticas abiertas</div>';
     }
+    html += '<div class="dlw-quick-links">';
+    html +=   '<button type="button" class="dlw-qlink" onclick="window.dlAbrirModulo(\'hidrico\',\'' + esc(lote.id) + '\')">💧 Balance hídrico →</button>';
+    html +=   '<button type="button" class="dlw-qlink" onclick="window.dlAbrirModulo(\'mapa\',\'' + esc(lote.id) + '\')">🛰️ Satélite NDVI →</button>';
+    html += '</div>';
     html += '</div>';
 
     html += '</div>'; // .dlw-grid
@@ -1708,38 +1773,44 @@
   function _actualizarWidgetHidricoActual(loteId, perfil, outlook) {
     var el = document.getElementById('dlw-hidrico-' + loteId);
     if (!el || !perfil || perfil.pct == null) return;
-    var pct = Math.max(0, Math.min(100, Math.round(perfil.pct)));
+    var loteW = getLote(loteId);
+    var ckW = (loteW && loteW.data && loteW.data.calcKeys) || {};
+    var bhMmW = parseFloat(ckW['am_hidrico_agua_actual_mm']);
+    var bhCcW = parseFloat(ckW['am_hidrico_cap_max_mm']);
+    var bhAtW = ckW['am_hidrico_calculado_at'] ? new Date(ckW['am_hidrico_calculado_at']).getTime() : NaN;
+    var bhVigenteW = isFinite(bhAtW) && ((Date.now() - bhAtW) / 86400000) <= 7 && isFinite(bhMmW) && bhMmW >= 0 && isFinite(bhCcW) && bhCcW > 0 && bhMmW <= bhCcW * 1.15;
+
+    var pctOm = Math.max(0, Math.min(100, Math.round(perfil.pct)));
+    var pct = bhVigenteW ? Math.max(0, Math.min(100, Math.round((bhMmW / bhCcW) * 100))) : pctOm;
+    var mmDisplay = bhVigenteW ? Math.round(bhMmW) : Math.round(perfil.aguaUtilMm);
     var pctCritico = Math.max(0, Math.min(100, Math.round(perfil.pctCritico)));
-    var bajoPmp = perfil.thetaVolumetrica <= perfil.pmp || pct <= 0;
+    var bajoPmp = !bhVigenteW && (perfil.thetaVolumetrica <= perfil.pmp || pct <= 0);
     var enEstres = !bajoPmp && pct < pctCritico;
     var color = (bajoPmp || enEstres) ? '#D4522A' : pct < 60 ? '#C8A255' : '#6DBF82';
     var confianzaHidrica = perfil.fuenteUmbrales === 'laboratorio' ? 'alta' : 'media';
     var estado = bajoPmp ? 'Posible PMP estimado'
-      : enEstres ? 'Estrés hídrico'
+      : enEstres ? 'Reserva baja / estrés'
       : pct < 60 ? 'Reserva moderada'
       : 'Bien hidratado';
     var margen = pct - pctCritico;
 
-    var html = '<div class="dlw-card-titulo">💧 Estado hídrico actual · Open-Meteo</div>';
+    var html = '<div class="dlw-card-titulo">💧 Estado hídrico actual · ' + (bhVigenteW ? 'Balance calibrado' : 'Open-Meteo') + '</div>';
     html += '<div class="dlw-valor" style="color:' + color + '">' + estado + '</div>';
     html += '<div class="dlw-barra-wrap">';
-    html +=   '<div class="dlw-barra-label"><span>' + Math.round(perfil.aguaUtilMm) + ' mm útiles</span><span style="color:' + color + '">' + pct + '%</span></div>';
+    html +=   '<div class="dlw-barra-label"><span>' + mmDisplay + (bhVigenteW ? (' / ' + Math.round(bhCcW) + ' mm útiles') : ' mm útiles') + '</span><span style="color:' + color + '">' + pct + '%</span></div>';
     html +=   '<div class="dlw-barra"><div class="dlw-barra-fill" style="width:' + pct + '%;background:' + color + '"></div></div>';
     html += '</div>';
-    html += '<div class="dlw-meta">θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · agua total modelada ' + Math.round(perfil.aguaTotalMm) + ' mm</div>';
+    if (bhVigenteW) {
+      html += '<div class="dlw-meta">Fuente unificada con Balance Hídrico y Planificación · ref. Open-Meteo 3–81 cm: ' + pctOm + '% (' + Math.round(perfil.aguaUtilMm) + ' mm).</div>';
+    } else {
+      html += '<div class="dlw-meta">θ ' + (perfil.thetaVolumetrica*100).toFixed(1) + '% vol · agua total modelada ' + Math.round(perfil.aguaTotalMm) + ' mm</div>';
+    }
     if (bajoPmp) {
       html += '<div class="dlw-meta" style="color:#D4522A">0 mm útiles sobre el PMP estimado; no significa 0 mm de agua total.</div>';
-      html += '<div class="dlw-meta" style="color:#D4522A">Diagnostico: theta actual ' +
-        (perfil.thetaVolumetrica*100).toFixed(1) + '% <= PMP ' + (perfil.pmp*100).toFixed(1) +
-        '% vol. Confianza ' + confianzaHidrica + '; revisar con laboratorio si el campo no acompana.</div>';
-    } else {
+    } else if (!bhVigenteW) {
       html += '<div class="dlw-meta">Inicio de estrés: ' + pctCritico + '% útil · ' +
         (margen >= 0 ? margen + ' puntos por encima' : Math.abs(margen) + ' puntos por debajo') + '</div>';
     }
-    html += '<div class="dlw-meta">Modelo Open-Meteo 3–81 cm · umbrales ' +
-      (perfil.fuenteUmbrales === 'laboratorio' ? 'de laboratorio' :
-       perfil.fuenteUmbrales && perfil.fuenteUmbrales.indexOf('soilgrids') === 0 ? 'SoilGrids + PTF' : 'estimados por tipo de suelo') +
-      '</div>';
     html += _renderAutonomiaHidrica(outlook);
     el.innerHTML = html;
   }
@@ -1830,7 +1901,13 @@
     var loteId = esc(lote.id);
     var ctx = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
     var cultivo = (ctx && ctx.cultivoLabel) || d.cultivo || ck['am_siembra_cultivo'] || '';
+    var grupoSan = (ctx && ctx.grupo) || (typeof window.amGrupoPorCultivo === 'function' ? window.amGrupoPorCultivo(cultivo) : _grupoPorCultivo(cultivo));
+    var srSan = grupoSan && d.siembraRealizada ? (d.siembraRealizada[grupoSan] || null) : null;
     var fecha = (ctx && ctx.fechaSiembra) || _fechaSiembraEfectiva(d, ck, cultivo);
+    var diasSan = diasDesdeIso(fecha);
+    var esPreSiemSan = !(srSan && srSan.fecha) && (diasSan !== null && diasSan < 0);
+    var diasFaltanSan = esPreSiemSan ? Math.abs(Math.round(diasSan)) : 0;
+
     var etapa = ck['am_fen_etapa_hoy'] || '';
     var clima = _sanClima(hubData || _hubDataCache[lote.id + '_' + (new Date().getMonth() + 1)] || {});
     var plagas = _sanNombresPlagas(cultivo);
@@ -1850,44 +1927,9 @@
     var pCfg = _sanNivelCfg(nivelPlagas);
     var eCfg = _sanNivelCfg(nivelEnf);
     var climaTxt = clima.prob3 || clima.lluvia3 || !isNaN(clima.hr)
-      ? 'HR ' + (isNaN(clima.hr) ? '-' : Math.round(clima.hr) + '%') + ' - lluvia 3d ' + clima.lluvia3.toFixed(0) + ' mm - prob ' + Math.round(clima.prob3) + '%'
-      : 'Esperando datos climaticos del lote';
-    var etapaTxt = etapa ? etapa : (fecha ? 'Seguimiento fenologico activo' : 'Falta fecha de siembra');
-
-    var html = '<div class="dlw-panel dlw-san-panel" id="dl-sanidad-' + loteId + '">';
-    html += '<div class="dlw-san-head">';
-    html +=   '<div><div class="dlw-panel-titulo">Guardia sanitaria</div><div class="dlw-san-sub">Situacion actual para decidir recorridas y entrar al detalle.</div></div>';
-    html +=   '<div class="dlw-san-weather">' + esc(climaTxt) + '</div>';
-    html += '</div>';
-    html += '<div class="dlw-san-grid">';
-
-    html += '<div class="dlw-san-card dlw-san-' + pCfg.cls + '">';
-    html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🐛</span><div><div class="dlw-san-title">Plagas</div><div class="dlw-san-risk" style="color:' + pCfg.color + '">' + pCfg.label + '</div></div></div>';
-    html +=   '<div class="dlw-san-body">';
-    if (plagas.length) {
-      html += '<div class="dlw-san-focus">Mirar: ' + esc(plagas.slice(0, 3).join(' - ')) + '</div>';
-      html += '<div class="dlw-san-note">Presion estacional para ' + esc(cultivo || 'cultivo') + '. Priorizar recorrida y umbrales del modulo.</div>';
-    } else {
-      html += '<div class="dlw-san-focus">Sin plaga estacional dominante este mes</div>';
-      html += '<div class="dlw-san-note">Mantener monitoreo semanal y revisar bordes/lotes vecinos.</div>';
-    }
-    html +=   '</div>';
-    html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('plagas','" + loteId + "')\">Ver plagas</button>";
-    html += '</div>';
-
-    html += '<div class="dlw-san-card dlw-san-' + eCfg.cls + '">';
-    html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🦠</span><div><div class="dlw-san-title">Enfermedades</div><div class="dlw-san-risk" style="color:' + eCfg.color + '">' + eCfg.label + '</div></div></div>';
-    html +=   '<div class="dlw-san-body">';
-    if (alertasSanidad.length) {
-      var alertaTxt = _alertaTexto(alertasSanidad[0]);
-      html += '<div class="dlw-san-focus">Alerta activa: ' + esc(String(alertaTxt).substring(0, 72)) + '</div>';
-    } else {
-      html += '<div class="dlw-san-focus">Mirar: ' + esc(enfBase.slice(0, 3).join(' - ')) + '</div>';
-    }
-    html += '<div class="dlw-san-note">' + esc(etapaTxt) + (climaHumedo ? ' - ambiente humedo favorable.' : ' - sin senal climatica fuerte.') + '</div>';
-    html +=   '</div>';
-    html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('alerta-sanitaria','" + loteId + "')\">Ver enfermedades</button>";
-    html += '</div>';
+      ? 'HR ' + (isNaN(clima.hr) ? '-' : Math.round(clima.hr) + '%') + ' · lluvia 3d ' + clima.lluvia3.toFixed(0) + ' mm · prob ' + Math.round(clima.prob3) + '%'
+      : 'Esperando datos climáticos del lote';
+    var etapaTxt = etapa ? etapa : (fecha ? 'Seguimiento fenológico activo' : 'Falta fecha de siembra');
 
     var _pvSan = lote && lote._climaPulvLive;
     var _pvCls = _pvSan ? (_pvSan.estado === 'no_apto' ? 'alto' : _pvSan.estado === 'precaucion' ? 'medio' : 'bajo') : (climaHumedo || climaCalido ? 'medio' : 'bajo');
@@ -1896,17 +1938,96 @@
     var _pvDet = _pvSan
       ? ('Viento ' + (isFinite(_pvSan.vientoKmh) ? Math.round(_pvSan.vientoKmh) + ' km/h' : '—') + ' · HR ' + (isFinite(_pvSan.hrPct) ? Math.round(_pvSan.hrPct) + '%' : '—') + (isFinite(_pvSan.deltaT) ? (' · ΔT ' + _pvSan.deltaT + '°C') : ''))
       : 'Ventana climática, deriva, agua y registro del lote';
-    html += '<div class="dlw-san-card dlw-san-' + _pvCls + '">';
-    html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">💦</span><div><div class="dlw-san-title">Pulverización</div><div class="dlw-san-risk" style="color:' + _pvCol + '">' + esc(_pvLbl) + '</div></div></div>';
-    html +=   '<div class="dlw-san-body">';
-    html +=     '<div class="dlw-san-focus">' + esc(_pvDet) + '</div>';
-    html +=     '<div class="dlw-san-note">Semáforo calculado con viento, humedad relativa y ΔT actuales del lote.</div>';
-    html +=   '</div>';
-    html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('pulverizacion','" + loteId + "')\">Ver pulverización</button>";
+
+    var html = '<div class="dlw-panel dlw-san-panel" id="dl-sanidad-' + loteId + '">';
+    html += '<div class="dlw-san-head">';
+    html +=   '<div><div class="dlw-panel-titulo">' + (esPreSiemSan ? 'Guardia de pre-siembra y barbecho' : 'Guardia sanitaria') + '</div>'
+          +   '<div class="dlw-san-sub">' + (esPreSiemSan
+                ? ('Faltan ' + diasFaltanSan + ' d para sembrar ' + esc(cultivo || 'el cultivo') + ' (' + esc(fmtFechaCorta(fecha)) + '). Foco en barbecho limpio, cama de siembra y ventana de aplicación.')
+                : 'Situación actual para decidir recorridas y entrar al detalle.') + '</div></div>';
+    html +=   '<div class="dlw-san-weather">' + esc(climaTxt) + '</div>';
     html += '</div>';
+    html += '<div class="dlw-san-grid">';
+
+    if (esPreSiemSan) {
+      // Modo Pre-siembra: 3 tarjetas operativas reales (sin Cogollero/Tizón en suelo sin sembrar)
+      var diagPre = d.ultimoDiagSiembra || null;
+      var camaCls = diagPre ? (diagPre.estado === 'optimo' ? 'bajo' : 'medio') : 'medio';
+      var camaCol = camaCls === 'bajo' ? '#6DBF82' : '#D6A84A';
+      var camaLbl = diagPre && diagPre.veredictoCorto ? diagPre.veredictoCorto : 'Verificar humedad 0–10 cm';
+      var lluviaAviso = clima.lluvia3 >= 10
+        ? ('Pronóstico: ' + Math.round(clima.lluvia3) + ' mm en 72 h — evaluar piso antes de entrar.')
+        : 'Revisar humedad en línea de siembra y curasemillas para cortadoras/suelo.';
+
+      html += '<div class="dlw-san-card dlw-san-medio">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🌿</span><div><div class="dlw-san-title">Barbecho y Malezas</div><div class="dlw-san-risk" style="color:#D6A84A">Revisar pre-siembra</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      html +=     '<div class="dlw-san-focus">Control de malezas y residuales pre-emergentes</div>';
+      html +=     '<div class="dlw-san-note">Llegar a la siembra de ' + esc(cultivo || 'cultivo') + ' con lote limpio y sin escapes resistentes (HRAC).</div>';
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('malezas','" + loteId + "')\">Ver malezas</button>";
+      html += '</div>';
+
+      html += '<div class="dlw-san-card dlw-san-' + camaCls + '">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🌱</span><div><div class="dlw-san-title">Cama de siembra</div><div class="dlw-san-risk" style="color:' + camaCol + '">' + esc(camaLbl) + '</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      html +=     '<div class="dlw-san-focus">Profundidad, temperatura y curasemillas</div>';
+      html +=     '<div class="dlw-san-note">' + esc(lluviaAviso) + '</div>';
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('siembra','" + loteId + "')\">Ver condiciones de siembra</button>";
+      html += '</div>';
+
+      html += '<div class="dlw-san-card dlw-san-' + _pvCls + '">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">💦</span><div><div class="dlw-san-title">Pulverización pre-siembra</div><div class="dlw-san-risk" style="color:' + _pvCol + '">' + esc(_pvLbl) + '</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      html +=     '<div class="dlw-san-focus">' + esc(_pvDet) + '</div>';
+      html +=     '<div class="dlw-san-note">Semáforo unificado con el clima actual (viento, HR y ΔT) para barbecho o pre-emergentes.</div>';
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('pulverizacion','" + loteId + "')\">Ver pulverización</button>";
+      html += '</div>';
+    } else {
+      html += '<div class="dlw-san-card dlw-san-' + pCfg.cls + '">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🐛</span><div><div class="dlw-san-title">Plagas</div><div class="dlw-san-risk" style="color:' + pCfg.color + '">' + pCfg.label + '</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      if (plagas.length) {
+        html += '<div class="dlw-san-focus">Mirar: ' + esc(plagas.slice(0, 3).join(' · ')) + '</div>';
+        html += '<div class="dlw-san-note">Presión estacional para ' + esc(cultivo || 'cultivo') + '. Priorizar recorrida y umbrales del módulo.</div>';
+      } else {
+        html += '<div class="dlw-san-focus">Sin plaga estacional dominante este mes</div>';
+        html += '<div class="dlw-san-note">Mantener monitoreo semanal y revisar bordes/lotes vecinos.</div>';
+      }
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('plagas','" + loteId + "')\">Ver plagas</button>";
+      html += '</div>';
+
+      html += '<div class="dlw-san-card dlw-san-' + eCfg.cls + '">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">🦠</span><div><div class="dlw-san-title">Enfermedades</div><div class="dlw-san-risk" style="color:' + eCfg.color + '">' + eCfg.label + '</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      if (alertasSanidad.length) {
+        var alertaTxt = _alertaTexto(alertasSanidad[0]);
+        html += '<div class="dlw-san-focus">Alerta activa: ' + esc(String(alertaTxt).substring(0, 72)) + '</div>';
+      } else {
+        html += '<div class="dlw-san-focus">Mirar: ' + esc(enfBase.slice(0, 3).join(' · ')) + '</div>';
+      }
+      html += '<div class="dlw-san-note">' + esc(etapaTxt) + (climaHumedo ? ' · ambiente húmedo favorable.' : ' · sin señal climática fuerte.') + '</div>';
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('alerta-sanitaria','" + loteId + "')\">Ver enfermedades</button>";
+      html += '</div>';
+
+      html += '<div class="dlw-san-card dlw-san-' + _pvCls + '">';
+      html +=   '<div class="dlw-san-card-top"><span class="dlw-san-ico">💦</span><div><div class="dlw-san-title">Pulverización</div><div class="dlw-san-risk" style="color:' + _pvCol + '">' + esc(_pvLbl) + '</div></div></div>';
+      html +=   '<div class="dlw-san-body">';
+      html +=     '<div class="dlw-san-focus">' + esc(_pvDet) + '</div>';
+      html +=     '<div class="dlw-san-note">Semáforo unificado con viento, humedad relativa y ΔT actuales del lote.</div>';
+      html +=   '</div>';
+      html +=   "<button type=\"button\" class=\"dlw-san-btn\" onclick=\"window.dlAbrirModulo('pulverizacion','" + loteId + "')\">Ver pulverización</button>";
+      html += '</div>';
+    }
 
     html += '</div>';
-    html += '<div class="dlw-san-foot">Prioridad de recorrida calculada por cultivo, etapa, estacionalidad y clima del lote.</div>';
+    html += '<div class="dlw-san-foot">' + (esPreSiemSan
+      ? 'Las alertas de plagas y enfermedades foliares (Cogollero, Tizón, etc.) se activan automáticamente al confirmar la siembra.'
+      : 'Prioridad de recorrida calculada por cultivo, etapa, estacionalidad y clima del lote.') + '</div>';
     html += '</div>';
     return html;
   }
@@ -2632,48 +2753,86 @@
     var pLluvia = (day.precipitation_probability_max && day.precipitation_probability_max[0] != null)
       ? day.precipitation_probability_max[0] + '%' : '—';
 
-    html += '<div class="dl-hdatos-sec">';
-    html +=   '<div class="dl-hdatos-titulo">📡 Open-Meteo · Tiempo real</div>';
-    html +=   '<div class="dl-hdatos-grid">';
-    html +=     _hdKV('🌡️', 'T° aire', tAire);
-    html +=     _hdKV('💦', 'HR', hr);
-    html +=     _hdKV('🌬️', 'Viento', viento);
-    html +=     _hdKV('🌧️', 'P. lluvia', pLluvia);
-    html +=     _hdKV('🌡', 'T° suelo', tSuelo);
-    html +=     _hdKV('💧', 'Hum. suelo', humSuelo);
-    html +=     _hdKV('🌿', 'ET₀', et0);
-    html +=     _hdKV('🌫️', 'VPD', vpd);
-    html +=   '</div>';
-    html += '</div>';
+    // Sincronizar clima actual de Pulverización con este mismo snapshot Open-Meteo (evita 11 vs 14 km/h)
+    if (loteHum && cur.temperature_2m != null && cur.relative_humidity_2m != null && cur.wind_speed_10m != null) {
+      var _tC = Number(cur.temperature_2m), _hrC = Number(cur.relative_humidity_2m), _vC = Number(cur.wind_speed_10m);
+      var _dT = Math.round(((100 - _hrC) / 5) * 0.45 * 10) / 10;
+      if (_tC > 0 && _hrC > 0) {
+        var _tw = _tC * Math.atan(0.151977 * Math.sqrt(_hrC + 8.313659)) + Math.atan(_tC + _hrC) - Math.atan(_hrC - 1.676331) + 0.00391838 * Math.pow(_hrC, 1.5) * Math.atan(0.023101 * _hrC) - 4.686035;
+        _dT = Math.max(0, Math.round((_tC - _tw) * 10) / 10);
+      }
+      var _estP = (_vC > 20 || _dT > 10 || _hrC < 35) ? 'no_apto'
+                : (_vC > 15 || _vC < 3 || _dT > 8 || _dT < 2 || _hrC < 45) ? 'precaucion'
+                : 'apto';
+      loteHum._climaPulvLive = {
+        estado: _estP,
+        label: _estP === 'apto' ? 'Apto pulverizar' : (_estP === 'precaucion' ? 'Precaución deriva/evap.' : 'No apto pulverizar'),
+        vientoKmh: _vC,
+        hrPct: _hrC,
+        temp: _tC,
+        deltaT: _dT,
+        ts: Date.now()
+      };
+    }
+
+    // Hidratar la columna derecha de "Estado actual del lote" con clima en vivo compacto
+    var climaBodyEl = document.getElementById('dlw-clima-live-body-' + loteId);
+    if (climaBodyEl) {
+      climaBodyEl.innerHTML =
+        '<div class="dlw-clima-live-grid">' +
+          '<div><span>🌡️ T° aire</span><strong>' + esc(tAire) + '</strong></div>' +
+          '<div><span>💦 HR</span><strong>' + esc(hr) + '</strong></div>' +
+          '<div><span>🌬️ Viento</span><strong>' + esc(viento) + '</strong></div>' +
+          '<div><span>🌧️ P. lluvia</span><strong>' + esc(pLluvia) + '</strong></div>' +
+          '<div><span>🌱 T° suelo</span><strong>' + esc(tSuelo) + '</strong></div>' +
+          '<div><span>🌿 ET₀ / VPD</span><strong>' + esc(et0) + ' · ' + esc(vpd) + '</strong></div>' +
+        '</div>';
+    }
+
+    // Construir bloques técnicos crudos en una variable separada para mostrarlos colapsados
+    var rawHtml = '';
+    rawHtml += '<div class="dl-hdatos-sec">';
+    rawHtml +=   '<div class="dl-hdatos-titulo">📡 Open-Meteo · Tiempo real</div>';
+    rawHtml +=   '<div class="dl-hdatos-grid">';
+    rawHtml +=     _hdKV('🌡️', 'T° aire', tAire);
+    rawHtml +=     _hdKV('💦', 'HR', hr);
+    rawHtml +=     _hdKV('🌬️', 'Viento', viento);
+    rawHtml +=     _hdKV('🌧️', 'P. lluvia', pLluvia);
+    rawHtml +=     _hdKV('🌡', 'T° suelo', tSuelo);
+    rawHtml +=     _hdKV('💧', 'Hum. suelo', humSuelo);
+    rawHtml +=     _hdKV('🌿', 'ET₀', et0);
+    rawHtml +=     _hdKV('🌫️', 'VPD', vpd);
+    rawHtml +=   '</div>';
+    rawHtml += '</div>';
 
     if (perfilHum && perfilHum.pct != null) {
       var fuenteH = perfilHum.fuenteUmbrales === 'laboratorio' ? 'Laboratorio'
         : perfilHum.fuenteUmbrales === 'soilgrids-ptf-horizontes' ? 'SoilGrids por horizonte + PTF'
         : perfilHum.fuenteUmbrales === 'soilgrids-ptf' ? 'SoilGrids + PTF Saxton–Rawls'
         : 'Tipo de suelo (referencia)';
-      html += '<div class="dl-hdatos-sec">';
-      html +=   '<div class="dl-hdatos-titulo">💧 Estado hídrico del perfil · 3–81 cm</div>';
-      html +=   '<div class="dl-hdatos-grid">';
-      html +=     _hdKV('🧪', 'Humedad volumétrica', (perfilHum.thetaVolumetrica*100).toFixed(1) + '% vol');
+      rawHtml += '<div class="dl-hdatos-sec">';
+      rawHtml +=   '<div class="dl-hdatos-titulo">💧 Estado hídrico del perfil · 3–81 cm (Open-Meteo)</div>';
+      rawHtml +=   '<div class="dl-hdatos-grid">';
+      rawHtml +=     _hdKV('🧪', 'Humedad volumétrica', (perfilHum.thetaVolumetrica*100).toFixed(1) + '% vol');
       if (perfilHum.humedadGravimetrica != null) {
         var daEsLab = !!(loteHum && loteHum.data && loteHum.data.labDatos && loteHum.data.labDatos.da != null);
-        html +=   _hdKV('⚖️', 'Humedad gravimétrica' + (daEsLab ? '' : ' estim.'), (perfilHum.humedadGravimetrica*100).toFixed(1) + '% masa');
+        rawHtml +=   _hdKV('⚖️', 'Humedad gravimétrica' + (daEsLab ? '' : ' estim.'), (perfilHum.humedadGravimetrica*100).toFixed(1) + '% masa');
       }
-      html +=     _hdKV('💧', 'Agua total', Math.round(perfilHum.aguaTotalMm) + ' mm');
+      rawHtml +=     _hdKV('💧', 'Agua total', Math.round(perfilHum.aguaTotalMm) + ' mm');
       var aguaUtilTexto = perfilHum.thetaVolumetrica <= perfilHum.pmp || perfilHum.pct <= 0
         ? '0 mm sobre PMP estimado (≤ PMP)'
         : Math.round(perfilHum.aguaUtilMm) + ' mm · ' + Math.round(perfilHum.pct) + '%';
-      html +=     _hdKV('🌱', 'Agua útil sobre PMP', aguaUtilTexto);
-      html +=     _hdKV('📉', 'Agotamiento', Math.round(perfilHum.agotamientoMm) + ' mm');
-      html +=     _hdKV('⚠️', 'Inicio de estrés', Math.round(perfilHum.pctCritico) + '% útil · θ ' + (perfilHum.critica*100).toFixed(1) + '%');
-      html +=   '</div>';
-      html +=   '<div style="font-size:.66rem;color:rgba(237,224,196,.62);line-height:1.5;margin-top:.55rem">PMP ' +
+      rawHtml +=     _hdKV('🌱', 'Agua útil sobre PMP', aguaUtilTexto);
+      rawHtml +=     _hdKV('📉', 'Agotamiento', Math.round(perfilHum.agotamientoMm) + ' mm');
+      rawHtml +=     _hdKV('⚠️', 'Inicio de estrés', Math.round(perfilHum.pctCritico) + '% útil · θ ' + (perfilHum.critica*100).toFixed(1) + '%');
+      rawHtml +=   '</div>';
+      rawHtml +=   '<div style="font-size:.66rem;color:rgba(237,224,196,.62);line-height:1.5;margin-top:.55rem">PMP ' +
         (perfilHum.pmp*100).toFixed(1) + '% vol · CC ' + (perfilHum.cc*100).toFixed(1) +
         '% vol · p FAO-56 ' + perfilHum.p.toFixed(2) + ' · ETc ' + perfilHum.etc.toFixed(1) +
         ' mm/d · Umbrales: ' + esc(fuenteH) + '. Humedad actual: modelo Open-Meteo, no sensor de lote. ' +
         (perfilHum.humedadGravimetrica != null ? 'La gravimétrica se deriva con densidad aparente ' + (daEsLab ? 'de laboratorio.' : 'estimada por SoilGrids.') : '') +
         '</div>';
-      html += '</div>';
+      rawHtml += '</div>';
     }
 
     // ── NASA POWER + ENSO panel ──────────────────────────
@@ -2724,20 +2883,20 @@
       var balHid = precM  != null && et0M != null ? precM - et0M : null;
       var drd    = precM  != null ? Math.max(0, Math.min(24, Math.round(precM / 14))) : null;
 
-      html += '<div class="dl-hdatos-sec dl-hdatos-sec-nasa">';
-      html +=   '<div class="dl-hdatos-titulo"><span>🚀 NASA POWER · Histórico 30 años</span>' + ensoBadge + '</div>';
-      html +=   '<div class="dl-hdatos-grid">';
-      html +=     _hdKV('☀️', 'Radiación', rad != null ? rad.toFixed(1) + ' MJ/m²/d' : '—');
-      html +=     _hdKV('💧', 'Prec/mes', precM != null ? precM.toFixed(0) + ' mm' : '—');
-      html +=     _hdKV('🌡', 'T°máx', tmax != null ? tmax.toFixed(1) + '°C' : '—');
-      html +=     _hdKV('🥶', 'T°mín', tmin != null ? tmin.toFixed(1) + '°C' : '—');
-      html +=     _hdKV('🌿', 'ET₀/mes', et0M != null ? et0M.toFixed(0) + ' mm' : '—');
-      html +=     _hdKV('💦', 'HR', rhN != null ? rhN.toFixed(0) + '%' : '—');
-      html +=     _hdKV('📅', 'Días lluvia', drd != null ? '~' + drd + ' d' : '—');
+      rawHtml += '<div class="dl-hdatos-sec dl-hdatos-sec-nasa">';
+      rawHtml +=   '<div class="dl-hdatos-titulo"><span>🚀 NASA POWER · Histórico 30 años</span>' + ensoBadge + '</div>';
+      rawHtml +=   '<div class="dl-hdatos-grid">';
+      rawHtml +=     _hdKV('☀️', 'Radiación', rad != null ? rad.toFixed(1) + ' MJ/m²/d' : '—');
+      rawHtml +=     _hdKV('💧', 'Prec/mes', precM != null ? precM.toFixed(0) + ' mm' : '—');
+      rawHtml +=     _hdKV('🌡', 'T°máx', tmax != null ? tmax.toFixed(1) + '°C' : '—');
+      rawHtml +=     _hdKV('🥶', 'T°mín', tmin != null ? tmin.toFixed(1) + '°C' : '—');
+      rawHtml +=     _hdKV('🌿', 'ET₀/mes', et0M != null ? et0M.toFixed(0) + ' mm' : '—');
+      rawHtml +=     _hdKV('💦', 'HR', rhN != null ? rhN.toFixed(0) + '%' : '—');
+      rawHtml +=     _hdKV('📅', 'Días lluvia', drd != null ? '~' + drd + ' d' : '—');
       var balColor = balHid != null ? (balHid >= 0 ? '#6DBF82' : '#D4522A') : '';
-      html +=     _hdKV('📊', 'Balance', balHid != null ? '<strong style="color:' + balColor + '">' + (balHid >= 0 ? '+' : '') + balHid.toFixed(0) + ' mm</strong>' : '—', true);
-      html +=   '</div>';
-      html += '</div>';
+      rawHtml +=     _hdKV('📊', 'Balance', balHid != null ? '<strong style="color:' + balColor + '">' + (balHid >= 0 ? '+' : '') + balHid.toFixed(0) + ' mm</strong>' : '—', true);
+      rawHtml +=   '</div>';
+      rawHtml += '</div>';
     }
 
     // ── SoilGrids panel ──────────────────────────────────
@@ -2823,19 +2982,26 @@
     }
 
     if (sgDatos) {
-      html += '<div class="dl-hdatos-sec dl-hdatos-sec-sg">';
-      html +=   '<div class="dl-hdatos-titulo" style="display:flex;align-items:center;justify-content:space-between">🌍 SoilGrids ISRIC · 250 m <button onclick="dlSgRefrescar(\'' + loteId + '\')" style="background:none;border:none;font-size:.75rem;cursor:pointer;color:rgba(237,224,196,.45);padding:0 0 0 .4rem" title="Forzar nueva consulta">🔄</button></div>';
-      html +=   '<div class="dl-hdatos-grid">';
-      html +=     _hdKV('🧪', 'pH', sgDatos.ph != null ? (sgDatos.ph.toFixed ? sgDatos.ph.toFixed(1) : sgDatos.ph) : '—');
-      html +=     _hdKV('🏺', 'Arcilla', sgDatos.clay != null ? sgDatos.clay.toFixed(0) + '%' : '—');
-      html +=     _hdKV('🏖', 'Arena', sgDatos.sand != null ? sgDatos.sand.toFixed(0) + '%' : '—');
-      html +=     _hdKV('🌿', 'C.org', sgDatos.soc != null ? sgDatos.soc.toFixed(1) + ' g/kg' : '—');
-      html +=     _hdKV('🔬', 'N total', sgDatos.n != null ? sgDatos.n.toFixed(2) + ' g/kg' : '—');
-      html +=     _hdKV('⚖️', 'DA', sgDatos.da != null ? sgDatos.da.toFixed(2) + ' g/cm³' : '—');
-      html +=     _hdKV('⚡', 'CEC', sgDatos.cec != null ? sgDatos.cec.toFixed(1) + ' cmol' : '—');
-      html +=     _hdKV('🗺', 'Textura', sgDatos.textura || '—');
-      html +=   '</div>';
-      html += '</div>';
+      var sgTexturaUsda = sgDatos.textura || '—';
+      if (typeof window.sueloClasificarUSDA === 'function' && sgDatos.sand != null && sgDatos.clay != null) {
+        var limoEst = Math.max(0, 100 - sgDatos.sand - sgDatos.clay);
+        var uSg = window.sueloClasificarUSDA(sgDatos.sand, limoEst, sgDatos.clay);
+        var uNom = typeof uSg === 'string' ? uSg : (uSg && uSg.nombre ? uSg.nombre : '');
+        if (uNom) sgTexturaUsda = uNom;
+      }
+      rawHtml += '<div class="dl-hdatos-sec dl-hdatos-sec-sg">';
+      rawHtml +=   '<div class="dl-hdatos-titulo" style="display:flex;align-items:center;justify-content:space-between">🌍 SoilGrids ISRIC · 250 m <button onclick="dlSgRefrescar(\'' + loteId + '\')" style="background:none;border:none;font-size:.75rem;cursor:pointer;color:rgba(237,224,196,.45);padding:0 0 0 .4rem" title="Forzar nueva consulta">🔄</button></div>';
+      rawHtml +=   '<div class="dl-hdatos-grid">';
+      rawHtml +=     _hdKV('🧪', 'pH', sgDatos.ph != null ? (sgDatos.ph.toFixed ? sgDatos.ph.toFixed(1) : sgDatos.ph) : '—');
+      rawHtml +=     _hdKV('🏺', 'Arcilla', sgDatos.clay != null ? sgDatos.clay.toFixed(0) + '%' : '—');
+      rawHtml +=     _hdKV('🏖', 'Arena', sgDatos.sand != null ? sgDatos.sand.toFixed(0) + '%' : '—');
+      rawHtml +=     _hdKV('🌿', 'C.org', sgDatos.soc != null ? sgDatos.soc.toFixed(1) + ' g/kg' : '—');
+      rawHtml +=     _hdKV('🔬', 'N total', sgDatos.n != null ? sgDatos.n.toFixed(2) + ' g/kg' : '—');
+      rawHtml +=     _hdKV('⚖️', 'DA', sgDatos.da != null ? sgDatos.da.toFixed(2) + ' g/cm³' : '—');
+      rawHtml +=     _hdKV('⚡', 'CEC', sgDatos.cec != null ? sgDatos.cec.toFixed(1) + ' cmol' : '—');
+      rawHtml +=     _hdKV('🗺', 'Textura USDA', sgTexturaUsda);
+      rawHtml +=   '</div>';
+      rawHtml += '</div>';
     } else {
       // trigger background fetch if not cached
       if (loteObj && typeof window.sgAutoFetchLote === 'function') {
@@ -2849,14 +3015,14 @@
             }
           }
         });
-        html += '<div class="dl-hdatos-sec dl-hdatos-sec-sg">';
-        html +=   '<div class="dl-hdatos-titulo">🌍 SoilGrids ISRIC · 250 m</div>';
-        html +=   '<div class="dl-hdatos-loading-sub">Consultando base de datos de suelos...</div>';
-        html += '</div>';
+        rawHtml += '<div class="dl-hdatos-sec dl-hdatos-sec-sg">';
+        rawHtml +=   '<div class="dl-hdatos-titulo">🌍 SoilGrids ISRIC · 250 m</div>';
+        rawHtml +=   '<div class="dl-hdatos-loading-sub">Consultando base de datos de suelos...</div>';
+        rawHtml += '</div>';
       }
     }
 
-    // ── Pronóstico 7 días ────────────────────────────────────
+    // ── Pronóstico 7 días (siempre visible arriba del acordeón técnico) ──
     var omF = data.om || {};
     var dF  = omF.daily || {};
     if (dF.time && dF.time.length > 0) {
@@ -2893,6 +3059,13 @@
       }
       html +=   '</div>';
       html += '</div>';
+    }
+
+    if (rawHtml) {
+      html += '<details class="dl-hdatos-acc">'
+            +   '<summary>🔬 Telemetría y datos crudos (Open-Meteo · Perfil 3–81 cm · NASA 30 años · SoilGrids)</summary>'
+            +   '<div class="dl-hdatos-acc-body">' + rawHtml + '</div>'
+            + '</details>';
     }
 
     el.innerHTML = html || '<div class="dl-hub-datos-empty">Sin datos disponibles.</div>';

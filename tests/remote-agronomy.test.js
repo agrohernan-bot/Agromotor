@@ -2918,3 +2918,14 @@ test('Mis Lotes y Radar v2 (v267): ignora Oruga Cogollera en Trigo, sin falso al
   const evCoco = ctx.amRadarEvaluarLote(coco);
   assert.equal(evCoco.nivel, 'ok', 'Plan nutricional calculado en planificación no debe generar alerta remota');
 });
+
+test('Monitoreo Dashboard v2 (v268): modo Pre-siembra real, Guardia 3 col sin Cogollero antes de sembrar, acordeon telemetria y pills vivos', () => {
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('dlw-fen-presiembra') && dlSrc.includes('Guardia de pre-siembra y barbecho'), 'Monitoreo debe detectar Pre-siembra cuando fechaSiembra > hoy');
+  assert.ok(dlSrc.includes('dl-hdatos-acc') && dlSrc.includes('Textura USDA'), 'Telemetria cruda debe ir en acordeon colapsable y mostrar Textura USDA real');
+  assert.ok(dlSrc.includes("if (modKey === 'pulverizacion')") && dlSrc.includes("if (modKey === 'bitacora')"), 'Tarjetas de Monitoreo deben tener pills de estado vivo');
+  assert.ok(dlSrc.includes('dlw-clima-live-body-'), 'Estado actual debe mostrar Clima actual en vivo en la columna derecha sin duplicar Pulverizacion');
+
+  const rpSrc = fs.readFileSync(path.join(ROOT, 'js/rendimiento-predictor.js'), 'utf8');
+  assert.ok(rpSrc.includes('Objetivo '), 'Proyeccion de rendimiento compacta debe mostrar objetivo del lote');
+});

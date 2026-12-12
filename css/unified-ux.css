@@ -1177,6 +1177,110 @@ select {
   border-color: rgba(109, 191, 130, .48) !important;
   color: #FFFFFF !important;
 }
+
+/* ── Monitoreo Dashboard v2 (v268) ── */
+.dlw-fen-presiembra {
+  border-color: rgba(232, 184, 75, .34) !important;
+}
+.dlw-fen-confirm-btn {
+  background: linear-gradient(135deg, #2b8a4e, #1f6d3c);
+  color: #ffffff;
+  border: 1px solid rgba(126, 224, 155, .5);
+  border-radius: 9px;
+  padding: .42rem .82rem;
+  font-size: .74rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform .13s ease, filter .15s ease;
+}
+.dlw-fen-confirm-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.dlw-clima-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.dlw-clima-live-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: .5rem;
+}
+.dlw-clima-live-grid > div {
+  background: rgba(0, 0, 0, .24);
+  border: 1px solid rgba(237, 224, 196, .1);
+  border-radius: 9px;
+  padding: .46rem .62rem;
+}
+.dlw-clima-live-grid span {
+  display: block;
+  font-size: .62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: rgba(237, 224, 196, .58);
+}
+.dlw-clima-live-grid strong {
+  display: block;
+  font-size: .86rem;
+  font-weight: 800;
+  color: #F5F0E6;
+  margin-top: .12rem;
+}
+.dlw-quick-links {
+  display: flex;
+  gap: .45rem;
+  flex-wrap: wrap;
+  margin-top: .85rem;
+  padding-top: .65rem;
+  border-top: 1px solid rgba(237, 224, 196, .09);
+}
+.dlw-qlink {
+  flex: 1 1 130px;
+  background: rgba(109, 191, 130, .12);
+  border: 1px solid rgba(109, 191, 130, .3);
+  color: #C4F0D0;
+  border-radius: 8px;
+  padding: .42rem .65rem;
+  font-size: .73rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all .15s;
+}
+.dlw-qlink:hover { background: rgba(109, 191, 130, .24); color: #fff; }
+.dl-hdatos-acc {
+  margin-top: .75rem;
+  border: 1px solid rgba(237, 224, 196, .13);
+  border-radius: 12px;
+  background: rgba(10, 23, 15, .75);
+  overflow: hidden;
+}
+.dl-hdatos-acc > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: .68rem .95rem;
+  font-size: .75rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .76);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+.dl-hdatos-acc > summary::-webkit-details-marker { display: none; }
+.dl-hdatos-acc > summary::after { content: '▾ Mostrar'; font-size: .68rem; color: #8DD8A0; }
+.dl-hdatos-acc[open] > summary::after { content: '▴ Ocultar'; }
+.dl-hdatos-acc-body {
+  padding: .35rem .75rem .75rem;
+  border-top: 1px solid rgba(237, 224, 196, .08);
+}
+.dlw-san-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+@media (max-width: 900px) {
+  .dlw-san-grid { grid-template-columns: 1fr !important; }
+}
 .dl-cli-report-bar {
   display: flex;
   align-items: center;

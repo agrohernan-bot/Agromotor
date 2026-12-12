@@ -314,7 +314,12 @@ window.amRendimientoRenderCompacto = function () {
   var d = calcular();
   if (!d) return '';
   var esc = function(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var lt = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  var ld = (lt && lt.data) || {};
+  var objRaw = Number((ld.planificacionSiembra && ld.planificacionSiembra.verano && ld.planificacionSiembra.verano.rendimientoObjetivo) || ld.rendimientoObjetivo || 0);
+  var objQq = objRaw > 0 ? (objRaw < 25 ? Math.round(objRaw * 10 * 10) / 10 : Math.round(objRaw * 10) / 10) : 0;
   var badges = [];
+  if (objQq > 0) badges.push('🎯 Objetivo ' + objQq + ' qq/ha');
   if (d.awcPct !== null) badges.push('💧 ' + d.awcPct + '% perfil');
   if (d.ndviMean !== null && isFinite(d.ndviMean)) badges.push('🛰️ NDVI ' + d.ndviMean.toFixed(2));
   if (d.diasEstres > 0) badges.push('⚠️ ' + d.diasEstres + 'd estrés');
