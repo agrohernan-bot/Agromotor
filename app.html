@@ -2471,7 +2471,7 @@
           </div>
           <div class="form-fld"><label class="form-lbl">Operador</label><input class="form-inp" type="text" id="preg-operador"></div>
           <div class="form-fld"><label class="form-lbl">Equipo / Pulverizadora</label><input class="form-inp" type="text" id="preg-equipo"></div>
-          <div class="sec-div"><span>Producto</span></div>
+          <div class="sec-div" style="display:flex;align-items:center;justify-content:space-between"><span>Producto</span><button type="button" class="mini-btn" onclick="window.pulvImportarCaldoARegistro && window.pulvImportarCaldoARegistro()">⚡ Traer desde Caldo</button></div>
           <div class="form-fld"><label class="form-lbl">Producto(s) aplicado(s)</label><input class="form-inp" type="text" id="preg-producto" placeholder="Glifosato 48% + Cletodim..."></div>
           <div class="grid-2">
             <div class="form-fld"><label class="form-lbl">Dosis (L o kg/ha)</label><input class="form-inp" type="text" id="preg-dosis"></div>
@@ -2493,6 +2493,7 @@
           <div class="form-fld"><label class="form-lbl">Observaciones</label><textarea class="form-inp" id="preg-obs" rows="2" style="resize:none"></textarea></div>
           <div style="display:flex;gap:.6rem;margin-top:.5rem;flex-wrap:wrap">
             <button onclick="pulvGuardarRegistro()" class="btn btn-p" style="flex:1">💾 Guardar ficha</button>
+            <button onclick="window.pulvExportarRegistroCSV && window.pulvExportarRegistroCSV()" class="btn btn-s">📥 CSV</button>
             <button onclick="pulvExportarPDF()" class="btn btn-s">📄 PDF</button>
           </div>
         </div>
@@ -2514,8 +2515,16 @@
 
   <!-- ── TAB HRAC ── -->
   <div class="pulv-panel" id="pulv-hrac">
-    <div style="margin-bottom:1rem">
-      <input style="width:100%;padding:.7rem 1rem;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:.87rem;background:var(--panel-bg)" type="text" id="pulv-hrac-search" placeholder="🔍 Buscar por grupo, mecanismo o ingrediente activo..." oninput="pulvFiltrarHRAC()">
+    <div class="hrac-toolbar">
+      <input class="form-inp hrac-search-inp" type="text" id="pulv-hrac-search" placeholder="🔍 Buscar maleza, especie científica, grupo HRAC (ej. EPSPS, ALS, ACCasa) o provincia..." oninput="pulvFiltrarHRAC()">
+      <div class="hrac-filters" id="pulv-hrac-filters">
+        <button type="button" class="hrac-filter active" onclick="window.pulvSetFiltroHRAC(this,'todos')">Todas (14)</button>
+        <button type="button" class="hrac-filter" onclick="window.pulvSetFiltroHRAC(this,'alta_peligrosidad')">🚨 Alta peligrosidad</button>
+        <button type="button" class="hrac-filter" onclick="window.pulvSetFiltroHRAC(this,'amarantaceas')">Amarantáceas</button>
+        <button type="button" class="hrac-filter" onclick="window.pulvSetFiltroHRAC(this,'asteraceas')">Asteráceas</button>
+        <button type="button" class="hrac-filter" onclick="window.pulvSetFiltroHRAC(this,'poaceas')">Poáceas / Gramíneas</button>
+        <button type="button" class="hrac-filter" onclick="window.pulvSetFiltroHRAC(this,'otras')">Otras</button>
+      </div>
     </div>
     <div class="hrac-grid" id="pulv-hrac-grid"></div>
     <!-- Modal -->
@@ -5614,7 +5623,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=272"></script>
+<script src="js/config.js?v=273"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -1583,7 +1583,71 @@ function autoFillRegistro(c) {
   pulvSetValue('reg-temp', c.temperature_2m.toFixed(1));
   pulvSetValue('reg-viento', c.wind_speed_10m.toFixed(1));
   pulvSetValue('reg-hr', c.relative_humidity_2m);
+
+  // Sincronizar estado real de aplicación (incluyendo ráfagas y ΔT, sin quedar fijo en Apto)
+  const v = Number(c.wind_speed_10m) || 0;
+  const r = c.wind_gusts_10m != null ? Number(c.wind_gusts_10m) : v;
+  const t = Number(c.temperature_2m) || 20;
+  const h = Number(c.relative_humidity_2m) || 60;
+  const dt = pulvCalcDeltaTVal(t, h);
+  const pp = Number(c.precipitation) || 0;
+  let cond = 'verde';
+  if (r > 30 || v > 25 || t > 32 || h < 40 || (dt !== null && dt > 10) || pp > 0) cond = 'rojo';
+  else if (r > 20 || v > 15 || v < 3 || t > 28 || h < 55 || (dt !== null && (dt > 8 || dt < 2))) cond = 'amarillo';
+  pulvSetValue('reg-condicion', cond);
+
+  // Recordar último operador y equipo para no reescribir cada aplicación
+  try {
+    if (!pulvGetValue('reg-operador')) {
+      const lastOp = localStorage.getItem('am_pulv_last_operador');
+      if (lastOp) pulvSetValue('reg-operador', lastOp);
+    }
+    if (!pulvGetValue('reg-equipo')) {
+      const lastEq = localStorage.getItem('am_pulv_last_equipo');
+      if (lastEq) pulvSetValue('reg-equipo', lastEq);
+    }
+  } catch (_) {}
+  if (!pulvGetValue('reg-volha')) {
+    const vCaldo = pulvGetValue('c-volha');
+    if (vCaldo) pulvSetValue('reg-volha', vCaldo);
+  }
 }
+
+window.pulvImportarCaldoARegistro = function() {
+  const prods = Array.isArray(caldoMezclaSeleccionada) ? caldoMezclaSeleccionada : [];
+  const volha = pulvGetValue('c-volha') || '80';
+  if (!prods.length) {
+    if (typeof window.amToast === 'function') window.amToast('Primero cargá uno o más productos en Calculadora de Caldo', 'warn');
+    return;
+  }
+  pulvSetValue('reg-producto', prods.map(p => p.nombre).join(' + '));
+  pulvSetValue('reg-dosis', prods.map(p => p.dosis + ' ' + p.unidad).join(' + '));
+  pulvSetValue('reg-volha', volha);
+  if (typeof window.amToast === 'function') window.amToast('⚡ Mezcla traída desde Calculadora de Caldo', 'ok');
+};
+
+window.pulvExportarRegistroCSV = function() {
+  const rows = Array.isArray(historial) ? historial : [];
+  if (!rows.length) {
+    if (typeof window.amToast === 'function') window.amToast('Todavía no hay fichas guardadas para exportar', 'warn');
+    return;
+  }
+  const sep = ';';
+  const hdr = ['Fecha','Hora','Lote','Cultivo','Ha','Operador','Equipo','Producto','Dosis','Vol_Caldo_Lha','Temp_C','Viento_kmh','HR_pct','Estado','Observaciones'];
+  const lines = [hdr.join(sep)].concat(rows.map(r => [
+    r.fecha||'', r.hora||'', r.lote||'', r.cultivo||'', r.ha||'', r.operador||'', r.equipo||'',
+    String(r.producto||'').replace(/;/g,','), String(r.dosis||'').replace(/;/g,','), r.volha||'',
+    r.temp||'', r.viento||'', r.hr||'',
+    r.condicion==='verde'?'Apto':r.condicion==='amarillo'?'Precaucion':'No apto',
+    String(r.obs||'').replace(/[;\r\n]/g,' ')
+  ].join(sep)));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'registro_pulverizaciones.csv';
+  a.click();
+  if (typeof window.amToast === 'function') window.amToast('📥 Registro CSV descargado', 'ok');
+};
 
 let historial = pulvLeerHistorialLote() || JSON.parse(localStorage.getItem('pulv-historial') || '[]');
 
@@ -1610,6 +1674,7 @@ function guardarRegistro() {
   };
   historial.unshift(r);
   localStorage.setItem('pulv-historial', JSON.stringify(historial));
+  try { if (r.operador) localStorage.setItem('am_pulv_last_operador', r.operador); if (r.equipo) localStorage.setItem('am_pulv_last_equipo', r.equipo); } catch (_) {}
   pulvGuardarHistorialLote(historial);
   try {
     if (typeof window.amBitacoraAgregar === 'function') {
@@ -2389,6 +2454,7 @@ function setFiltro(el, filtro) {
   el.classList.add('active');
   renderHRAC();
 }
+window.pulvSetFiltroHRAC = setFiltro;
 
 function abrirHRACModal(id) {
   const m = HRAC_DB.find(x => x.id === id);
