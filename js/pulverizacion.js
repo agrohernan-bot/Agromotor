@@ -339,11 +339,12 @@ async function fetchMeteo() {
     + `&hourly=${vars}`
     + `&current=${vars}`
     + `&wind_speed_unit=kmh&temperature_unit=celsius&timezone=America%2FArgentina%2FBuenos_Aires`
-    + `&forecast_days=2`;
+    + `&forecast_days=3`;
 
   try {
-    const res = await fetch(url);
-    const data = await res.json();
+    const data = (window.amOpenMeteo && typeof window.amOpenMeteo.fetchJson === 'function')
+      ? await window.amOpenMeteo.fetchJson(url, { endpoint: 'forecast' })
+      : await (await fetch(url)).json();
     STATE.meteo = data.current;
     STATE.hourly = data.hourly;
     renderSemaforo(data.current);
@@ -361,6 +362,50 @@ async function fetchMeteo() {
   }
 }
 
+// ─── HELPER DELTA T Y EVALUACIÓN HORARIA UNIFICADA ────────
+function pulvCalcDeltaTVal(temp, hr) {
+  if (!isFinite(temp) || !isFinite(hr)) return null;
+  const tw = temp * Math.atan(0.151977 * Math.sqrt(hr + 8.313659))
+    + Math.atan(temp + hr) - Math.atan(hr - 1.676331)
+    + 0.00391838 * Math.pow(hr, 1.5) * Math.atan(0.023101 * hr) - 4.686035;
+  return Math.max(0, Math.round((temp - tw) * 10) / 10);
+}
+
+function pulvEvaluarHoraVentana(h) {
+  const viento = Number(h.viento) || 0;
+  const rafagas = isFinite(Number(h.rafagas)) ? Number(h.rafagas) : viento;
+  const temp = isFinite(Number(h.temp)) ? Number(h.temp) : 20;
+  const hr = isFinite(Number(h.hr)) ? Number(h.hr) : 60;
+  const pp = Number(h.pp) || 0;
+  const ppMm = Number(h.ppMm) || 0;
+  const dt = pulvCalcDeltaTVal(temp, hr);
+  const hora = Number(h.hora);
+  const rocio = isFinite(Number(h.rocio)) ? Number(h.rocio) : null;
+  const invTermica = (hora >= 20 || hora <= 7) && ((rocio !== null && (temp - rocio) < 3) || viento < 3);
+
+  let cls = 'apto', emoji = '✅', motivo = 'Condición óptima';
+  if (rafagas > 30 || viento > 25 || temp > 32 || hr < 40 || (dt !== null && dt > 10) || ppMm > 0.2 || pp > 50) {
+    cls = 'no-apto'; emoji = '🚫';
+    motivo = rafagas > 30 ? `Ráfagas ${Math.round(rafagas)} km/h`
+      : viento > 25 ? `Viento ${Math.round(viento)} km/h`
+      : (ppMm > 0.2 || pp > 50) ? `Lluvia ${pp}%`
+      : (dt !== null && dt > 10) ? `ΔT ${dt}°C evaporación`
+      : hr < 40 ? `HR ${Math.round(hr)}% baja`
+      : `T° ${temp.toFixed(0)}°C alta`;
+  } else if (rafagas > 20 || viento > 15 || viento < 3 || temp > 28 || hr < 55 || (dt !== null && (dt > 8 || dt < 2)) || pp > 25 || invTermica) {
+    cls = 'parcial'; emoji = '⚠️';
+    motivo = invTermica ? 'Posible inversión térmica'
+      : rafagas > 20 ? `Ráfagas ${Math.round(rafagas)} km/h`
+      : viento > 15 ? `Viento ${Math.round(viento)} km/h`
+      : (dt !== null && dt > 8) ? `ΔT ${dt}°C límite`
+      : (dt !== null && dt < 2) ? `ΔT ${dt}°C bajo`
+      : pp > 25 ? `Prob. lluvia ${pp}%`
+      : 'Precaución operativa';
+  }
+  return { cls, emoji, dt, motivo, invTermica };
+}
+window.pulvEvaluarHoraVentana = pulvEvaluarHoraVentana;
+
 // ─── RENDER SEMÁFORO ──────────────────────────────────────
 function renderSemaforo(c) {
   const temp    = c.temperature_2m;
@@ -370,6 +415,7 @@ function renderSemaforo(c) {
   const pp      = c.precipitation;
   const pp_prob = c.precipitation_probability;
   const rocio   = c.dew_point_2m;
+  const deltaT  = pulvCalcDeltaTVal(temp, hr);
 
   // ── EVALUAR CONDICIONES ──
   const alertas = [];
@@ -382,7 +428,16 @@ function renderSemaforo(c) {
   else                  { alertas.push({ ico:'✅', txt:`<strong>Viento óptimo (${viento} km/h):</strong> Condición favorable para la aplicación.`, sev:'verde' }); }
 
   // Ráfagas
-  if (rafagas > 30) { score = Math.max(score, 2); alertas.push({ ico:'💨', txt:`<strong>Ráfagas de ${rafagas} km/h:</strong> Peligro de deriva severa. No aplicar.`, sev:'rojo' }); }
+  if (rafagas > 30)      { score = Math.max(score, 2); alertas.push({ ico:'💨', txt:`<strong>Ráfagas de ${rafagas} km/h:</strong> Peligro de deriva severa. No aplicar.`, sev:'rojo' }); }
+  else if (rafagas > 20) { score = Math.max(score, 1); alertas.push({ ico:'💨', txt:`<strong>Ráfagas moderadas (${rafagas} km/h):</strong> Usar boquillas de inducción de aire (gota gruesa/muy gruesa).`, sev:'amarillo' }); }
+
+  // Delta T (ΔT)
+  if (deltaT !== null) {
+    if (deltaT > 10)     { score = Math.max(score, 2); alertas.push({ ico:'🔥', txt:`<strong>Delta T crítico (${deltaT}°C):</strong> Evaporación severa de gotas antes de llegar al blanco. Suspender.`, sev:'rojo' }); }
+    else if (deltaT > 8) { score = Math.max(score, 1); alertas.push({ ico:'⚠️', txt:`<strong>Delta T elevado (${deltaT}°C):</strong> Usar gota gruesa y coadyuvante antievaporante.`, sev:'amarillo' }); }
+    else if (deltaT < 2) { score = Math.max(score, 1); alertas.push({ ico:'🌫️', txt:`<strong>Delta T muy bajo (${deltaT}°C):</strong> Alto riesgo de inversión térmica o rocío excesivo.`, sev:'amarillo' }); }
+    else                 { alertas.push({ ico:'✅', txt:`<strong>Delta T óptimo (${deltaT}°C):</strong> Rango ideal 2–8 °C para deposición sin evaporación excesiva.`, sev:'verde' }); }
+  }
 
   // Temperatura
   if (temp > 32)    { score = Math.max(score, 2); alertas.push({ ico:'🌡', txt:`<strong>Temperatura alta (${temp}°C):</strong> Volatilización severa, especialmente de hormonales. Suspender.`, sev:'rojo' }); }
@@ -400,7 +455,7 @@ function renderSemaforo(c) {
   if (pp > 0)      { score = Math.max(score, 2); alertas.push({ ico:'🌧', txt:`<strong>Lluvia activa (${pp} mm):</strong> Suspender inmediatamente la aplicación.`, sev:'rojo' }); }
   else if (pp_prob > 40) { score = Math.max(score, 1); alertas.push({ ico:'⛅', txt:`<strong>Probabilidad de lluvia: ${pp_prob}%:</strong> Riesgo de lavado. Verificar periodo libre de lluvia del producto.`, sev:'amarillo' }); }
 
-  // Inversión térmica nocturna (aproximación: hora + temp ~ rocío)
+  // Inversión térmica nocturna
   const hora = new Date().getHours();
   const deltaTD = temp - rocio;
   if ((hora >= 20 || hora <= 7) && deltaTD < 3) {
@@ -412,7 +467,7 @@ function renderSemaforo(c) {
   const estados = [
     { cls:'verde',    emoji:'✅', txt:'APTO PARA APLICAR',        color:'var(--ok)',      desc:`Las condiciones meteorológicas actuales son favorables para realizar aplicaciones. Seguí las buenas prácticas y verificá cada 30 minutos.` },
     { cls:'amarillo', emoji:'⚠️', txt:'APLICAR CON PRECAUCIÓN',   color:'var(--caution)', desc:`Hay factores que requieren atención. Podés aplicar con precauciones adicionales. Leé las alertas y ajustá el equipo.` },
-    { cls:'rojo',     emoji:'🚫', txt:'NO APTO — SUSPENDER',      color:'var(--red)',     desc:`Las condiciones actuales no son aptas para pulverizar. Existe riesgo de deriva, pérdida de eficacia o fitotoxicidad. Esperá mejores condiciones.` },
+    { cls:'rojo',     emoji:'🚫', txt:'NO APTO — SUSPENDER',      color:'var(--red)',     desc:`Las condiciones actuales no son aptas para pulverizar. Existe riesgo de deriva, pérdida de eficacia o fitotoxicidad. Revisá la próxima ventana apta abajo.` },
   ];
   const e = estados[score];
 
@@ -424,24 +479,42 @@ function renderSemaforo(c) {
   document.getElementById('pulv-emoji').textContent = e.emoji;
   document.getElementById('pulv-badge-txt').textContent = e.cls.toUpperCase();
 
-  // ── GRILLA VARIABLES ──
+  // Sincronizar estado vivo al lote activo para coherencia con Monitoreo/Hub/Radar
+  try {
+    const loteSync = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (loteSync) {
+      loteSync._climaPulvLive = {
+        estado: score === 0 ? 'apto' : score === 1 ? 'precaucion' : 'no_apto',
+        label: score === 0 ? 'Apto pulverizar' : score === 1 ? 'Precaución pulverizar' : (rafagas > 30 ? `No apto · Ráfagas ${Math.round(rafagas)} km/h` : 'No apto pulverizar'),
+        vientoKmh: viento,
+        rafagasKmh: rafagas,
+        hrPct: hr,
+        temp: temp,
+        deltaT: deltaT,
+        ts: Date.now()
+      };
+    }
+  } catch (_) {}
+
+  // ── GRILLA 4×2 SIMÉTRICA (INCLUYE DELTA T) ──
   const dirLabel = gradosADireccion(c.wind_direction_10m);
+  const dtSt = deltaT === null ? 'info' : deltaT > 10 ? 'warn' : (deltaT > 8 || deltaT < 2) ? 'caution' : 'ok';
   const variables = [
     { var:'Temperatura', val: temp.toFixed(1), unit:'°C', st: temp>32?'warn': temp>28?'caution':'ok' },
-    { var:'Humedad rel.', val: hr, unit:'%', st: hr<40?'warn': hr<55?'caution':'ok' },
+    { var:'Humedad rel.', val: Math.round(hr), unit:'%', st: hr<40?'warn': hr<55?'caution':'ok' },
+    { var:'Delta T (ΔT)', val: deltaT !== null ? deltaT.toFixed(1) : '—', unit:'°C', st: dtSt, sub: deltaT !== null ? (deltaT >= 2 && deltaT <= 8 ? 'Óptimo 2–8°C' : deltaT > 10 ? 'Evaporación' : deltaT > 8 ? 'Gota gruesa' : 'Inv. térmica') : '' },
     { var:'Viento', val: viento.toFixed(1), unit:'km/h', st: viento>25?'warn': viento>15||viento<3?'caution':'ok' },
     { var:'Ráfagas', val: rafagas.toFixed(1), unit:'km/h', st: rafagas>30?'warn': rafagas>20?'caution':'ok' },
-    { var:'Dirección', val: dirLabel, unit:'', st:'info' },
-    { var:'Punto de rocío', val: rocio.toFixed(1), unit:'°C', st:'info' },
-    { var:'Prob. lluvia', val: pp_prob, unit:'%', st: pp_prob>50?'warn': pp_prob>25?'caution':'ok' },
-    { var:'Nubosidad', val: c.cloud_cover, unit:'%', st:'info' },
+    { var:'Dirección', val: dirLabel, unit:'', st:'info', sub: isFinite(c.wind_direction_10m) ? `${Math.round(c.wind_direction_10m)}°` : '' },
+    { var:'Punto de rocío', val: rocio.toFixed(1), unit:'°C', st: ((hora>=20||hora<=7)&&deltaTD<3)?'caution':'info', sub: `ΔT-rocío ${deltaTD.toFixed(1)}°C` },
+    { var:'Lluvia / Nubes', val: `${pp_prob}`, unit:'%', st: pp_prob>50?'warn': pp_prob>25?'caution':'ok', sub: `Nubosidad ${c.cloud_cover}%` },
   ];
   const grid = document.getElementById('pulv-meteo-grid');
   grid.innerHTML = variables.map(v => `
     <div class="meteo-cell">
       <div class="meteo-var">${v.var}</div>
       <div class="meteo-val ${v.st}">${v.val}<span class="meteo-unit">${v.unit}</span></div>
-      <div class="meteo-status status-${v.st}">${v.st==='warn'?'⚠ Alerta': v.st==='caution'?'Precaución': v.st==='ok'?'OK':'—'}</div>
+      <div class="meteo-status status-${v.st}">${v.sub || (v.st==='warn'?'⚠ Alerta': v.st==='caution'?'Precaución': v.st==='ok'?'OK':'—')}</div>
     </div>`).join('');
 
   // ── ALERTAS ──
@@ -456,46 +529,150 @@ function renderSemaforo(c) {
   document.getElementById('pulv-sem-content').style.display = 'block';
 }
 
-// ─── RENDER VENTANA HORARIA ───────────────────────────────
+// ─── RENDER VENTANA HORARIA 48 HS + PRÓXIMA VENTANA APTA ──
+let _lastVentanaResumen = '';
+
 function renderVentana(hourly) {
+  if (!hourly || !Array.isArray(hourly.time) || !hourly.time.length) return;
   const ahora = new Date();
   const horas = hourly.time;
-  const vientos = hourly.wind_speed_10m;
-  const temps = hourly.temperature_2m;
-  const hrs = hourly.relative_humidity_2m;
-  const pps = hourly.precipitation_probability;
+  const vientos = hourly.wind_speed_10m || [];
+  const rafagasArr = hourly.wind_gusts_10m || [];
+  const temps = hourly.temperature_2m || [];
+  const hrs = hourly.relative_humidity_2m || [];
+  const pps = hourly.precipitation_probability || [];
+  const ppMms = hourly.precipitation || [];
+  const rocios = hourly.dew_point_2m || [];
 
-  // Próximas 24 horas desde ahora
-  const idxAhora = horas.findIndex(t => new Date(t) >= ahora);
-  const idxFin = Math.min(idxAhora + 24, horas.length);
+  let idxAhora = horas.findIndex(t => new Date(t) >= ahora);
+  if (idxAhora < 0) idxAhora = 0;
+  const idxFin = Math.min(idxAhora + 48, horas.length);
   const bloquesSlice = horas.slice(idxAhora, idxFin);
 
+  const hoyDia = ahora.getDate();
+  const mananaDate = new Date(ahora.getTime() + 86400000);
+  const manDia = mananaDate.getDate();
+  const diasCortos = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const diaLabel = (d) => d.getDate() === hoyDia ? 'Hoy' : d.getDate() === manDia ? 'Mañana' : diasCortos[d.getDay()];
+
+  const evals = [];
   const timeline = document.getElementById('pulv-timeline');
+  let prevDay = -1;
+
   timeline.innerHTML = bloquesSlice.map((t, i) => {
     const idx = idxAhora + i;
-    const hora = new Date(t).getHours();
-    const viento = vientos[idx];
-    const temp = temps[idx];
-    const hr = hrs[idx];
-    const pp = pps[idx];
+    const dObj = new Date(t);
+    const hora = dObj.getHours();
+    const viento = Number(vientos[idx]) || 0;
+    const raf = rafagasArr[idx] != null ? Number(rafagasArr[idx]) : viento;
+    const temp = Number(temps[idx]);
+    const hr = Number(hrs[idx]);
+    const pp = Number(pps[idx]) || 0;
+    const ppMm = Number(ppMms[idx]) || 0;
+    const roc = rocios[idx] != null ? Number(rocios[idx]) : null;
 
-    let cls = 'apto';
-    let emoji = '✅';
-    if (viento > 25 || temp > 32 || hr < 40 || pp > 50) { cls = 'no-apto'; emoji = '🚫'; }
-    else if (viento > 15 || viento < 3 || temp > 28 || hr < 55 || pp > 25) { cls = 'parcial'; emoji = '⚠️'; }
+    const ev = pulvEvaluarHoraVentana({ viento, rafagas: raf, temp, hr, pp, ppMm, hora, rocio: roc });
+    evals.push({ t, dObj, hora, dia: diaLabel(dObj), viento, raf, temp, hr, pp, ppMm, ev });
 
     const esAhora = i === 0;
-    return `<div class="hour-block ${cls}" title="T: ${temp.toFixed(0)}°C | HR: ${hr}% | PP: ${pp}%">
-      ${esAhora ? '<div class="hour-now">AHORA</div>' : ''}
+    const cambioDia = dObj.getDate() !== prevDay;
+    prevDay = dObj.getDate();
+    const topTag = esAhora ? '<div class="hour-now">AHORA</div>' : (cambioDia ? `<div class="hour-day-tag">${diaLabel(dObj).toUpperCase()}</div>` : '');
+    const gustBadge = raf > 20 ? `<div class="hour-sub ${raf > 30 ? 'is-bad' : 'is-warn'}">R ${Math.round(raf)}</div>` : '';
+    const dtBadge = ev.dt !== null ? `<div class="hour-sub">ΔT ${ev.dt.toFixed(1)}</div>` : '';
+    const rainBadge = pp >= 30 ? `<div class="hour-sub is-rain">🌧 ${Math.round(pp)}%</div>` : '';
+
+    return `<div class="hour-block ${ev.cls}" title="${diaLabel(dObj)} ${String(hora).padStart(2,'0')}:00 · ${ev.motivo} | T: ${isFinite(temp)?temp.toFixed(0):'-'}°C | HR: ${isFinite(hr)?Math.round(hr):'-'}% | V: ${Math.round(viento)} (R ${Math.round(raf)}) km/h | ΔT: ${ev.dt??'-'}°C | Lluvia: ${pp}%">
+      ${topTag}
       <div class="hour-label">${String(hora).padStart(2,'0')}:00</div>
-      <div class="hour-emoji">${emoji}</div>
-      <div class="hour-wind">${viento.toFixed(0)} km/h</div>
+      <div class="hour-emoji">${ev.emoji}</div>
+      <div class="hour-wind">${Math.round(viento)} km/h</div>
+      ${gustBadge || dtBadge}
+      ${rainBadge}
     </div>`;
   }).join('');
 
-  document.getElementById('pulv-ventana-fecha').textContent = ahora.toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long' });
-  document.getElementById('pulv-ventana-card').style.display = 'block';
+  const detectarBloques = (tipo) => {
+    const out = [];
+    let curB = null;
+    evals.forEach((it, idx) => {
+      if (it.ev.cls === tipo) {
+        if (!curB) curB = { ini: it, fin: it, hs: 1, minIdx: idx };
+        else { curB.fin = it; curB.hs++; }
+      } else if (curB) {
+        out.push(curB); curB = null;
+      }
+    });
+    if (curB) out.push(curB);
+    return out;
+  };
+  const bloquesAptos = detectarBloques('apto');
+  const bloquesParc  = detectarBloques('parcial');
+  const totalAptas   = evals.filter(x => x.ev.cls === 'apto').length;
+  const totalParc    = evals.filter(x => x.ev.cls === 'parcial').length;
+  const proxLluvia   = evals.find(x => x.pp >= 55 || x.ppMm >= 1);
+
+  const fmtRango = (b) => {
+    const hIni = String(b.ini.hora).padStart(2, '0') + ':00';
+    const hFin = String((b.fin.hora + 1) % 24).padStart(2, '0') + ':00';
+    return `${b.ini.dia} ${hIni} a ${hFin} (${b.hs} h${b.hs > 1 ? 's' : ''})`;
+  };
+
+  const nextWinEl = document.getElementById('pulv-next-window');
+  if (nextWinEl) {
+    let winTone = 'ok', winTitle = '', winSub = '';
+    if (bloquesAptos.length > 0) {
+      const b0 = bloquesAptos[0];
+      const yaApto = b0.minIdx === 0;
+      winTitle = yaApto
+        ? `🟢 Ventana óptima abierta ahora: ${fmtRango(b0)}`
+        : `🎯 Próxima ventana óptima: ${fmtRango(b0)}`;
+      const extra = bloquesAptos.length > 1 ? ` · Siguiente: ${fmtRango(bloquesAptos[1])}` : '';
+      winSub = `${totalAptas} hs óptimas y ${totalParc} hs con precaución en las próximas 48 hs${extra}` + (proxLluvia ? ` · 🌧️ Lluvia probable ${proxLluvia.dia} ${String(proxLluvia.hora).padStart(2,'0')}:00 (${proxLluvia.pp}%)` : '');
+    } else if (bloquesParc.length > 0) {
+      winTone = 'warn';
+      const b0 = bloquesParc[0];
+      winTitle = `🟡 Sin horas 100% óptimas en 48 hs — Mejor ventana con precaución: ${fmtRango(b0)}`;
+      winSub = `Usar boquillas antideriva (inducción de aire) y monitorear ráfagas/ΔT en cabecera` + (proxLluvia ? ` · 🌧️ Lluvia probable ${proxLluvia.dia} ${String(proxLluvia.hora).padStart(2,'0')}:00 (${proxLluvia.pp}%)` : '');
+    } else {
+      winTone = 'bad';
+      winTitle = `🔴 Sin ventana apta en las próximas 48 hs`;
+      winSub = `Ráfagas, viento sostenido, ΔT o lluvias impiden aplicar con seguridad. Reprogramar pulverización.`;
+    }
+    _lastVentanaResumen = `${winTitle}. ${winSub}`;
+    nextWinEl.className = `pulv-next-win is-${winTone}`;
+    nextWinEl.innerHTML = `
+      <div class="pulv-nw-info">
+        <div class="pulv-nw-title">${winTitle}</div>
+        <div class="pulv-nw-sub">${winSub}</div>
+      </div>
+      <div class="pulv-nw-actions">
+        <button type="button" class="dc-btn-wa" onclick="window.pulvCompartirVentanaWA && window.pulvCompartirVentanaWA()">📲 Compartir ventana WA</button>
+        <button type="button" class="dc-btn-ghost" onclick="window.pulvIrACaldo && window.pulvIrACaldo()">🧪 Armar caldo / OT →</button>
+      </div>`;
+    nextWinEl.style.display = 'flex';
+  }
+
+  document.getElementById('pulv-ventana-fecha').textContent = `${ahora.toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long' })} · 48 hs`;
+  const ventCard = document.getElementById('pulv-ventana-card');
+  if (ventCard) {
+    ventCard.classList.remove('hidden');
+    ventCard.style.display = 'block';
+  }
 }
+
+window.pulvCompartirVentanaWA = function () {
+  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const nom = (lote && lote.nombre) || 'Lote';
+  const est = (document.getElementById('pulv-estado-txt') || {}).textContent || '';
+  const txt = `🚜 *Ventana de Pulverización — ${nom}*\nEstado actual: *${est}*\n${_lastVentanaResumen}\n\n_Enviado desde AgroMotor_`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+};
+
+window.pulvIrACaldo = function () {
+  const tabCaldo = document.querySelector('#mod-pulverizacion .pulv-tab[onclick*="caldo"]');
+  if (typeof window.pulvTab === 'function') window.pulvTab('caldo', tabCaldo);
+};
 
 // ─── DERIVA ───────────────────────────────────────────────
 function renderDeriva(c) {

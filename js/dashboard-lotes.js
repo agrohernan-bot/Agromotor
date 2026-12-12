@@ -1342,7 +1342,7 @@
     sec.modulos.forEach(function (m) {
       if (secKey === 'monitoreo' && m.mod === 'fen-seg') return;
       var st = _estadoModuloCard(m.mod);
-      html += '<div class="dl-modulo-card' + (st ? ' has-status is-' + st.tone : '') + '" onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
+      html += '<div class="dl-modulo-card' + (st ? ' has-status is-' + st.tone : '') + '" id="dl-mod-card-' + esc(m.mod) + '" onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
       html +=   '<div class="dl-mod-emoji">' + m.emoji + '</div>';
       html +=   '<div class="dl-mod-cuerpo">';
       html +=     '<div class="dl-mod-titulo">' + m.titulo + '</div>';
@@ -1936,7 +1936,7 @@
     var _pvCol = _pvCls === 'alto' ? '#E07A5F' : _pvCls === 'medio' ? '#D6A84A' : '#6DBF82';
     var _pvLbl = _pvSan ? _pvSan.label : (climaHumedo || climaCalido ? 'Revisar ventana' : 'Sin alerta fuerte');
     var _pvDet = _pvSan
-      ? ('Viento ' + (isFinite(_pvSan.vientoKmh) ? Math.round(_pvSan.vientoKmh) + ' km/h' : '—') + ' · HR ' + (isFinite(_pvSan.hrPct) ? Math.round(_pvSan.hrPct) + '%' : '—') + (isFinite(_pvSan.deltaT) ? (' · ΔT ' + _pvSan.deltaT + '°C') : ''))
+      ? ('Viento ' + (isFinite(_pvSan.vientoKmh) ? Math.round(_pvSan.vientoKmh) + ' km/h' : '—') + (isFinite(_pvSan.rafagasKmh) && _pvSan.rafagasKmh > 20 ? (' · Ráfagas ' + Math.round(_pvSan.rafagasKmh) + ' km/h') : '') + ' · HR ' + (isFinite(_pvSan.hrPct) ? Math.round(_pvSan.hrPct) + '%' : '—') + (isFinite(_pvSan.deltaT) ? (' · ΔT ' + _pvSan.deltaT + '°C') : ''))
       : 'Ventana climática, deriva, agua y registro del lote';
 
     var html = '<div class="dlw-panel dlw-san-panel" id="dl-sanidad-' + loteId + '">';
@@ -2607,7 +2607,7 @@
       }
       var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat.toFixed(4) +
                 '&longitude=' + coords.lng.toFixed(4) +
-                '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
+                '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
                 '&daily=precipitation_probability_max,et0_fao_evapotranspiration' +
                 '&forecast_days=1&timezone=auto';
       window.amOpenMeteo.fetchJson(url, { endpoint:'forecast' })
@@ -2620,21 +2620,27 @@
             ? data.daily.et0_fao_evapotranspiration[0] : null;
           var hrNow = data.current ? data.current.relative_humidity_2m : null;
           var windNow = data.current ? data.current.wind_speed_10m : null;
+          var gustNow = data.current ? data.current.wind_gusts_10m : null;
           var deltaT = null;
           if (isFinite(temp) && isFinite(hrNow)) {
             var tw = temp * Math.atan(0.151977 * Math.sqrt(hrNow + 8.313659)) + Math.atan(temp + hrNow) - Math.atan(hrNow - 1.676331) + 0.00391838 * Math.pow(hrNow, 1.5) * Math.atan(0.023101 * hrNow) - 4.686035;
             deltaT = Math.round((temp - tw) * 10) / 10;
           }
           var pulvEstado = 'apto', pulvLabel = 'Apto pulverizar';
-          if ((isFinite(windNow) && windNow > 20) || (isFinite(deltaT) && deltaT > 10) || (isFinite(prob) && prob >= 65)) {
-            pulvEstado = 'no_apto'; pulvLabel = isFinite(windNow) && windNow > 20 ? ('Viento ' + Math.round(windNow) + ' km/h') : (isFinite(deltaT) && deltaT > 10 ? ('ΔT ' + deltaT + '°C alto') : 'Riesgo lluvia');
-          } else if ((isFinite(windNow) && (windNow > 15 || windNow < 3)) || (isFinite(deltaT) && (deltaT > 8 || deltaT < 2)) || (isFinite(prob) && prob >= 40)) {
+          if ((isFinite(gustNow) && gustNow > 30) || (isFinite(windNow) && windNow > 25) || (isFinite(deltaT) && deltaT > 10) || (isFinite(hrNow) && hrNow < 40) || (isFinite(prob) && prob >= 65)) {
+            pulvEstado = 'no_apto';
+            pulvLabel = (isFinite(gustNow) && gustNow > 30) ? ('No apto · Ráfagas ' + Math.round(gustNow) + ' km/h')
+                      : (isFinite(windNow) && windNow > 25) ? ('No apto · Viento ' + Math.round(windNow) + ' km/h')
+                      : (isFinite(deltaT) && deltaT > 10) ? ('No apto · ΔT ' + deltaT + '°C')
+                      : (isFinite(hrNow) && hrNow < 40) ? ('No apto · HR ' + Math.round(hrNow) + '%')
+                      : 'No apto · Lluvia';
+          } else if ((isFinite(gustNow) && gustNow > 20) || (isFinite(windNow) && (windNow > 15 || windNow < 3)) || (isFinite(deltaT) && (deltaT > 8 || deltaT < 2)) || (isFinite(hrNow) && hrNow < 55) || (isFinite(prob) && prob >= 40)) {
             pulvEstado = 'precaucion'; pulvLabel = 'Precaución pulverizar';
           }
-          var result = { temp: temp, prob: prob, et0: et0, hr: hrNow, wind: windNow, deltaT: deltaT, pulvEstado: pulvEstado, pulvLabel: pulvLabel, current: data.current || {} };
+          var result = { temp: temp, prob: prob, et0: et0, hr: hrNow, wind: windNow, gusts: gustNow, deltaT: deltaT, pulvEstado: pulvEstado, pulvLabel: pulvLabel, current: data.current || {} };
           _climaCache[cKey] = result;
           var el2 = document.getElementById('dl-clima-' + lote.id);
-          lote._climaPulvLive = { estado: result.pulvEstado, label: result.pulvLabel, vientoKmh: result.wind, hrPct: result.hr, deltaT: result.deltaT, temp: result.temp, probLluvia: result.prob, ts: Date.now() };
+          lote._climaPulvLive = { estado: result.pulvEstado, label: result.pulvLabel, vientoKmh: result.wind, rafagasKmh: result.gusts, hrPct: result.hr, deltaT: result.deltaT, temp: result.temp, probLluvia: result.prob, ts: Date.now() };
           if (el2) _renderClimaInCard(el2, result);
           _renderHumedadInCard(lote, result);
           Promise.all([_fetchHydricAutomation(lote.id), _fetchOpenMeteoSoilClass(coords)]).then(function(pair) {
@@ -2693,7 +2699,7 @@
     try {
       var [omData, nasaProps, ensoResult, hydricAuto, omSoilCls] = await Promise.all([
         window.amOpenMeteo.fetchJson('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
-          '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,soil_temperature_0cm,' +
+          '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,soil_temperature_0cm,' +
           'soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm' +
           '&hourly=soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm,' +
           'et0_fao_evapotranspiration,precipitation,precipitation_probability' +
@@ -2753,26 +2759,47 @@
     var pLluvia = (day.precipitation_probability_max && day.precipitation_probability_max[0] != null)
       ? day.precipitation_probability_max[0] + '%' : '—';
 
-    // Sincronizar clima actual de Pulverización con este mismo snapshot Open-Meteo (evita 11 vs 14 km/h)
+    // Sincronizar clima actual de Pulverización con este mismo snapshot Open-Meteo (incluyendo ráfagas wind_gusts_10m)
     if (loteHum && cur.temperature_2m != null && cur.relative_humidity_2m != null && cur.wind_speed_10m != null) {
       var _tC = Number(cur.temperature_2m), _hrC = Number(cur.relative_humidity_2m), _vC = Number(cur.wind_speed_10m);
+      var _gC = cur.wind_gusts_10m != null ? Number(cur.wind_gusts_10m) : NaN;
       var _dT = Math.round(((100 - _hrC) / 5) * 0.45 * 10) / 10;
       if (_tC > 0 && _hrC > 0) {
         var _tw = _tC * Math.atan(0.151977 * Math.sqrt(_hrC + 8.313659)) + Math.atan(_tC + _hrC) - Math.atan(_hrC - 1.676331) + 0.00391838 * Math.pow(_hrC, 1.5) * Math.atan(0.023101 * _hrC) - 4.686035;
         _dT = Math.max(0, Math.round((_tC - _tw) * 10) / 10);
       }
-      var _estP = (_vC > 20 || _dT > 10 || _hrC < 35) ? 'no_apto'
-                : (_vC > 15 || _vC < 3 || _dT > 8 || _dT < 2 || _hrC < 45) ? 'precaucion'
+      var _estP = ((isFinite(_gC) && _gC > 30) || _vC > 25 || _dT > 10 || _hrC < 40) ? 'no_apto'
+                : ((isFinite(_gC) && _gC > 20) || _vC > 15 || _vC < 3 || _dT > 8 || _dT < 2 || _hrC < 55) ? 'precaucion'
                 : 'apto';
+      var _lblP = _estP === 'apto'
+        ? 'Apto pulverizar'
+        : (_estP === 'no_apto'
+          ? ((isFinite(_gC) && _gC > 30) ? ('No apto · Ráfagas ' + Math.round(_gC) + ' km/h') : 'No apto pulverizar')
+          : 'Precaución pulverizar');
       loteHum._climaPulvLive = {
         estado: _estP,
-        label: _estP === 'apto' ? 'Apto pulverizar' : (_estP === 'precaucion' ? 'Precaución deriva/evap.' : 'No apto pulverizar'),
+        label: _lblP,
         vientoKmh: _vC,
+        rafagasKmh: isFinite(_gC) ? _gC : null,
         hrPct: _hrC,
         temp: _tC,
         deltaT: _dT,
         ts: Date.now()
       };
+      // Sincronizar también el pill vivo de la tarjeta "Ventanas de pulverización" en Monitoreo
+      var pvCardEl = document.getElementById('dl-mod-card-pulverizacion');
+      if (pvCardEl) {
+        var pvIcoL = _estP === 'apto' ? '🟢 ' : _estP === 'precaucion' ? '🟡 ' : '🔴 ';
+        var pvToneL = _estP === 'apto' ? 'ok' : 'warn';
+        var pvBadge = pvCardEl.querySelector('.dl-mod-status');
+        var pvTxtL = pvIcoL + _lblP + (isFinite(_vC) && _lblP.indexOf('km/h') < 0 ? (' · ' + Math.round(_vC) + ' km/h') : '');
+        pvCardEl.classList.remove('is-ok', 'is-warn', 'is-info');
+        pvCardEl.classList.add('has-status', 'is-' + pvToneL);
+        if (pvBadge) {
+          pvBadge.className = 'dl-mod-status is-' + pvToneL;
+          pvBadge.textContent = pvTxtL;
+        }
+      }
     }
 
     // Hidratar la columna derecha de "Estado actual del lote" con clima en vivo compacto

@@ -2929,3 +2929,33 @@ test('Monitoreo Dashboard v2 (v268): modo Pre-siembra real, Guardia 3 col sin Co
   const rpSrc = fs.readFileSync(path.join(ROOT, 'js/rendimiento-predictor.js'), 'utf8');
   assert.ok(rpSrc.includes('Objetivo '), 'Proyeccion de rendimiento compacta debe mostrar objetivo del lote');
 });
+
+test('Pulverizacion v2 (v269): timeline 48h destrabado sin hidden, Delta T, rafagas unificadas y proxima ventana apta', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('class="card gap-top hidden" id="pulv-ventana-card"'), '#pulv-ventana-card no debe tener clase hidden permanente');
+  assert.ok(htmlSrc.includes('id="pulv-next-window"') && htmlSrc.includes('Próximas 48 hs'), 'Condiciones debe incluir banner de proxima ventana y timeline 48 hs');
+
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.ok(dlSrc.includes('wind_gusts_10m') && dlSrc.includes('dl-mod-card-pulverizacion'), 'Monitoreo/Hub deben incluir wind_gusts_10m y sincronizar el pill de Pulverizacion');
+
+  const pulvSrc = fs.readFileSync(path.join(ROOT, 'js/pulverizacion.js'), 'utf8');
+  assert.ok(pulvSrc.includes('forecast_days=3') && pulvSrc.includes('Delta T (ΔT)') && pulvSrc.includes('pulvCompartirVentanaWA'), 'Pulverizacion debe evaluar 48 hs, mostrar Delta T y compartir ventana por WA');
+
+  // Extraer y probar pulvCalcDeltaTVal + pulvEvaluarHoraVentana en sandbox limpio
+  const fnStart = pulvSrc.indexOf('function pulvCalcDeltaTVal(');
+  const fnEnd = pulvSrc.indexOf('window.pulvEvaluarHoraVentana = pulvEvaluarHoraVentana;') + 'window.pulvEvaluarHoraVentana = pulvEvaluarHoraVentana;'.length;
+  const pCtx = { Math, Number, isFinite, window: null };
+  pCtx.window = pCtx;
+  vm.createContext(pCtx);
+  vm.runInContext(pulvSrc.slice(fnStart, fnEnd), pCtx);
+
+  const evOk = pCtx.pulvEvaluarHoraVentana({ viento: 10, rafagas: 14, temp: 22, hr: 65, pp: 5, ppMm: 0, hora: 10, rocio: 15 });
+  assert.equal(evOk.cls, 'apto');
+  assert.ok(evOk.dt >= 2 && evOk.dt <= 8, 'Delta T debe estar en rango optimo 2-8C');
+
+  const evGust = pCtx.pulvEvaluarHoraVentana({ viento: 15, rafagas: 33.8, temp: 24.7, hr: 65, pp: 2, ppMm: 0, hora: 11, rocio: 17.6 });
+  assert.equal(evGust.cls, 'no-apto', 'Rafagas 33.8 km/h deben marcar no-apto');
+
+  const evDtAlto = pCtx.pulvEvaluarHoraVentana({ viento: 10, rafagas: 14, temp: 31, hr: 25, pp: 0, ppMm: 0, hora: 15, rocio: 8 });
+  assert.equal(evDtAlto.cls, 'no-apto', 'Delta T > 10C / HR < 40% debe marcar no-apto');
+});

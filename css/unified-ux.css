@@ -1281,6 +1281,158 @@ select {
 @media (max-width: 900px) {
   .dlw-san-grid { grid-template-columns: 1fr !important; }
 }
+
+/* ── Ventana de Pulverización v2 — 4x2 Grid, 48h Timeline & Dark Executive Tabs (v269) ── */
+#mod-pulverizacion .pulv-kicker {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(237, 224, 196, .58);
+  margin-bottom: .3rem;
+}
+#mod-pulverizacion .pulv-desc-sub {
+  font-size: .84rem;
+  color: rgba(237, 224, 196, .78);
+  margin-top: .3rem;
+  max-width: 540px;
+  line-height: 1.5;
+}
+#mod-pulverizacion .meteo-grd {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 1px !important;
+}
+@media (max-width: 780px) {
+  #mod-pulverizacion .meteo-grd { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+.pulv-next-win {
+  margin-top: .95rem;
+  padding: .9rem 1.1rem;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
+  flex-wrap: wrap;
+  border: 1px solid rgba(109, 191, 130, .35);
+  background: linear-gradient(135deg, rgba(24, 62, 38, .92), rgba(12, 31, 20, .96));
+}
+.pulv-next-win.is-warn {
+  border-color: rgba(232, 184, 75, .42);
+  background: linear-gradient(135deg, rgba(66, 48, 16, .88), rgba(22, 26, 16, .96));
+}
+.pulv-next-win.is-bad {
+  border-color: rgba(224, 90, 66, .45);
+  background: linear-gradient(135deg, rgba(68, 22, 18, .9), rgba(24, 16, 14, .96));
+}
+.pulv-nw-info { flex: 1 1 280px; }
+.pulv-nw-title { font-size: .92rem; font-weight: 800; color: #F5F0E6; line-height: 1.3; }
+.pulv-nw-sub { font-size: .74rem; color: rgba(237, 224, 196, .74); margin-top: .22rem; line-height: 1.4; }
+.pulv-nw-actions { display: flex; gap: .48rem; flex-wrap: wrap; flex-shrink: 0; }
+
+#mod-pulverizacion .pulv-vent-fecha {
+  margin-left: auto;
+  font-size: .74rem;
+  font-weight: 600;
+  color: rgba(237, 224, 196, .66);
+  text-transform: capitalize;
+}
+#mod-pulverizacion .tl-wrap {
+  overflow-x: auto;
+  padding-bottom: .35rem;
+}
+#mod-pulverizacion .tl {
+  display: flex;
+  gap: .38rem;
+  min-width: max-content;
+}
+#mod-pulverizacion .hour-block {
+  min-width: 68px;
+  padding: .48rem .42rem;
+  border-radius: 10px;
+  text-align: center;
+  border: 1px solid rgba(237, 224, 196, .12);
+  background: rgba(255, 255, 255, .04);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .16rem;
+}
+#mod-pulverizacion .hour-block.apto    { background: rgba(46, 152, 86, .18); border-color: rgba(109, 191, 130, .4); }
+#mod-pulverizacion .hour-block.parcial { background: rgba(212, 152, 42, .18); border-color: rgba(232, 184, 75, .42); }
+#mod-pulverizacion .hour-block.no-apto { background: rgba(214, 78, 52, .2);   border-color: rgba(238, 114, 88, .44); }
+#mod-pulverizacion .hour-now {
+  font-size: .54rem;
+  font-weight: 800;
+  background: #6DBF82;
+  color: #09180f;
+  padding: .08rem .35rem;
+  border-radius: 999px;
+  letter-spacing: .04em;
+}
+#mod-pulverizacion .hour-day-tag {
+  font-size: .54rem;
+  font-weight: 800;
+  background: rgba(79, 195, 247, .22);
+  color: #A8DBFC;
+  padding: .08rem .35rem;
+  border-radius: 999px;
+}
+#mod-pulverizacion .hour-label { font-size: .74rem; font-weight: 800; color: #F5F0E6 !important; }
+#mod-pulverizacion .hour-emoji { font-size: .95rem; line-height: 1.1; }
+#mod-pulverizacion .hour-wind  { font-size: .68rem; font-weight: 700; color: rgba(237, 224, 196, .84) !important; }
+#mod-pulverizacion .hour-sub   { font-size: .61rem; font-weight: 700; color: rgba(237, 224, 196, .66); }
+#mod-pulverizacion .hour-sub.is-bad  { color: #FBA999; }
+#mod-pulverizacion .hour-sub.is-warn { color: #F7D888; }
+#mod-pulverizacion .hour-sub.is-rain { color: #9CD6FA; }
+
+#mod-pulverizacion .pulv-tl-legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: .75rem;
+  flex-wrap: wrap;
+  font-size: .73rem;
+  color: rgba(237, 224, 196, .78);
+}
+#mod-pulverizacion .pulv-leg-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: .35rem;
+  vertical-align: middle;
+}
+#mod-pulverizacion .pulv-leg-dot.is-ok   { background: #52B874; }
+#mod-pulverizacion .pulv-leg-dot.is-warn { background: #E2B34B; }
+#mod-pulverizacion .pulv-leg-dot.is-bad  { background: #DE6850; }
+#mod-pulverizacion .pulv-tl-note {
+  font-size: .72rem;
+  color: rgba(237, 224, 196, .6);
+  margin-top: .5rem;
+}
+
+/* Contraste Dark Executive para pestañas Calidad de Agua, HRAC, Registro y Deriva */
+#mod-pulverizacion :is(.agua-med, .hrac-modal) {
+  color: #F5F0E6 !important;
+}
+#mod-pulverizacion :is(.agua-med, .hrac-modal) [style*="var(--earth)"] {
+  color: #F5F0E6 !important;
+}
+#mod-pulverizacion :is(.agua-med, .hrac-modal, .pulv-panel) [style*="rgba(28,18,8"],
+#mod-pulverizacion :is(.agua-med, .hrac-modal, .pulv-panel) [style*="rgba(74,46,26"] {
+  color: rgba(237, 224, 196, .68) !important;
+}
+#mod-pulverizacion .fuente-btn {
+  background: rgba(255, 255, 255, .05) !important;
+  border: 1px solid rgba(237, 224, 196, .16) !important;
+  color: #EDE0C4 !important;
+}
+#mod-pulverizacion .fuente-btn.active {
+  background: rgba(109, 191, 130, .22) !important;
+  border-color: #6DBF82 !important;
+  color: #FFFFFF !important;
+}
 .dl-cli-report-bar {
   display: flex;
   align-items: center;

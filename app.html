@@ -2241,9 +2241,9 @@
       <div id="pulv-sem-content" style="display:none">
         <div class="sem-top">
           <div>
-            <div style="font-size:.7rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(28,18,8,.38);margin-bottom:.3rem">Estado de aplicación</div>
+            <div class="pulv-kicker">Estado de aplicación</div>
             <div style="font-family:'DM Serif Display',serif;font-size:1.8rem;line-height:1.1" id="pulv-estado-txt">—</div>
-            <div style="font-size:.84rem;color:rgba(28,18,8,.58);margin-top:.3rem;max-width:480px;line-height:1.5" id="pulv-desc-txt"></div>
+            <div class="pulv-desc-sub" id="pulv-desc-txt"></div>
           </div>
           <div class="sem-badge" id="pulv-badge">
             <span id="pulv-emoji" style="font-size:2rem">—</span>
@@ -2255,18 +2255,21 @@
       </div>
     </div>
 
-    <!-- Ventana horaria -->
-    <div class="card gap-top hidden" id="pulv-ventana-card">
-      <div class="card-title">📅 Ventana de aplicación — Próximas 24 hs
-        <span style="margin-left:auto;font-size:.7rem;font-weight:400;color:rgba(74,46,26,.4)" id="pulv-ventana-fecha"></span>
+    <!-- Próxima ventana apta (48 hs) -->
+    <div id="pulv-next-window" class="pulv-next-win" style="display:none"></div>
+
+    <!-- Ventana horaria 48 hs -->
+    <div class="card gap-top" id="pulv-ventana-card" style="display:none">
+      <div class="card-title">📅 Ventana de aplicación — Próximas 48 hs
+        <span class="pulv-vent-fecha" id="pulv-ventana-fecha"></span>
       </div>
       <div class="tl-wrap"><div class="tl" id="pulv-timeline"></div></div>
-      <div style="display:flex;gap:1rem;margin-top:.8rem;flex-wrap:wrap;font-size:.74rem">
-        <span><span style="display:inline-block;width:12px;height:12px;background:rgba(42,122,74,.5);border-radius:3px;margin-right:.3rem"></span>Apto</span>
-        <span><span style="display:inline-block;width:12px;height:12px;background:rgba(184,122,32,.5);border-radius:3px;margin-right:.3rem"></span>Precaución</span>
-        <span><span style="display:inline-block;width:12px;height:12px;background:rgba(192,57,43,.4);border-radius:3px;margin-right:.3rem"></span>No apto</span>
+      <div class="pulv-tl-legend">
+        <span><i class="pulv-leg-dot is-ok"></i>Apto (viento, ráfagas y ΔT OK)</span>
+        <span><i class="pulv-leg-dot is-warn"></i>Precaución (evaluar boquilla antideriva)</span>
+        <span><i class="pulv-leg-dot is-bad"></i>No apto (ráfagas &gt;30, viento &gt;25, ΔT &gt;10 o lluvia)</span>
       </div>
-      <div style="font-size:.73rem;color:rgba(74,46,26,.45);margin-top:.6rem">⚠️ Los bloques nocturnos (20-7 hs) pueden presentar riesgo de inversión térmica.</div>
+      <div class="pulv-tl-note">⚠️ Los bloques nocturnos (20–07 hs) con baja diferencia T° − rocío o viento &lt;3 km/h pueden presentar inversión térmica.</div>
     </div>
   </div>
 
@@ -5576,7 +5579,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=267"></script>
+<script src="js/config.js?v=268"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
