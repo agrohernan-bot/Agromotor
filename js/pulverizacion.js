@@ -683,25 +683,36 @@ function renderDeriva(c) {
   const hr = Number(c.relative_humidity_2m) || 60;
   const dt = pulvCalcDeltaTVal(temp, hr);
 
-  // Índice de riesgo 0–100 (incluye ráfagas y ΔT)
+  // Índice de riesgo 0–100 (coherente con semáforo: ráfagas >30 o viento >25 siempre ALTO >=75%)
   let idx = 0;
   idx += Math.min(viento / 25 * 45, 45);
-  idx += Math.min(Math.max(0, rafagas - 15) / 25 * 25, 25);
-  idx += Math.max(0, (45 - hr) / 45 * 15);
-  idx += Math.max(0, (temp - 22) / 14 * 15);
+  idx += Math.min(Math.max(0, rafagas - 12) / 22 * 35, 35);
+  idx += Math.max(0, (45 - hr) / 45 * 12);
+  idx += Math.max(0, (temp - 22) / 14 * 12);
+  if (rafagas > 30 || viento > 25) idx = Math.max(idx, 75 + Math.min(23, Math.round((Math.max(rafagas - 30, viento - 25)) * 1.4)));
   idx = Math.min(Math.round(idx), 100);
 
-  // Aguja: -90 = izq (bajo), 0 = centro (medio), 90 = der (alto)
+  // Aguja SVG: -90 = izq (bajo 0%), 0 = centro (50%), +90 = der (alto 100%)
   const deg = (idx / 100 * 180) - 90;
   const needle = pulvEl('deriva-needle');
-  if (needle) needle.style.setProperty('--needle-deg', deg + 'deg');
-  if (pulvEl('deriva-val')) pulvEl('deriva-val').textContent = idx + '%';
+  if (needle) {
+    if (typeof needle.setAttribute === 'function') needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 120 120)`);
+    if (needle.style) needle.style.setProperty('--needle-deg', deg + 'deg');
+  }
 
-  let label, cls;
-  if (idx < 35) { label = 'Riesgo BAJO de deriva'; cls = 'bajo'; }
-  else if (idx < 65) { label = 'Riesgo MEDIO de deriva'; cls = 'medio'; }
-  else { label = 'Riesgo ALTO de deriva'; cls = 'alto'; }
-  if (pulvEl('deriva-label')) pulvEl('deriva-label').textContent = label;
+  let label, cls, colVal;
+  if (idx < 35)      { label = 'Riesgo BAJO de deriva';  cls = 'bajo';  colVal = '#7EE09B'; }
+  else if (idx < 65) { label = 'Riesgo MEDIO de deriva'; cls = 'medio'; colVal = '#F5D27E'; }
+  else               { label = 'Riesgo ALTO de deriva';  cls = 'alto';  colVal = '#F59886'; }
+
+  if (pulvEl('deriva-val')) {
+    pulvEl('deriva-val').textContent = idx + '%';
+    if (pulvEl('deriva-val').style) pulvEl('deriva-val').style.color = colVal;
+  }
+  if (pulvEl('deriva-label')) {
+    pulvEl('deriva-label').textContent = label;
+    if (pulvEl('deriva-label').style) pulvEl('deriva-label').style.color = colVal;
+  }
 
   ['bajo','medio','alto'].forEach(k => {
     const el = document.getElementById('dc-' + k);
@@ -730,6 +741,24 @@ function renderDeriva(c) {
       <div class="pulv-der-nota">
         <strong>Nota agronómica INTA:</strong> Con ráfagas &gt; 20 km/h o viento &gt; 15 km/h usar boquillas de inducción de aire (gota gruesa/muy gruesa, presión 2.5–3 bar) y bajar botalón a 50 cm sobre el objetivo.
       </div>`;
+  }
+
+  // Tabla rápida de buffers vigentes hoy en la columna derecha (Abanico estándar vs. Antideriva AI)
+  const bufRef = document.getElementById('pd-buffer-ref');
+  if (bufRef) {
+    const vEf = Math.max(viento, rafagas * 0.75);
+    const fV = 1 + (vEf / 25);
+    const rows = [
+      { n: '🌱 Soja en floración', b: 20 },
+      { n: '💧 Cuerpo de agua', b: 30 },
+      { n: '🥬 Hortalizas / sensibles', b: 50 },
+      { n: '🏘️ Zona urbana / viviendas', b: 75 },
+      { n: '🐝 Apiario / apicultura', b: 100 }
+    ];
+    bufRef.innerHTML = '<div class="pulv-buf-ref-ttl">📏 Referencia de buffers con el clima actual (' + Math.round(viento) + ' km/h · R ' + Math.round(rafagas) + ')</div>' +
+      '<table class="pulv-buf-ref-tbl"><thead><tr><th>Lindero</th><th class="mn">Estándar</th><th class="mn">Antideriva AI</th></tr></thead><tbody>' +
+      rows.map(r => '<tr><td>' + r.n + '</td><td class="mn" style="color:#F59886">' + Math.round(r.b * fV) + ' m</td><td class="mn" style="color:#7EE09B;font-weight:800">' + Math.round(r.b * 0.6 * fV) + ' m</td></tr>').join('') +
+      '</tbody></table>';
   }
 }
 

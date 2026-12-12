@@ -2396,11 +2396,22 @@
     <div class="two-col">
       <div class="panel-card">
         <div class="card-hdr"><div><div class="card-ttl">Índice de Riesgo Actual</div><div class="card-sub">Pasquill-Gifford simplificado · datos meteo en tiempo real</div></div></div>
-        <div class="deriva-gauge-wrap">
-          <div class="gauge-arc"><div class="gauge-bg"></div><div class="gauge-inner"></div></div>
-          <div class="gauge-needle" id="pulv-derive-needle" style="--needle-deg:-90deg"></div>
-          <div class="gauge-val" id="pulv-deriva-val">—</div>
-          <div class="gauge-lbl" id="pulv-deriva-lbl">Cargá coordenadas para datos reales</div>
+        <div class="deriva-gauge-svg-wrap">
+          <svg viewBox="0 0 240 138" class="pulv-gauge-svg" aria-label="Medidor de riesgo de deriva">
+            <path d="M 24 120 A 96 96 0 0 1 216 120" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="18" stroke-linecap="round"/>
+            <path d="M 24 120 A 96 96 0 0 1 76 34"  fill="none" stroke="#4EC97E" stroke-width="18" stroke-linecap="round"/>
+            <path d="M 80 32 A 96 96 0 0 1 160 32"  fill="none" stroke="#E8B84B" stroke-width="18"/>
+            <path d="M 164 34 A 96 96 0 0 1 216 120" fill="none" stroke="#E06342" stroke-width="18" stroke-linecap="round"/>
+            <g id="pulv-derive-needle" transform="rotate(-90 120 120)">
+              <line x1="120" y1="120" x2="120" y2="34" stroke="#F5F0E6" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="120" cy="120" r="7" fill="#F5F0E6" stroke="#0d2116" stroke-width="2.5"/>
+            </g>
+            <text x="20" y="135" fill="rgba(237,224,196,.55)" font-size="9" font-weight="700">BAJO</text>
+            <text x="120" y="18" text-anchor="middle" fill="rgba(237,224,196,.55)" font-size="9" font-weight="700">MEDIO</text>
+            <text x="220" y="135" text-anchor="end" fill="rgba(237,224,196,.55)" font-size="9" font-weight="700">ALTO</text>
+          </svg>
+          <div class="pulv-gauge-val" id="pulv-deriva-val">—</div>
+          <div class="pulv-gauge-lbl" id="pulv-deriva-lbl">Cargá coordenadas para datos reales</div>
         </div>
         <div class="drift-fctrs" id="pulv-deriva-fctrs"></div>
       </div>
@@ -2434,6 +2445,7 @@
             </div>
             <div class="pulv-buf-nota" id="pd-buffer-nota"></div>
           </div>
+          <div id="pd-buffer-ref" class="pulv-buf-ref"></div>
           <div class="pulv-tl-note" style="margin-top:1rem;line-height:1.5">
             📋 Buffer calculado según tipo de lindero, boquilla y viento/ráfagas actuales. Verificar legislación provincial vigente y restricciones del marbete.
           </div>
@@ -5602,7 +5614,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=270"></script>
+<script src="js/config.js?v=271"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -1533,9 +1533,75 @@ select {
 }
 .pulv-der-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: .7rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .65rem;
 }
+#mod-pulverizacion .drift-fctrs {
+  display: block !important;
+  padding: 0 1.15rem 1.15rem !important;
+}
+.deriva-gauge-svg-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: .65rem 1rem .95rem;
+}
+.pulv-gauge-svg {
+  width: 230px;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+#pulv-derive-needle {
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1);
+}
+.pulv-gauge-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #F5F0E6;
+  line-height: 1.1;
+  margin-top: -.15rem;
+}
+.pulv-gauge-lbl {
+  font-size: .8rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .78);
+  margin-top: .22rem;
+}
+.pulv-buf-ref {
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid rgba(237, 224, 196, .1);
+}
+.pulv-buf-ref-ttl {
+  font-size: .66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: rgba(237, 224, 196, .58);
+  margin-bottom: .5rem;
+}
+.pulv-buf-ref-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .75rem;
+}
+.pulv-buf-ref-tbl th {
+  text-align: left;
+  padding: .35rem .5rem;
+  color: #A8E6BB;
+  font-size: .66rem;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(109, 191, 130, .24);
+}
+.pulv-buf-ref-tbl td {
+  padding: .42rem .5rem;
+  color: #EDE0C4;
+  border-bottom: 1px solid rgba(237, 224, 196, .08);
+}
+.pulv-buf-ref-tbl tr:last-child td { border-bottom: none; }
+.pulv-buf-ref-tbl td.mn, .pulv-buf-ref-tbl th.mn { text-align: right; font-family: 'DM Mono', monospace; }
 .pulv-der-card {
   padding: .78rem .88rem;
   background: rgba(255, 255, 255, .04);
