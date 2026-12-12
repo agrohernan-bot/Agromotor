@@ -677,53 +677,60 @@ window.pulvIrACaldo = function () {
 // ─── DERIVA ───────────────────────────────────────────────
 function renderDeriva(c) {
   if (!c) return;
-  const viento = c.wind_speed_10m;
-  const temp = c.temperature_2m;
-  const hr = c.relative_humidity_2m;
+  const viento = Number(c.wind_speed_10m) || 0;
+  const rafagas = c.wind_gusts_10m != null ? Number(c.wind_gusts_10m) : viento;
+  const temp = Number(c.temperature_2m) || 20;
+  const hr = Number(c.relative_humidity_2m) || 60;
+  const dt = pulvCalcDeltaTVal(temp, hr);
 
-  // Índice de riesgo 0–100
+  // Índice de riesgo 0–100 (incluye ráfagas y ΔT)
   let idx = 0;
-  idx += Math.min(viento / 30 * 60, 60);   // viento aporta hasta 60 pts
-  idx += Math.max(0, (35 - hr) / 35 * 20); // HR baja aporta hasta 20 pts
-  idx += Math.max(0, (temp - 20) / 15 * 20); // temp alta hasta 20 pts
+  idx += Math.min(viento / 25 * 45, 45);
+  idx += Math.min(Math.max(0, rafagas - 15) / 25 * 25, 25);
+  idx += Math.max(0, (45 - hr) / 45 * 15);
+  idx += Math.max(0, (temp - 22) / 14 * 15);
   idx = Math.min(Math.round(idx), 100);
 
   // Aguja: -90 = izq (bajo), 0 = centro (medio), 90 = der (alto)
   const deg = (idx / 100 * 180) - 90;
-  pulvEl('deriva-needle').style.setProperty('--needle-deg', deg + 'deg');
-  pulvEl('deriva-val').textContent = idx + '%';
+  const needle = pulvEl('deriva-needle');
+  if (needle) needle.style.setProperty('--needle-deg', deg + 'deg');
+  if (pulvEl('deriva-val')) pulvEl('deriva-val').textContent = idx + '%';
 
   let label, cls;
   if (idx < 35) { label = 'Riesgo BAJO de deriva'; cls = 'bajo'; }
   else if (idx < 65) { label = 'Riesgo MEDIO de deriva'; cls = 'medio'; }
   else { label = 'Riesgo ALTO de deriva'; cls = 'alto'; }
-  pulvEl('deriva-label').textContent = label;
+  if (pulvEl('deriva-label')) pulvEl('deriva-label').textContent = label;
 
-  ['bajo','medio','alto'].forEach(c => {
-    const el = document.getElementById('dc-' + c);
+  ['bajo','medio','alto'].forEach(k => {
+    const el = document.getElementById('dc-' + k);
     if (el) el.classList.remove('active', 'bajo', 'medio', 'alto');
   });
   if (document.getElementById('dc-' + cls)) document.getElementById('dc-' + cls).classList.add('active', cls);
 
-  // Factores detallados
   const factores = pulvEl('deriva-factores');
-  factores.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem">
-      ${[
-        { lbl:'Velocidad de viento', val: viento.toFixed(1)+' km/h', peso: viento > 25 ? 'warn' : viento > 15 ? 'caution' : 'ok', tip: 'Determinante principal de deriva' },
-        { lbl:'Temperatura', val: temp.toFixed(1)+'°C', peso: temp>32?'warn':temp>28?'caution':'ok', tip: 'Afecta volatilización' },
-        { lbl:'Humedad relativa', val: hr+'%', peso: hr<40?'warn':hr<55?'caution':'ok', tip: 'Determina evaporación de gotas' },
-        { lbl:'Estabilidad atmosférica', val: (new Date().getHours()>=20||new Date().getHours()<=7)?'Nocturna ⚠':'Diurna ✓', peso: (new Date().getHours()>=20||new Date().getHours()<=7)?'caution':'ok', tip: 'Inversión térmica nocturna' },
-      ].map(f => `
-        <div style="padding:1rem;background:rgba(28,18,8,.04);border-radius:12px;border:1px solid var(--border)">
-          <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:rgba(28,18,8,.4);margin-bottom:.3rem">${f.lbl}</div>
-          <div style="font-family:'DM Mono',monospace;font-size:1.3rem;color:var(--${f.peso==='warn'?'warn':f.peso==='caution'?'caution':'ok'})">${f.val}</div>
-          <div style="font-size:.7rem;color:rgba(28,18,8,.45);margin-top:.2rem">${f.tip}</div>
-        </div>`).join('')}
-    </div>
-    <div style="margin-top:1rem;padding:.9rem 1.1rem;background:rgba(58,122,184,.06);border-radius:10px;border:1px solid rgba(58,122,184,.15);font-size:.8rem;color:rgba(28,18,8,.65);line-height:1.6">
-      <strong>Nota agronómica INTA:</strong> El riesgo de deriva depende principalmente de la velocidad y turbulencia del viento, el tipo de boquilla, el volumen de aplicación y el tamaño de gota. Las condiciones de inversión térmica nocturna pueden transportar gotas pequeñas varios kilómetros.
-    </div>`;
+  if (factores) {
+    const noc = new Date().getHours() >= 20 || new Date().getHours() <= 7;
+    const colMap = { warn: '#F59886', caution: '#F5D27E', ok: '#7EE09B' };
+    factores.innerHTML = `
+      <div class="pulv-der-grid">
+        ${[
+          { lbl:'Viento sostenido', val: viento.toFixed(1)+' km/h', peso: viento > 25 ? 'warn' : viento > 15 ? 'caution' : 'ok', tip: 'Determinante principal de deriva' },
+          { lbl:'Ráfagas (10 m)', val: rafagas.toFixed(1)+' km/h', peso: rafagas > 30 ? 'warn' : rafagas > 20 ? 'caution' : 'ok', tip: 'Turbulencia y arrastre fuera de blanco' },
+          { lbl:'Delta T (ΔT)', val: dt !== null ? dt.toFixed(1)+'°C' : '—', peso: dt > 10 ? 'warn' : (dt > 8 || dt < 2) ? 'caution' : 'ok', tip: 'Evaporación de gotas (óptimo 2–8°C)' },
+          { lbl:'Estabilidad atmosférica', val: noc ? 'Nocturna ⚠' : 'Diurna ✓', peso: noc ? 'caution' : 'ok', tip: 'Riesgo de inversión térmica nocturna' },
+        ].map(f => `
+          <div class="pulv-der-card">
+            <div class="pulv-der-lbl">${f.lbl}</div>
+            <div class="pulv-der-val" style="color:${colMap[f.peso]}">${f.val}</div>
+            <div class="pulv-der-tip">${f.tip}</div>
+          </div>`).join('')}
+      </div>
+      <div class="pulv-der-nota">
+        <strong>Nota agronómica INTA:</strong> Con ráfagas &gt; 20 km/h o viento &gt; 15 km/h usar boquillas de inducción de aire (gota gruesa/muy gruesa, presión 2.5–3 bar) y bajar botalón a 50 cm sobre el objetivo.
+      </div>`;
+  }
 }
 
 // ─── BUFFER ───────────────────────────────────────────────
@@ -750,13 +757,19 @@ function calcBuffer() {
     forestal: 'Considerar fauna silvestre y polinizadores nativos.'
   };
 
-  const viento = STATE.meteo ? STATE.meteo.wind_speed_10m : 10;
-  const factorViento = 1 + (viento / 25);
+  const viento = STATE.meteo ? Number(STATE.meteo.wind_speed_10m) || 10 : 10;
+  const rafagas = STATE.meteo && STATE.meteo.wind_gusts_10m != null ? Number(STATE.meteo.wind_gusts_10m) : viento;
+  const vientoEf = Math.max(viento, rafagas * 0.75);
+  const factorViento = 1 + (vientoEf / 25);
   const buffer = Math.round(bufferBase[lindero] * factorBoquilla[boquilla] * factorViento);
 
   if (pulvEl('buffer-val')) pulvEl('buffer-val').textContent = buffer;
-  if (pulvEl('buffer-nota')) pulvEl('buffer-nota').textContent = '⚠ ' + notas[lindero];
-  if (pulvEl('buffer-resultado')) pulvEl('buffer-resultado').style.display = 'block';
+  if (pulvEl('buffer-nota')) pulvEl('buffer-nota').textContent = '⚠ ' + notas[lindero] + (rafagas > 25 ? ` (ajustado por ráfagas de ${Math.round(rafagas)} km/h)` : '');
+  const resBox = pulvEl('buffer-resultado');
+  if (resBox) {
+    resBox.classList.remove('hidden');
+    resBox.style.display = 'block';
+  }
 }
 
 // ─── CALCULADORA CALDO ────────────────────────────────────
@@ -989,25 +1002,49 @@ function pulvDosisConcentracionLHa(p, volha) {
   return 0;
 }
 
-function pulvRenderDetalleProductos(productos, ha, volha, autonomia) {
+function pulvRenderDetalleProductos(productos, ha, volha, autonomia, tanque) {
   var body = pulvEl('pc-detalle-body') || document.getElementById('pc-detalle-body');
   if (!body) return;
   if (!productos.length) {
-    body.innerHTML = '<p class="txt-muted">Selecciona productos para calcular cantidades.</p>';
+    body.innerHTML = '<p class="txt-muted">Elegí una receta rápida o seleccioná productos para ver las cantidades por tanque.</p>';
     return;
   }
   if (!ha) {
     body.innerHTML = '<p class="txt-muted">Falta superficie del lote para calcular cantidad total.</p>';
     return;
   }
-  body.innerHTML = '<div class="caldo-detail-list">' + productos.map(function(p) {
-    var c = pulvCantidadProductoCaldo(p, ha, volha, autonomia);
+  var tanqL = Number(tanque) || parseFloat(pulvGetValue('c-tanque')) || 3000;
+  var aguaTotal = Math.round(volha * ha);
+  var cargasLlenas = tanqL > 0 ? Math.floor(aguaTotal / tanqL) : 0;
+  var aguaParcial = Math.max(0, Math.round(aguaTotal - (cargasLlenas * tanqL)));
+  var haParcial = volha > 0 ? Math.round((aguaParcial / volha) * 10) / 10 : 0;
+  var haLleno = volha > 0 ? Math.round((tanqL / volha) * 10) / 10 : autonomia;
+
+  var resumenCargas = '';
+  if (cargasLlenas === 0) {
+    resumenCargas = '💧 1 carga parcial de ' + aguaTotal.toLocaleString('es-AR') + ' L (' + ha + ' ha · ' + Math.round((aguaTotal / tanqL) * 100) + '% del tanque)';
+  } else if (aguaParcial <= 20) {
+    resumenCargas = '💧 ' + cargasLlenas + ' tanque' + (cargasLlenas > 1 ? 's llenos' : ' lleno') + ' de ' + tanqL.toLocaleString('es-AR') + ' L (' + haLleno + ' ha c/u)';
+  } else {
+    resumenCargas = '💧 ' + cargasLlenas + ' tanque' + (cargasLlenas > 1 ? 's llenos' : ' lleno') + ' (' + tanqL.toLocaleString('es-AR') + ' L) + 1 carga final de ' + aguaParcial.toLocaleString('es-AR') + ' L (' + haParcial + ' ha)';
+  }
+
+  body.innerHTML = '<div class="pulv-cargas-banner">' + resumenCargas + '</div><div class="caldo-detail-list">' + productos.map(function(p) {
+    var c = pulvCantidadProductoCaldo(p, ha, volha, haLleno);
+    var cParc = aguaParcial > 20 ? pulvCantidadProductoCaldo(p, haParcial, volha, haParcial) : null;
     var sigla = p.sigla || p.formulacion || 's/sigla';
-    var tanqueTxt = c.tanque ? 'Por tanque: ' + pulvFmtNumero(c.tanque) + ' ' + c.unidad : 'Por tanque: -';
+    var cargaLine = '';
+    if (cargasLlenas === 0) {
+      cargaLine = 'Carga única (' + aguaTotal + ' L): ' + pulvFmtNumero(c.total) + ' ' + c.unidad;
+    } else if (cParc && cParc.total > 0) {
+      cargaLine = 'Tanque lleno: ' + pulvFmtNumero(c.tanque) + ' ' + c.unidad + ' · Última carga: ' + pulvFmtNumero(cParc.total) + ' ' + cParc.unidad;
+    } else {
+      cargaLine = 'Por tanque lleno: ' + pulvFmtNumero(c.tanque) + ' ' + c.unidad;
+    }
     return '<div class="caldo-detail-row">' +
       '<div><div class="caldo-detail-name">' + p.nombre + '</div>' +
-      '<div class="caldo-detail-meta">' + (p.activo || p.grupo || p.tipo || 'producto') + ' - <span class="caldo-chip">' + sigla + '</span> - ' + p.dosis + ' ' + p.unidad + '</div></div>' +
-      '<div class="caldo-qty"><strong>' + pulvFmtNumero(c.total) + ' ' + c.unidad + '</strong><span>' + tanqueTxt + '</span></div>' +
+      '<div class="caldo-detail-meta">' + (p.activo || p.grupo || p.tipo || 'producto') + ' · <span class="caldo-chip">' + sigla + '</span> · ' + p.dosis + ' ' + p.unidad + '</div></div>' +
+      '<div class="caldo-qty"><strong>' + pulvFmtNumero(c.total) + ' ' + c.unidad + '</strong><span>' + cargaLine + '</span></div>' +
     '</div>';
   }).join('') + '</div>';
 }
@@ -1053,18 +1090,89 @@ function pulvRenderMezclaCaldo() {
   var cont = document.getElementById('pc-mix-list');
   if (!cont) return;
   if (!caldoMezclaSeleccionada.length) {
-    cont.innerHTML = '<div class="pulv-mix-empty">Selecciona uno o mas productos. La mezcla se ordena automaticamente por sigla/formulacion.</div>';
+    cont.innerHTML = '<div class="pulv-mix-empty">Elegí una receta rápida arriba o agregá productos. La mezcla se ordena automáticamente por formulación (WALES).</div>';
     return;
   }
   cont.innerHTML = caldoMezclaSeleccionada.map(function(p, idx) {
     var sigla = p.sigla || p.formulacion || 's/sigla';
     return '<div class="pulv-mix-item">' +
       '<div class="pulv-mix-main"><div class="pulv-mix-name">' + (idx + 1) + '. ' + p.nombre + '</div>' +
-      '<div class="pulv-mix-meta">' + (p.activo || p.grupo || p.tipo || 'producto') + ' - <span>' + sigla + '</span> - ' + p.dosis + ' ' + p.unidad + '</div></div>' +
-      '<button type="button" class="mini-btn mini-btn-danger" onclick="pulvQuitarProductoCaldo(' + idx + ')">Quitar</button>' +
+      '<div class="pulv-mix-meta">' + (p.activo || p.grupo || p.tipo || 'producto') + ' · <span>' + sigla + '</span></div></div>' +
+      '<div style="display:flex;align-items:center;gap:.35rem">' +
+      '<input type="number" step="0.01" min="0" class="form-inp pulv-mix-dosis-inp" value="' + p.dosis + '" onchange="window.pulvEditarDosisCaldo(' + idx + ', this.value)" title="Editar dosis">' +
+      '<span style="font-size:.68rem;color:rgba(237,224,196,.72);min-width:34px">' + p.unidad + '</span>' +
+      '<button type="button" class="mini-btn mini-btn-danger" onclick="pulvQuitarProductoCaldo(' + idx + ')">✕</button>' +
+      '</div>' +
     '</div>';
   }).join('');
 }
+
+window.pulvEditarDosisCaldo = function(idx, val) {
+  var n = parseFloat(val);
+  if (!caldoMezclaSeleccionada[idx] || !isFinite(n) || n < 0) return;
+  caldoMezclaSeleccionada[idx].dosis = n;
+  calcCaldo();
+};
+
+const PULV_RECETAS_RAPIDAS = {
+  barbecho: {
+    tipo: 'herbicida',
+    label: 'Barbecho corto / Pre-siembra',
+    items: [
+      { nombre: 'Glifosato 48%', activo: 'Glifosato', tipo: 'herbicida', sigla: 'SL', dosis: 2.5, unidad: 'L/ha', mezcla: 'herbicida_sistemico' },
+      { nombre: '2,4-D Éster / Amina', activo: '2,4-D', tipo: 'herbicida', sigla: 'SL', dosis: 1.0, unidad: 'L/ha', mezcla: 'herbicida_hormonal' },
+      { nombre: 'Coadyuvante Sulfato Amonio + Aceite', activo: 'Corrector + MSO', tipo: 'coadyuvante', sigla: 'SL', dosis: 0.5, unidad: 'L/ha', mezcla: 'coadyuvante' }
+    ]
+  },
+  pre_maiz: {
+    tipo: 'herbicida',
+    label: 'Pre-emergente Maíz',
+    items: [
+      { nombre: 'Atrazina 90% WG', activo: 'Atrazina', tipo: 'herbicida', sigla: 'WG', dosis: 1.5, unidad: 'kg/ha', mezcla: 'herbicida_preemergente' },
+      { nombre: 'S-Metolacloro 96% EC', activo: 'S-Metolacloro', tipo: 'herbicida', sigla: 'EC', dosis: 1.2, unidad: 'L/ha', mezcla: 'herbicida_preemergente' },
+      { nombre: 'Glifosato 48%', activo: 'Glifosato', tipo: 'herbicida', sigla: 'SL', dosis: 2.5, unidad: 'L/ha', mezcla: 'herbicida_sistemico' }
+    ]
+  },
+  pre_soja: {
+    tipo: 'herbicida',
+    label: 'Pre-emergente Soja',
+    items: [
+      { nombre: 'Sulfentrazone 50% SC', activo: 'Sulfentrazone', tipo: 'herbicida', sigla: 'SC', dosis: 0.4, unidad: 'L/ha', mezcla: 'herbicida_preemergente' },
+      { nombre: 'S-Metolacloro 96% EC', activo: 'S-Metolacloro', tipo: 'herbicida', sigla: 'EC', dosis: 1.2, unidad: 'L/ha', mezcla: 'herbicida_preemergente' },
+      { nombre: 'Glifosato 48%', activo: 'Glifosato', tipo: 'herbicida', sigla: 'SL', dosis: 2.5, unidad: 'L/ha', mezcla: 'herbicida_sistemico' }
+    ]
+  },
+  plagas: {
+    tipo: 'insecticida',
+    label: 'Control de Plagas (Orugas / Chinches)',
+    items: [
+      { nombre: 'Clorantraniliprol 20% SC', activo: 'Diamida (IRAC 28)', tipo: 'insecticida', sigla: 'SC', dosis: 0.1, unidad: 'L/ha', mezcla: 'insecticida' },
+      { nombre: 'Lambdacialotrina 25% CS', activo: 'Piretroide (IRAC 3A)', tipo: 'insecticida', sigla: 'CS', dosis: 0.08, unidad: 'L/ha', mezcla: 'insecticida' },
+      { nombre: 'Aceite metilado (MSO)', activo: 'Coadyuvante', tipo: 'coadyuvante', sigla: 'EC', dosis: 0.5, unidad: 'L/ha', mezcla: 'coadyuvante' }
+    ]
+  },
+  fungicida: {
+    tipo: 'fungicida',
+    label: 'Fungicida foliar preventivo',
+    items: [
+      { nombre: 'Azoxistrobina + Ciproconazol SC', activo: 'Estrobilurina + Triazol', tipo: 'fungicida', sigla: 'SC', dosis: 0.35, unidad: 'L/ha', mezcla: 'fungicida' },
+      { nombre: 'Aceite vegetal metilado', activo: 'Coadyuvante penetrante', tipo: 'coadyuvante', sigla: 'EC', dosis: 0.5, unidad: 'L/ha', mezcla: 'coadyuvante' }
+    ]
+  }
+};
+
+window.pulvCargarRecetaRapida = function(clave) {
+  var rec = PULV_RECETAS_RAPIDAS[clave];
+  if (!rec) return;
+  if (pulvEl('c-tipo')) pulvEl('c-tipo').value = rec.tipo;
+  actualizarProductos();
+  caldoMezclaSeleccionada = rec.items.map(function(item, i) {
+    return pulvNormalizarProductoCaldo(Object.assign({ key: 'receta:' + clave + ':' + i }, item));
+  });
+  pulvRenderMezclaCaldo();
+  calcCaldo();
+  if (typeof window.amToast === 'function') window.amToast('⚡ Receta "' + rec.label + '" cargada — podés editar dosis o quitar productos', 'ok');
+};
 
 function pulvAgregarProductoCaldo() {
   var prod = pulvNormalizarProductoCaldo(pulvProductoCaldoPorKey(pulvGetValue('c-producto')));
@@ -1184,6 +1292,75 @@ function actualizarProductos() {
   calcCaldo();
 }
 
+function pulvCalcBoquillaISO(volha, velKmh, espCm, meteo) {
+  const vol = Number(volha) || 80;
+  const vel = Number(velKmh) || 12;
+  const esp = Number(espCm) || 50;
+  const qPico = (vol * vel * (esp / 100)) / 600; // L/min por pico
+  const ISO = [
+    { cod: '01',  q3: 0.40, color: 'Naranja',  bg: '#E87A24', fg: '#1a0c02' },
+    { cod: '015', q3: 0.60, color: 'Verde',    bg: '#38A169', fg: '#041a0d' },
+    { cod: '02',  q3: 0.80, color: 'Amarilla', bg: '#ECC94B', fg: '#1a1502' },
+    { cod: '025', q3: 1.00, color: 'Lila',     bg: '#9F7AEA', fg: '#150826' },
+    { cod: '03',  q3: 1.20, color: 'Azul',     bg: '#4299E1', fg: '#041426' },
+    { cod: '04',  q3: 1.60, color: 'Roja',     bg: '#E53E3E', fg: '#ffffff' },
+    { cod: '05',  q3: 2.00, color: 'Marrón',   bg: '#975A16', fg: '#ffffff' },
+    { cod: '06',  q3: 2.40, color: 'Gris',     bg: '#A0AEC0', fg: '#0d1117' },
+  ];
+  let best = ISO[0], bestDiff = Infinity;
+  ISO.forEach(n => {
+    const pEst = 3 * Math.pow(qPico / n.q3, 2);
+    const diff = Math.abs(pEst - 3.0) + (pEst < 1.5 || pEst > 5.0 ? 10 : 0);
+    if (diff < bestDiff) { bestDiff = diff; best = n; }
+  });
+  const presionBar = Math.max(1.5, Math.min(5.0, Math.round(3 * Math.pow(qPico / best.q3, 2) * 10) / 10));
+  const viento = meteo ? Number(meteo.wind_speed_10m) || 0 : 0;
+  const rafagas = meteo && meteo.wind_gusts_10m != null ? Number(meteo.wind_gusts_10m) : viento;
+  const dt = meteo ? pulvCalcDeltaTVal(Number(meteo.temperature_2m), Number(meteo.relative_humidity_2m)) : null;
+  const antideriva = rafagas > 18 || viento > 12 || (dt !== null && dt > 7.5);
+  const tipoBoq = antideriva ? 'Inducción de aire (AIXR / TTI)' : 'Abanico plano (XR / TT)';
+  const gota = antideriva ? 'Gruesa / Muy gruesa (350–450 µm)' : 'Media (250–320 µm)';
+  return {
+    qPico: Math.round(qPico * 100) / 100,
+    codigo: best.cod,
+    color: best.color,
+    bg: best.bg,
+    fg: best.fg,
+    presionBar,
+    antideriva,
+    tipoBoq,
+    gota,
+    espCm: esp
+  };
+}
+window.pulvCalcBoquillaISO = pulvCalcBoquillaISO;
+
+function pulvRenderBoquillaISO(volha, vel, espCm) {
+  const body = document.getElementById('pc-boquilla-body');
+  if (!body) return;
+  if (!volha || !vel) {
+    body.innerHTML = '<p class="txt-muted">Ingresá volumen (L/ha) y velocidad (km/h) para calcular la pastilla ISO.</p>';
+    return;
+  }
+  const b = pulvCalcBoquillaISO(volha, vel, espCm, STATE.meteo);
+  const motivoClima = b.antideriva
+    ? '⚠️ Clima actual con viento/ráfagas o ΔT alto → priorizar inducción de aire antideriva.'
+    : '✅ Clima favorable → buena cobertura con abanico plano estándar.';
+  body.innerHTML = `
+    <div class="pulv-boq-grid">
+      <div class="pulv-boq-pill" style="background:${b.bg};color:${b.fg}">
+        <strong>ISO ${b.codigo}</strong>
+        <span>${b.color}</span>
+      </div>
+      <div class="pulv-boq-meta">
+        <div>Caudal requerido: <strong>${b.qPico.toFixed(2)} L/min por pico</strong> (a ${b.espCm} cm)</div>
+        <div>Presión estimada: <strong>${b.presionBar.toFixed(1)} bar</strong> · Boquilla: <strong>${b.tipoBoq}</strong></div>
+        <div>Tamaño de gota sugerido: <strong>${b.gota}</strong></div>
+      </div>
+    </div>
+    <div class="pulv-boq-adv ${b.antideriva ? 'is-warn' : ''}">${motivoClima}</div>`;
+}
+
 function calcCaldo() {
   const tipo = pulvGetValue('c-tipo');
   const prodIdx = pulvGetValue('c-producto');
@@ -1194,11 +1371,51 @@ function calcCaldo() {
   const vel = parseFloat(pulvGetValue('pc-vel')) || 0;
   const efic = (parseFloat(pulvGetValue('pc-efic')) || 70) / 100;
   const horas = parseFloat(pulvGetValue('pc-horas')) || 10;
+  const espCm = parseFloat((document.getElementById('pc-picos') || {}).value) || 50;
+
+  // 1. KPIs operativos e hidráulicos SIEMPRE visibles (incluso antes de elegir productos)
   var haHora = ancho && vel ? (ancho * vel / 10) * efic : 0;
   var haDia = haHora * horas;
+  const autonomia = volha > 0 ? Math.round((tanque / volha) * 10) / 10 : 0;
   if (pulvEl('r-ha-h')) pulvEl('r-ha-h').textContent = haHora ? haHora.toFixed(1) : '—';
   if (pulvEl('r-ha-dia')) pulvEl('r-ha-dia').textContent = haDia ? haDia.toFixed(0) : '—';
-  if (pulvEl('r-dias')) pulvEl('r-dias').textContent = ha && haDia ? (ha / haDia).toFixed(1) : '—';
+  if (pulvEl('r-autonomia')) pulvEl('r-autonomia').textContent = autonomia ? autonomia : '—';
+
+  const diasEl = pulvEl('r-dias');
+  const diasUEl = document.getElementById('pr-dias-u');
+  if (diasEl) {
+    if (ha && haHora) {
+      const hsTot = ha / haHora;
+      if (hsTot < 1) {
+        diasEl.textContent = Math.max(1, Math.round(hsTot * 60));
+        if (diasUEl) diasUEl.textContent = 'minutos';
+      } else if (hsTot < horas) {
+        diasEl.textContent = hsTot.toFixed(1);
+        if (diasUEl) diasUEl.textContent = 'horas';
+      } else {
+        diasEl.textContent = (ha / haDia).toFixed(1);
+        if (diasUEl) diasUEl.textContent = 'días';
+      }
+    } else {
+      diasEl.textContent = '—';
+      if (diasUEl) diasUEl.textContent = 'días';
+    }
+  }
+
+  if (ha && volha > 0) {
+    const aguaTotal = Math.round(volha * ha);
+    const cargasLlenas = tanque > 0 ? Math.floor(aguaTotal / tanque) : 0;
+    const aguaParcial = Math.max(0, Math.round(aguaTotal - cargasLlenas * tanque));
+    if (pulvEl('r-agua')) pulvEl('r-agua').textContent = aguaTotal.toLocaleString('es-AR');
+    if (pulvEl('r-tanques')) {
+      pulvEl('r-tanques').textContent = cargasLlenas === 0 ? '1 parc.' : (aguaParcial > 20 ? (cargasLlenas + '+1p') : cargasLlenas);
+    }
+  } else {
+    if (pulvEl('r-agua')) pulvEl('r-agua').textContent = '—';
+    if (pulvEl('r-tanques')) pulvEl('r-tanques').textContent = '—';
+  }
+
+  pulvRenderBoquillaISO(volha, vel, espCm);
 
   var productosCalc = caldoMezclaSeleccionada.slice();
   if (!productosCalc.length && prodIdx) {
@@ -1206,13 +1423,12 @@ function calcCaldo() {
     if (single) productosCalc = [pulvNormalizarProductoCaldo(single)];
   }
 
-  if (!tipo || !productosCalc.length) {
-    // Resetear resultados
-    ['r-dosis','r-prod-total','r-autonomia','r-tanques','r-agua','r-conc'].forEach(id => {
+  if (!productosCalc.length) {
+    ['r-dosis','r-prod-total','r-conc'].forEach(id => {
       const el = pulvEl(id);
       if (el) el.textContent = '—';
     });
-    pulvRenderDetalleProductos([], ha, volha, 0);
+    pulvRenderDetalleProductos([], ha, volha, autonomia, tanque);
     const alReset = pulvEl('caldo-alerta-box');
     if (alReset) {
       alReset.style.display = 'none';
@@ -1221,81 +1437,112 @@ function calcCaldo() {
     return;
   }
 
-  const autonomia = Math.round(tanque / volha);
   const dosisTotal = productosCalc.reduce(function(sum, p) { return sum + pulvDosisConcentracionLHa(p, volha); }, 0);
   const concPct = ((dosisTotal / volha) * 100).toFixed(2);
 
-  pulvEl('r-dosis').textContent = productosCalc.length === 1 ? productosCalc[0].dosis : productosCalc.length;
-  pulvEl('r-dosis-unit').textContent = productosCalc.length === 1 ? productosCalc[0].unidad : 'productos';
-  pulvEl('r-autonomia').textContent = autonomia;
-  pulvEl('r-conc').textContent = dosisTotal ? concPct : '—';
+  if (pulvEl('r-dosis')) pulvEl('r-dosis').textContent = productosCalc.length === 1 ? productosCalc[0].dosis : productosCalc.length;
+  if (pulvEl('r-dosis-unit')) pulvEl('r-dosis-unit').textContent = productosCalc.length === 1 ? productosCalc[0].unidad : 'productos';
+  if (pulvEl('r-conc')) pulvEl('r-conc').textContent = dosisTotal ? concPct : '—';
 
   if (ha) {
-    const tanquesTotal = Math.ceil(ha / autonomia);
-    const aguaTotal = Math.round(volha * ha);
     if (productosCalc.length === 1) {
       var cantUnica = pulvCantidadProductoCaldo(productosCalc[0], ha, volha, autonomia);
-      pulvEl('r-prod-total').textContent = pulvFmtNumero(cantUnica.total);
-      pulvEl('r-prod-unit').textContent = cantUnica.unidad;
+      if (pulvEl('r-prod-total')) pulvEl('r-prod-total').textContent = pulvFmtNumero(cantUnica.total);
+      if (pulvEl('r-prod-unit')) pulvEl('r-prod-unit').textContent = cantUnica.unidad;
     } else {
-      pulvEl('r-prod-total').textContent = '—';
-      pulvEl('r-prod-unit').textContent = 'ver detalle';
+      if (pulvEl('r-prod-total')) pulvEl('r-prod-total').textContent = 'Mezcla';
+      if (pulvEl('r-prod-unit')) pulvEl('r-prod-unit').textContent = 'ver detalle abajo';
     }
-    pulvEl('r-tanques').textContent = tanquesTotal;
-    pulvEl('r-agua').textContent = aguaTotal.toLocaleString('es-AR');
   } else {
-    pulvEl('r-prod-total').textContent = '—';
-    pulvEl('r-tanques').textContent = '—';
-    pulvEl('r-agua').textContent = '—';
+    if (pulvEl('r-prod-total')) pulvEl('r-prod-total').textContent = '—';
   }
 
-  pulvRenderDetalleProductos(productosCalc, ha, volha, autonomia);
+  pulvRenderDetalleProductos(productosCalc, ha, volha, autonomia, tanque);
   var _otBody = pulvEl('pc-detalle-body') || document.getElementById('pc-detalle-body');
   if (_otBody && productosCalc.length > 0 && ha > 0) {
-    _otBody.innerHTML += '<div style="margin-top:.75rem;display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" onclick="window.pulvEmitirOTDesdeCaldo&&window.pulvEmitirOTDesdeCaldo()" class="btn btn-p" style="flex:1;font-size:.78rem">📋 Emitir Orden de Trabajo (WhatsApp / Link Campo / PDF)</button></div>';
+    _otBody.innerHTML += '<div style="margin-top:.75rem;display:flex;gap:.45rem;flex-wrap:wrap">' +
+      '<button type="button" onclick="window.pulvCompartirCaldoWA&&window.pulvCompartirCaldoWA()" class="dc-btn-wa" style="flex:1;font-size:.78rem">📲 Enviar Orden de Carga WA</button>' +
+      '<button type="button" onclick="window.pulvEmitirOTDesdeCaldo&&window.pulvEmitirOTDesdeCaldo()" class="btn btn-p" style="flex:1;font-size:.78rem">📋 Emitir Orden de Trabajo (Link / PDF)</button>' +
+      '</div>';
   }
 
   // Alertas de concentración
   const alBox = pulvEl('caldo-alerta-box');
-  if (!alBox) return;
-  alBox.classList.remove('hidden');
-  if (!dosisTotal) {
-    alBox.style.display = 'none';
-    alBox.classList.add('hidden');
-  } else if (parseFloat(concPct) < 0.5) {
-    alBox.style.display = 'flex';
-    alBox.textContent = `Concentración muy baja (${concPct}%). Verificar que el volumen de caldo sea adecuado para lograr buena cobertura.`;
-  } else if (parseFloat(concPct) > 5) {
-    alBox.style.display = 'flex';
-    alBox.textContent = `Concentración alta (${concPct}%). Riesgo de fitotoxicidad. Verificar dosis y compatibilidad.`;
-  } else {
-    alBox.style.display = 'none';
-    alBox.classList.add('hidden');
+  if (alBox) {
+    alBox.classList.remove('hidden');
+    if (!dosisTotal) {
+      alBox.style.display = 'none';
+      alBox.classList.add('hidden');
+    } else if (parseFloat(concPct) < 0.5) {
+      alBox.style.display = 'flex';
+      alBox.textContent = `Concentración muy baja (${concPct}%). Verificar que el volumen de caldo sea adecuado para lograr buena cobertura.`;
+    } else if (parseFloat(concPct) > 5) {
+      alBox.style.display = 'flex';
+      alBox.textContent = `Concentración alta (${concPct}%). Riesgo de fitotoxicidad. Verificar dosis y compatibilidad.`;
+    } else {
+      alBox.style.display = 'none';
+      alBox.classList.add('hidden');
+    }
   }
 
-  // Orden de agregado
+  // Orden de agregado (Dark Executive legible)
   const ordenBody = pulvEl('orden-body');
-  if (productosCalc.length > 1) {
-    var ordenados = productosCalc.slice().sort(function(a, b) { return pulvOrdenProductoCaldo(a) - pulvOrdenProductoCaldo(b); });
-    ordenBody.innerHTML = '<div class="caldo-order-note">Criterio de carga: medio tanque con agua y agitacion; correctores; solidos WP/WG/SG; liquidos OD/SC/ZC/CS/SE/EW/EC/SL; coadyuvantes; foliares; completar con agua.</div><ol class="caldo-order-list">' +
-      ordenados.map(function(p, i) {
-        var info = pulvInfoOrdenProducto(p);
-        return '<li class="caldo-order-step"><strong>' + (i + 1) + '. ' + p.nombre + '</strong><span>' + info.etiqueta + '</span></li>';
-      }).join('') +
-      '<li class="caldo-order-step"><strong>Final</strong><span>Completar con agua, mantener agitacion y hacer test de jarrita si hay dudas.</span></li></ol>';
-  } else {
-    const prod = productosCalc[0];
-    const orden = ORDENES_MEZCLA[prod.mezcla];
-    if (orden) {
-    ordenBody.innerHTML = `<ol style="font-size:.83rem;color:rgba(28,18,8,.7);line-height:2;list-style:none">`
-      + orden.map(s => `<li style="padding:.2rem 0;border-bottom:1px solid rgba(60,34,16,.06)">${s}</li>`).join('')
-      + `</ol>`;
+  if (ordenBody) {
+    if (productosCalc.length > 1) {
+      var ordenados = productosCalc.slice().sort(function(a, b) { return pulvOrdenProductoCaldo(a) - pulvOrdenProductoCaldo(b); });
+      ordenBody.innerHTML = '<div class="caldo-order-note">Criterio WALES: medio tanque con agua y agitación; correctores; sólidos WP/WG/SG; líquidos OD/SC/ZC/CS/SE/EW/EC/SL; coadyuvantes; foliares; completar agua.</div><ol class="caldo-order-list">' +
+        ordenados.map(function(p, i) {
+          var info = pulvInfoOrdenProducto(p);
+          return '<li class="caldo-order-step"><strong>' + (i + 1) + '. ' + p.nombre + '</strong><span>' + info.etiqueta + '</span></li>';
+        }).join('') +
+        '<li class="caldo-order-step"><strong>Final</strong><span>Completar con agua, mantener agitación y realizar prueba de compatibilidad si es mezcla nueva.</span></li></ol>';
     } else {
-      var infoSingle = pulvInfoOrdenProducto(prod);
-      ordenBody.innerHTML = '<div class="caldo-order-note">Cargar con medio tanque de agua y agitacion. Ubicacion sugerida por sigla: ' + infoSingle.etiqueta + '.</div>';
+      const prod = productosCalc[0];
+      const orden = ORDENES_MEZCLA[prod.mezcla];
+      if (orden) {
+        ordenBody.innerHTML = `<ol style="font-size:.81rem;color:#EDE0C4;line-height:1.85;list-style:none;padding:0;margin:0">`
+          + orden.map(s => `<li style="padding:.25rem 0;border-bottom:1px solid rgba(237,224,196,.09)">${s}</li>`).join('')
+          + `</ol>`;
+      } else {
+        var infoSingle = pulvInfoOrdenProducto(prod);
+        ordenBody.innerHTML = '<div class="caldo-order-note">Cargar con medio tanque de agua y agitación. Ubicación sugerida por sigla: ' + infoSingle.etiqueta + '.</div>';
+      }
     }
   }
 }
+
+window.pulvCompartirCaldoWA = function() {
+  var lote = pulvGetLoteActivo();
+  var nom = (lote && lote.nombre) || 'Lote';
+  var ha = parseFloat(pulvGetValue('c-ha')) || 0;
+  var volha = parseFloat(pulvGetValue('c-volha')) || 80;
+  var tanq = parseFloat(pulvGetValue('c-tanque')) || 3000;
+  var vel = parseFloat(pulvGetValue('pc-vel')) || 12;
+  var esp = parseFloat((document.getElementById('pc-picos') || {}).value) || 50;
+  var aguaTot = Math.round(volha * ha);
+  var llenos = Math.floor(aguaTot / tanq);
+  var parcL = Math.max(0, Math.round(aguaTot - llenos * tanq));
+  var haLleno = tanq / volha;
+  var haParc = parcL / volha;
+  var boq = pulvCalcBoquillaISO(volha, vel, esp, STATE.meteo);
+  var ordenados = (caldoMezclaSeleccionada || []).slice().sort(function(a, b) { return pulvOrdenProductoCaldo(a) - pulvOrdenProductoCaldo(b); });
+  var lines = [
+    '🚜 *ORDEN DE CARGA — ' + nom + '*',
+    'Superficie: ' + ha + ' ha · Caldo: ' + volha + ' L/ha · Agua total: ' + aguaTot + ' L',
+    'Cargas: ' + (llenos === 0 ? ('1 carga parcial de ' + aguaTot + ' L') : (llenos + ' tanque(s) de ' + tanq + ' L' + (parcL > 20 ? (' + 1 final de ' + parcL + ' L') : ''))),
+    'Pastilla sugerida: ISO ' + boq.codigo + ' (' + boq.color + ') · ' + boq.presionBar + ' bar · ' + boq.tipoBoq,
+    '',
+    '*Orden de agregado al tanque (WALES):*'
+  ];
+  ordenados.forEach(function(p, i) {
+    var c = pulvCantidadProductoCaldo(p, ha, volha, haLleno);
+    var cP = parcL > 20 ? pulvCantidadProductoCaldo(p, haParc, volha, haParc) : null;
+    lines.push((i + 1) + '. ' + p.nombre + ' (' + p.dosis + ' ' + p.unidad + ') → Total: ' + pulvFmtNumero(c.total) + ' ' + c.unidad + (llenos > 0 ? (' | Tq lleno: ' + pulvFmtNumero(c.tanque) + ' ' + c.unidad) : '') + (cP && llenos > 0 ? (' | Final: ' + pulvFmtNumero(cP.total) + ' ' + cP.unidad) : ''));
+  });
+  if (_lastVentanaResumen) lines.push('', '🌤 ' + _lastVentanaResumen);
+  lines.push('', '_Generado con AgroMotor_');
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
+};
 
 // ─── REGISTRO ─────────────────────────────────────────────
 function autoFillRegistro(c) {

@@ -2279,6 +2279,16 @@
       <div class="panel-card">
         <div class="card-hdr"><div><div class="card-ttl">Parámetros de Aplicación</div><div class="card-sub">Lote, producto y equipo</div></div></div>
         <div class="card-bdy">
+          <div class="pulv-recetas-wrap">
+            <div class="form-lbl" style="margin-bottom:.38rem">⚡ Recetas rápidas (1 clic · editables)</div>
+            <div class="pulv-recetas-bar" id="pc-recetas-rapidas">
+              <button type="button" class="pulv-receta-chip" onclick="window.pulvCargarRecetaRapida('barbecho')">🌿 Barbecho</button>
+              <button type="button" class="pulv-receta-chip" onclick="window.pulvCargarRecetaRapida('pre_maiz')">🌽 Pre-em. Maíz</button>
+              <button type="button" class="pulv-receta-chip" onclick="window.pulvCargarRecetaRapida('pre_soja')">🌱 Pre-em. Soja</button>
+              <button type="button" class="pulv-receta-chip" onclick="window.pulvCargarRecetaRapida('plagas')">🐛 Plagas</button>
+              <button type="button" class="pulv-receta-chip" onclick="window.pulvCargarRecetaRapida('fungicida')">🍄 Fungicida</button>
+            </div>
+          </div>
           <div class="form-fld"><label class="form-lbl">Cultivo objetivo</label>
             <select class="form-sel" id="pc-cultivo" onchange="pulvCalcCaldo()" disabled>
               <option value="">— Seleccionar —</option>
@@ -2326,7 +2336,16 @@
             <div class="form-fld"><label class="form-lbl">Volumen caldo (L/ha)</label><input class="form-inp" type="number" id="pc-volha" value="80" min="20" max="300" oninput="pulvCalcCaldo()"></div>
             <div class="form-fld"><label class="form-lbl">Capacidad tanque (L)</label><input class="form-inp" type="number" id="pc-tanque" value="3000" min="200" oninput="pulvCalcCaldo()"></div>
           </div>
-          <div class="form-fld"><label class="form-lbl">Superficie del lote (ha)</label><input class="form-inp" type="number" id="pc-ha" min="1" oninput="pulvCalcCaldo()" placeholder="Ej: 150" readonly><button type="button" class="mini-btn" onclick="pulvToggleAutoCampo('pc-ha')">Ajustar manualmente</button></div>
+          <div class="grid-2">
+            <div class="form-fld"><label class="form-lbl">Superficie del lote (ha)</label><input class="form-inp" type="number" id="pc-ha" min="1" oninput="pulvCalcCaldo()" placeholder="Ej: 150" readonly><button type="button" class="mini-btn" onclick="pulvToggleAutoCampo('pc-ha')">Ajustar manualmente</button></div>
+            <div class="form-fld"><label class="form-lbl">Distanciamiento picos</label>
+              <select class="form-sel" id="pc-picos" onchange="pulvCalcCaldo()">
+                <option value="50" selected>50 cm (estándar)</option>
+                <option value="35">35 cm (alta cobertura)</option>
+                <option value="52.5">52.5 cm</option>
+              </select>
+            </div>
+          </div>
           <div class="sec-div"><span>Operativa</span></div>
           <div class="grid-2">
             <div class="form-fld"><label class="form-lbl">Ancho de trabajo (m)</label><input class="form-inp" type="number" id="pc-ancho" value="24" step="0.5" min="1" oninput="pulvCalcCaldo()"></div>
@@ -2348,9 +2367,13 @@
             <div><div class="caldo-sl">Concentración</div><div class="caldo-val" id="pr-conc">—</div><div class="caldo-unit">% v/v</div></div>
             <div><div class="caldo-sl">Cap. efectiva</div><div class="caldo-val" id="pr-ha-h">—</div><div class="caldo-unit">ha/h</div></div>
             <div><div class="caldo-sl">Jornada</div><div class="caldo-val" id="pr-ha-dia">—</div><div class="caldo-unit">ha/día</div></div>
-            <div><div class="caldo-sl">Duración</div><div class="caldo-val" id="pr-dias">—</div><div class="caldo-unit">días</div></div>
+            <div><div class="caldo-sl">Duración</div><div class="caldo-val" id="pr-dias">—</div><div class="caldo-unit" id="pr-dias-u">días</div></div>
           </div>
           <div id="pr-alerta" class="caldo-al hidden"></div>
+        </div>
+        <div class="panel-card gap-top" id="pc-boquilla-card">
+          <div class="card-hdr"><div><div class="card-ttl">🎯 Pastilla / Boquilla ISO recomendada</div><div class="card-sub">Caudal por pico · presión · tamaño de gota según clima</div></div></div>
+          <div class="card-bdy" id="pc-boquilla-body"><p class="txt-muted">Ajustá volumen y velocidad para calcular boquilla.</p></div>
         </div>
         <div class="panel-card gap-top" id="pc-orden-card">
           <div class="card-hdr"><div><div class="card-ttl">Orden de Agregado al Tanque</div><div class="card-sub">Buenas prácticas de mezcla</div></div></div>
@@ -2403,16 +2426,16 @@
               <option value="cono_hueco">Cono hueco</option>
             </select>
           </div>
-          <div id="pd-buffer-res" class="hidden" style="margin-top:1rem">
-            <div style="background:linear-gradient(135deg,rgba(212,82,42,.12),rgba(184,122,32,.08));border-radius:12px;padding:1rem;text-align:center;border:1px solid rgba(212,82,42,.25)">
-              <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:rgba(74,46,26,.5);margin-bottom:.3rem">Buffer mínimo recomendado</div>
-              <div style="font-family:'DM Mono',monospace;font-size:3rem;font-weight:500;color:var(--warn)" id="pd-buffer-val">—</div>
-              <div style="font-size:.8rem;color:rgba(74,46,26,.5)">metros</div>
+          <div id="pd-buffer-res" style="display:none;margin-top:1rem">
+            <div class="pulv-buf-box">
+              <div class="pulv-buf-kicker">Buffer mínimo recomendado</div>
+              <div class="pulv-buf-val" id="pd-buffer-val">—</div>
+              <div class="pulv-buf-unit">metros</div>
             </div>
-            <div style="margin-top:.7rem;font-size:.78rem;color:rgba(74,46,26,.6);padding:.55rem .8rem;background:#fbf6ec;border-radius:8px" id="pd-buffer-nota"></div>
+            <div class="pulv-buf-nota" id="pd-buffer-nota"></div>
           </div>
-          <div style="margin-top:1rem;font-size:.72rem;color:rgba(74,46,26,.4);line-height:1.5">
-            📋 Buffer calculado según tipo de lindero, boquilla y viento actual. Verificar legislación provincial vigente y restricciones del marbete.
+          <div class="pulv-tl-note" style="margin-top:1rem;line-height:1.5">
+            📋 Buffer calculado según tipo de lindero, boquilla y viento/ráfagas actuales. Verificar legislación provincial vigente y restricciones del marbete.
           </div>
         </div>
       </div>
@@ -5579,7 +5602,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=269"></script>
+<script src="js/config.js?v=270"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

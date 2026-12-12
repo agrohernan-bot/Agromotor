@@ -2959,3 +2959,32 @@ test('Pulverizacion v2 (v269): timeline 48h destrabado sin hidden, Delta T, rafa
   const evDtAlto = pCtx.pulvEvaluarHoraVentana({ viento: 10, rafagas: 14, temp: 31, hr: 25, pp: 0, ppMm: 0, hora: 15, rocio: 8 });
   assert.equal(evDtAlto.cls, 'no-apto', 'Delta T > 10C / HR < 40% debe marcar no-apto');
 });
+
+test('Calculadora de Caldo v2 + Deriva (v271): boquilla ISO, recetas 1-clic, carga parcial, WA y buffer destrabado', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('id="pc-recetas-rapidas"') && htmlSrc.includes('id="pc-boquilla-card"') && htmlSrc.includes('id="pc-picos"'), 'Caldo debe incluir recetas rapidas, distanciamiento picos y card de boquilla ISO');
+  assert.ok(!htmlSrc.includes('id="pd-buffer-res" class="hidden"'), '#pd-buffer-res no debe tener clase hidden permanente');
+
+  const pulvSrc = fs.readFileSync(path.join(ROOT, 'js/pulverizacion.js'), 'utf8');
+  assert.ok(pulvSrc.includes('pulvCargarRecetaRapida') && pulvSrc.includes('pulvCompartirCaldoWA') && pulvSrc.includes('pulvEditarDosisCaldo'), 'Pulverizacion debe incluir recetas 1-clic, edicion de dosis y orden de carga WA');
+
+  // Probar pulvCalcBoquillaISO en sandbox limpio
+  const dtStart = pulvSrc.indexOf('function pulvCalcDeltaTVal(');
+  const dtEnd = pulvSrc.indexOf('function pulvEvaluarHoraVentana(', dtStart);
+  const bqStart = pulvSrc.indexOf('function pulvCalcBoquillaISO(');
+  const bqEnd = pulvSrc.indexOf('window.pulvCalcBoquillaISO = pulvCalcBoquillaISO;') + 'window.pulvCalcBoquillaISO = pulvCalcBoquillaISO;'.length;
+  const bCtx = { Math, Number, isFinite, window: null };
+  bCtx.window = bCtx;
+  vm.createContext(bCtx);
+  vm.runInContext(pulvSrc.slice(dtStart, dtEnd) + '\n' + pulvSrc.slice(bqStart, bqEnd), bCtx);
+
+  const bCalmo = bCtx.pulvCalcBoquillaISO(80, 12, 50, { wind_speed_10m: 10, wind_gusts_10m: 14, temperature_2m: 22, relative_humidity_2m: 65 });
+  assert.equal(bCalmo.qPico, 0.8);
+  assert.equal(bCalmo.codigo, '02');
+  assert.equal(bCalmo.color, 'Amarilla');
+  assert.equal(bCalmo.presionBar, 3);
+  assert.equal(bCalmo.antideriva, false);
+
+  const bRafaga = bCtx.pulvCalcBoquillaISO(80, 12, 50, { wind_speed_10m: 15, wind_gusts_10m: 34, temperature_2m: 25, relative_humidity_2m: 60 });
+  assert.equal(bRafaga.antideriva, true, 'Con rafagas 34 km/h debe recomendar induccion de aire antideriva');
+});

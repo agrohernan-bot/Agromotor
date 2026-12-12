@@ -1443,6 +1443,153 @@ select {
   border-color: #6DBF82 !important;
   color: #FFFFFF !important;
 }
+
+/* Calculadora de Caldo v2 + Deriva Dark Executive (v271) */
+#mod-pulverizacion .txt-muted {
+  color: rgba(237, 224, 196, .62) !important;
+  font-size: .78rem;
+  margin: 0;
+}
+.pulv-recetas-wrap {
+  margin-bottom: .9rem;
+  padding-bottom: .8rem;
+  border-bottom: 1px solid rgba(237, 224, 196, .1);
+}
+.pulv-recetas-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .38rem;
+}
+.pulv-receta-chip {
+  background: rgba(79, 195, 247, .11);
+  border: 1px solid rgba(79, 195, 247, .32);
+  color: #BFE8FF;
+  border-radius: 999px;
+  padding: .28rem .66rem;
+  font-size: .71rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.pulv-receta-chip:hover {
+  background: rgba(79, 195, 247, .24);
+  border-color: #7CC8FA;
+  color: #FFFFFF;
+}
+.pulv-boq-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .85rem;
+  align-items: center;
+}
+.pulv-boq-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  padding: .62rem .75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  text-align: center;
+}
+.pulv-boq-pill strong { font-size: 1.25rem; font-weight: 900; line-height: 1.1; }
+.pulv-boq-pill span   { font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-top: .15rem; }
+.pulv-boq-meta { font-size: .77rem; color: #EDE0C4; line-height: 1.5; }
+.pulv-boq-meta strong { color: #FFFFFF; }
+.pulv-boq-adv {
+  margin-top: .55rem;
+  padding: .46rem .68rem;
+  border-radius: 8px;
+  font-size: .73rem;
+  font-weight: 600;
+  background: rgba(109, 191, 130, .14);
+  border: 1px solid rgba(109, 191, 130, .32);
+  color: #C4F0D0;
+}
+.pulv-boq-adv.is-warn {
+  background: rgba(232, 184, 75, .15);
+  border-color: rgba(232, 184, 75, .38);
+  color: #F7DF9F;
+}
+.pulv-cargas-banner {
+  padding: .58rem .78rem;
+  border-radius: 9px;
+  background: rgba(79, 195, 247, .11);
+  border: 1px solid rgba(79, 195, 247, .3);
+  color: #CBEBFF;
+  font-size: .75rem;
+  font-weight: 700;
+  margin-bottom: .65rem;
+}
+.pulv-mix-dosis-inp {
+  width: 66px !important;
+  padding: .2rem .38rem !important;
+  font-size: .75rem !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+  text-align: right;
+}
+.pulv-der-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: .7rem;
+}
+.pulv-der-card {
+  padding: .78rem .88rem;
+  background: rgba(255, 255, 255, .04);
+  border-radius: 11px;
+  border: 1px solid rgba(237, 224, 196, .13);
+}
+.pulv-der-lbl {
+  font-size: .62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: rgba(237, 224, 196, .58);
+  margin-bottom: .25rem;
+}
+.pulv-der-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.pulv-der-tip {
+  font-size: .69rem;
+  color: rgba(237, 224, 196, .6);
+  margin-top: .2rem;
+}
+.pulv-der-nota {
+  margin-top: .85rem;
+  padding: .78rem .95rem;
+  background: rgba(79, 195, 247, .1);
+  border-radius: 10px;
+  border: 1px solid rgba(79, 195, 247, .26);
+  font-size: .77rem;
+  color: rgba(237, 224, 196, .84);
+  line-height: 1.55;
+}
+.pulv-buf-box {
+  background: linear-gradient(135deg, rgba(212, 82, 42, .22), rgba(184, 122, 32, .14));
+  border-radius: 12px;
+  padding: 1rem;
+  text-align: center;
+  border: 1px solid rgba(238, 114, 88, .42);
+}
+.pulv-buf-kicker { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: rgba(237, 224, 196, .7); margin-bottom: .25rem; }
+.pulv-buf-val    { font-family: 'DM Mono', monospace; font-size: 2.8rem; font-weight: 800; color: #FBA999; line-height: 1.1; }
+.pulv-buf-unit   { font-size: .78rem; color: rgba(237, 224, 196, .68); }
+.pulv-buf-nota   {
+  margin-top: .7rem;
+  font-size: .77rem;
+  color: #F7DF9F;
+  padding: .6rem .85rem;
+  background: rgba(232, 184, 75, .14);
+  border: 1px solid rgba(232, 184, 75, .34);
+  border-radius: 9px;
+  line-height: 1.45;
+}
 .dl-cli-report-bar {
   display: flex;
   align-items: center;
