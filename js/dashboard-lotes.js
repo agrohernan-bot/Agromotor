@@ -1298,7 +1298,10 @@
         return null;
       }
       if (modKey === 'plagas') {
-        if (_esPreMon) return { txt: '⏳ Pre-siembra', tone: 'info' };
+        var monPl = _dSec.plagasMonitoreo && typeof _dSec.plagasMonitoreo === 'object' ? Object.values(_dSec.plagasMonitoreo) : [];
+        var nUdeHigh = monPl.filter(function (x) { return x && x.estado === 'high'; }).length;
+        if (nUdeHigh > 0) return { txt: '🔴 ' + nUdeHigh + ' supera UDE', tone: 'bad' };
+        if (_esPreMon) return { txt: '🪱 Guardia suelo / pre-siembra', tone: 'info' };
         var rPl = _dSec.riesgoPlagas && Array.isArray(_dSec.riesgoPlagas.altas) ? _dSec.riesgoPlagas.altas.length : 0;
         return rPl > 0 ? { txt: '⚠️ ' + rPl + ' alerta' + (rPl > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Seguimiento activo', tone: 'ok' };
       }
