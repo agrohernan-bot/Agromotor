@@ -1308,9 +1308,17 @@
         return rSn > 0 ? { txt: '⚠️ ' + rSn + ' alerta' + (rSn > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Sin alerta crítica', tone: 'ok' };
       }
       if (modKey === 'malezas') {
+        var malArr = Array.isArray(_dSec.malezasLote) ? _dSec.malezasLote : [];
+        if (malArr.length > 0) {
+          var hayAltaM = malArr.some(function (x) { return x && x.nivel === 'alta'; });
+          var topNom = malArr[0] && (malArr[0].nombreCorto || malArr[0].nombre) ? String(malArr[0].nombreCorto || malArr[0].nombre).split(' ')[0] : '';
+          return {
+            txt: (hayAltaM ? '🔴 ' : '🌿 ') + malArr.length + ' activa' + (malArr.length === 1 ? '' : 's') + (topNom ? ' · ' + topNom : ''),
+            tone: hayAltaM ? 'bad' : 'warn'
+          };
+        }
         if (_esPreMon) return { txt: '🌿 Revisar barbecho', tone: 'warn' };
-        var nMal = Array.isArray(_dSec.malezasLote) ? _dSec.malezasLote.length : 0;
-        return nMal > 0 ? { txt: '🌿 ' + nMal + ' especies reg.', tone: 'info' } : null;
+        return null;
       }
       if (modKey === 'mapa') {
         var ndvM = _dSec.ndviSeguimiento && (_dSec.ndviSeguimiento.mean != null ? Number(_dSec.ndviSeguimiento.mean) : (_dSec.ndviSeguimiento.estadisticas && _dSec.ndviSeguimiento.estadisticas.mean != null ? Number(_dSec.ndviSeguimiento.estadisticas.mean) : null));
