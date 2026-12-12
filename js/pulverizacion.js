@@ -696,7 +696,7 @@ function renderDeriva(c) {
   const deg = (idx / 100 * 180) - 90;
   const needle = pulvEl('deriva-needle');
   if (needle) {
-    if (typeof needle.setAttribute === 'function') needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 120 120)`);
+    if (typeof needle.setAttribute === 'function') needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 130 132)`);
     if (needle.style) needle.style.setProperty('--needle-deg', deg + 'deg');
   }
 
