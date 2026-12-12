@@ -353,6 +353,7 @@ async function fetchMeteo() {
     autoFillRegistro(data.current);
     actualizarCtxBadge();
     actualizarPanelAgua();
+    if (typeof calcCaldo === 'function') calcCaldo();
     actualizarMotorCobertura();
   } catch(e) {
     document.getElementById('pulv-sem-loading').innerHTML = `
@@ -452,7 +453,7 @@ function renderSemaforo(c) {
   else              { alertas.push({ ico:'✅', txt:`<strong>Humedad adecuada (${hr}%):</strong> Buenas condiciones para la deposición del caldo.`, sev:'verde' }); }
 
   // Lluvia
-  if (pp > 0)      { score = Math.max(score, 2); alertas.push({ ico:'🌧', txt:`<strong>Lluvia activa (${pp} mm):</strong> Suspender inmediatamente la aplicación.`, sev:'rojo' }); }
+  if (pp >= 0.2)   { score = Math.max(score, 2); alertas.push({ ico:'🌧', txt:`<strong>Lluvia activa (${Number(pp).toFixed(1)} mm):</strong> Suspender inmediatamente la aplicación.`, sev:'rojo' }); }
   else if (pp_prob > 40) { score = Math.max(score, 1); alertas.push({ ico:'⛅', txt:`<strong>Probabilidad de lluvia: ${pp_prob}%:</strong> Riesgo de lavado. Verificar periodo libre de lluvia del producto.`, sev:'amarillo' }); }
 
   // Inversión térmica nocturna
@@ -2749,7 +2750,7 @@ const PRODUCTO_PH = {
 function pulvLeerContextoTanqueAgua() {
   var lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
   var tanqueL = parseFloat(pulvGetValue('c-tanque')) || 3000;
-  var volHa = parseFloat(pulvGetValue('c-vol')) || 80;
+  var volHa = parseFloat(pulvGetValue('c-volha')) || 80;
   var ha = parseFloat(pulvGetValue('c-ha')) || (lote && lote.data && parseFloat(lote.data.ha)) || 50;
   if (!(tanqueL > 0)) tanqueL = 3000;
   if (!(volHa > 0)) volHa = 80;
@@ -6043,6 +6044,9 @@ window.pulvTab = function(id, btn) {
   const panel = document.getElementById('pulv-' + id);
   if (panel) panel.classList.add('active');
   if (btn) btn.classList.add('active');
+  if (id === 'caldo') {
+    if (typeof calcCaldo === 'function') calcCaldo();
+  }
   if (id === 'agua') {
     if (typeof actualizarPanelAgua === 'function') actualizarPanelAgua();
     if (typeof pulvRenderInfoAguaLote === 'function') pulvRenderInfoAguaLote(typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
