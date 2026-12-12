@@ -2544,95 +2544,195 @@
 
   <!-- ── TAB AGUA ── -->
   <div class="pulv-panel" id="pulv-agua">
+    <!-- Barra de perfil guardado del lote + contexto tanque -->
+    <div class="agua-lote-bar">
+      <div class="agua-lote-meta">
+        <span class="agua-lote-dot"></span>
+        <span id="pa-lote-agua-info">Valores orientativos · cargá tu análisis de laboratorio o elegí la fuente</span>
+      </div>
+      <div class="agua-lote-actions">
+        <span class="agua-tank-pill" id="pa-tank-ctx">Tanque 3.000 L · 80 L/ha</span>
+        <button type="button" class="btn btn-s btn-sm" onclick="pulvGuardarAguaLote()">💾 Guardar agua del lote</button>
+      </div>
+    </div>
+
     <div class="agua-g2">
       <!-- pH -->
       <div class="agua-med">
         <div class="agua-med-hdr">
-          <div class="agua-med-ico" style="background:rgba(58,122,184,.1)">⚗️</div>
-          <div><div style="font-family:'DM Serif Display',serif;font-size:1rem;color:var(--earth)">pH del agua</div><div style="font-size:.7rem;color:rgba(28,18,8,.4)">Rango óptimo para fitosanitarios: 5.0–6.5</div></div>
+          <div class="agua-med-ico agua-ico-blue">⚗️</div>
+          <div style="flex:1;min-width:0">
+            <div class="agua-med-ttl">pH del agua y Fuente</div>
+            <div class="agua-med-sub" id="pa-ph-target-sub">Rango óptimo para Glifosato: 4.5–5.5</div>
+          </div>
+          <span class="agua-ph-pill" id="pa-ph-pill">—</span>
         </div>
         <div class="agua-med-bdy">
-          <div style="display:flex;align-items:center;gap:.8rem;margin-bottom:.6rem">
-            <div style="font-family:'DM Mono',monospace;font-size:2.8rem;font-weight:500;color:var(--earth)" id="pa-ph-num">7.5</div>
-            <input type="number" inputmode="decimal" class="form-inp" id="pa-ph" value="7.5" min="4" max="10" step="0.1" style="flex:1" oninput="pulvActualizarPH(this.value)">
+          <div class="agua-ph-top">
+            <div class="agua-ph-num" id="pa-ph-num">7.5</div>
+            <div class="agua-ph-inp-wrap">
+              <label class="form-lbl" for="pa-ph">Valor pH (4.0–10.0)</label>
+              <input type="number" inputmode="decimal" class="form-inp" id="pa-ph" value="7.5" min="4" max="10" step="0.1" oninput="pulvActualizarPH(this.value)">
+            </div>
           </div>
-          <div class="ph-track"><div class="ph-thumb" id="pa-ph-thumb" style="left:50%"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:.58rem;color:rgba(28,18,8,.35);font-family:'DM Mono',monospace;margin-top:.2rem"><span>4</span><span>6</span><span>7</span><span>8</span><span>10</span></div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-top:.7rem">
-            <div class="fuente-btn active" onclick="pulvFuentePH(this,7.5)">Pozo<br>7-8</div>
-            <div class="fuente-btn" onclick="pulvFuentePH(this,6.5)">Laguna<br>6-7</div>
-            <div class="fuente-btn" onclick="pulvFuentePH(this,7.8)">Río<br>7-8.5</div>
-            <div class="fuente-btn" onclick="pulvFuentePH(this,8.2)">Tap<br>7.5-9</div>
+          <div class="ph-slider-wrap">
+            <div class="ph-track">
+              <div class="ph-opt-band" id="pa-ph-opt-band" title="Rango óptimo para el producto seleccionado"></div>
+              <div class="ph-thumb" id="pa-ph-thumb" style="left:58.3%"></div>
+            </div>
+            <input type="range" class="ph-range-native" id="pa-ph-range" min="4" max="10" step="0.1" value="7.5" aria-label="Selector deslizante de pH" oninput="pulvActualizarPH(this.value)">
+          </div>
+          <div class="ph-scale"><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+          <div class="agua-fuente-grid">
+            <button type="button" class="fuente-btn active" data-fuente="pozo" onclick="pulvFuentePH(this,'pozo')"><strong>Pozo</strong><span>pH 7.5 · 320 ppm</span></button>
+            <button type="button" class="fuente-btn" data-fuente="laguna" onclick="pulvFuentePH(this,'laguna')"><strong>Laguna</strong><span>pH 8.0 · 480 ppm</span></button>
+            <button type="button" class="fuente-btn" data-fuente="rio" onclick="pulvFuentePH(this,'rio')"><strong>Río / Arroyo</strong><span>pH 7.6 · 240 ppm</span></button>
+            <button type="button" class="fuente-btn" data-fuente="red" onclick="pulvFuentePH(this,'red')"><strong>Red / Cisterna</strong><span>pH 7.4 · 180 ppm</span></button>
           </div>
         </div>
       </div>
-      <!-- TDS -->
+
+      <!-- Dureza, TDS, CE, Bicarbonatos y Turbidez -->
       <div class="agua-med">
         <div class="agua-med-hdr">
-          <div class="agua-med-ico" style="background:rgba(200,162,85,.1)">💎</div>
-          <div><div style="font-family:'DM Serif Display',serif;font-size:1rem;color:var(--earth)">TDS y Dureza</div><div style="font-size:.7rem;color:rgba(28,18,8,.4)">Sólidos disueltos totales · Cationes antagonistas</div></div>
+          <div class="agua-med-ico agua-ico-amber">💎</div>
+          <div style="flex:1;min-width:0">
+            <div class="agua-med-ttl">Dureza, Sales y Turbidez</div>
+            <div class="agua-med-sub">Cationes antagonistas (Ca²⁺/Mg²⁺) · CE/TDS · Materia orgánica</div>
+          </div>
+          <span class="agua-ph-pill" id="pa-dureza-pill">—</span>
         </div>
         <div class="agua-med-bdy">
-          <div class="form-fld"><label class="form-lbl">TDS (ppm)</label><input class="form-inp" type="number" id="pa-tds" value="500" min="0" max="5000" oninput="pulvCalcAgua()"><div style="font-size:.68rem;color:rgba(28,18,8,.38);margin-top:.25rem">&lt;200 suave · 200-500 mod · 500-1000 dura · &gt;1000 muy dura</div></div>
-          <div class="form-fld"><label class="form-lbl">Dureza Ca²⁺+Mg²⁺ (ppm) <span style="font-weight:400;color:rgba(28,18,8,.35)">opcional</span></label><input class="form-inp" type="number" id="pa-dureza" oninput="pulvCalcAgua()" placeholder="Si tenés análisis"></div>
+          <div class="agua-inputs-2">
+            <div class="form-fld">
+              <label class="form-lbl" for="pa-dureza">Dureza Ca²⁺+Mg²⁺ (ppm CaCO₃)</label>
+              <input class="form-inp" type="number" inputmode="numeric" id="pa-dureza" min="0" max="3000" placeholder="Ej: 320 (lab.)" oninput="pulvCalcAgua()">
+              <div class="agua-hint">&lt;150 blanda · 150–300 mod · &gt;300 dura</div>
+            </div>
+            <div class="form-fld">
+              <label class="form-lbl" for="pa-tds">TDS (ppm) <span class="agua-opt-lbl">o CE</span></label>
+              <input class="form-inp" type="number" inputmode="numeric" id="pa-tds" value="500" min="0" max="6000" oninput="pulvSincronizarTDSaCE()">
+              <div class="agua-hint">Sales totales · 1.000 µS/cm ≈ 640 ppm</div>
+            </div>
+          </div>
+          <div class="agua-inputs-2">
+            <div class="form-fld">
+              <label class="form-lbl" for="agua-ce">CE (µS/cm) <span class="agua-opt-lbl">opcional</span></label>
+              <input class="form-inp" type="number" inputmode="numeric" id="agua-ce" min="0" max="10000" placeholder="Ej: 780" oninput="pulvSincronizarCE()">
+            </div>
+            <div class="form-fld">
+              <label class="form-lbl" for="pa-bicarb">Bicarbonatos HCO₃⁻ (ppm) <span class="agua-opt-lbl">opcional</span></label>
+              <input class="form-inp" type="number" inputmode="numeric" id="pa-bicarb" min="0" max="2000" placeholder="Ej: 450 (buffer)" oninput="pulvCalcAgua()">
+            </div>
+          </div>
+          <div class="form-fld" style="margin-bottom:0">
+            <label class="form-lbl">Turbidez / Arcilla en suspensión</label>
+            <div class="agua-turb-row" id="pa-turbidez-chips">
+              <button type="button" class="agua-turb-btn active" data-turb="limpia" onclick="pulvSetTurbidezAgua(this,'limpia')">✨ Cristalina</button>
+              <button type="button" class="agua-turb-btn" data-turb="leve" onclick="pulvSetTurbidezAgua(this,'leve')">🌫️ Leve</button>
+              <button type="button" class="agua-turb-btn" data-turb="turbia" onclick="pulvSetTurbidezAgua(this,'turbia')">🟤 Turbia / Barro</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Delta T, Viento, HR -->
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.2rem">
+    <!-- Selector producto / mezcla -->
+    <div class="agua-med agua-prod-card">
+      <div class="agua-med-hdr">
+        <div class="agua-med-ico agua-ico-green">🧴</div>
+        <div style="flex:1;min-width:0">
+          <div class="agua-med-ttl">Producto / Mezcla principal a aplicar</div>
+          <div class="agua-med-sub">Elegí el grupo químico: ajusta automáticamente el rango óptimo de pH, incompatibilidades y dosis</div>
+        </div>
+        <span class="agua-ph-pill" id="pa-prod-target-pill">pH ideal 4.5–5.5</span>
+      </div>
+      <div class="agua-med-bdy">
+        <div id="pa-prod-chips" class="agua-prod-chips">
+          <button type="button" class="prod-chip active" data-prod="glifosato" onclick="pulvSetProdAgua(this,'glifosato')">Glifosato solo</button>
+          <button type="button" class="prod-chip" data-prod="glifo_2bd" onclick="pulvSetProdAgua(this,'glifo_2bd')">Glifosato + 2,4-D</button>
+          <button type="button" class="prod-chip" data-prod="glifo_dicamba" onclick="pulvSetProdAgua(this,'glifo_dicamba')">Glifosato + Dicamba</button>
+          <button type="button" class="prod-chip" data-prod="als" onclick="pulvSetProdAgua(this,'als')">ALS (Sulfonilureas)</button>
+          <button type="button" class="prod-chip" data-prod="preemergente" onclick="pulvSetProdAgua(this,'preemergente')">Pre-emergentes (Residual)</button>
+          <button type="button" class="prod-chip" data-prod="graminicida" onclick="pulvSetProdAgua(this,'graminicida')">Graminicidas (ACCasa)</button>
+          <button type="button" class="prod-chip" data-prod="fungicida" onclick="pulvSetProdAgua(this,'fungicida')">Fungicida</button>
+          <button type="button" class="prod-chip" data-prod="insecticida" onclick="pulvSetProdAgua(this,'insecticida')">Insecticida</button>
+          <button type="button" class="prod-chip" data-prod="foliar" onclick="pulvSetProdAgua(this,'foliar')">Fertilizante foliar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tira Meteo sincronizada (mismo motor Stull + Ráfagas que Condiciones y Deriva) -->
+    <div class="agua-meteo-strip">
       <div class="agua-med">
-        <div class="agua-med-hdr"><div class="agua-med-ico" style="background:rgba(232,184,75,.1)">🌡</div><div><div style="font-family:'DM Serif Display',serif;font-size:.95rem;color:var(--earth)">Delta T</div><div style="font-size:.68rem;color:rgba(28,18,8,.4)">T° bulbo seco − bulbo húmedo</div></div></div>
+        <div class="agua-med-hdr">
+          <div class="agua-med-ico agua-ico-amber">🌡</div>
+          <div><div class="agua-med-ttl">Delta T (Stull real)</div><div class="agua-med-sub">Sincronizado con Condiciones · óptimo 2–8 °C</div></div>
+        </div>
         <div class="agua-med-bdy">
           <div class="deltat-big" id="pa-deltat-val">—</div>
-          <div style="font-size:.72rem;color:rgba(28,18,8,.5);text-align:center;margin-top:.2rem" id="pa-deltat-lbl">Sin datos meteo</div>
+          <div class="agua-meteo-lbl" id="pa-deltat-lbl">Sin datos meteo</div>
           <div class="deltat-bar"><div class="deltat-cur" id="pa-deltat-cur" style="left:0%"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:.58rem;color:rgba(28,18,8,.35)"><span>0 Óptimo</span><span style="text-align:center">8 Límite</span><span style="text-align:right">10+ No</span></div>
+          <div class="deltat-scale"><span>0–2 Inv.</span><span>2–8 Óptimo</span><span>8–10 Prec.</span><span>10+ No</span></div>
         </div>
       </div>
       <div class="agua-med">
-        <div class="agua-med-hdr"><div class="agua-med-ico" style="background:rgba(58,122,184,.1)">💨</div><div><div style="font-family:'DM Serif Display',serif;font-size:.95rem;color:var(--earth)">Viento</div><div style="font-size:.68rem;color:rgba(28,18,8,.4)">Open-Meteo en tiempo real</div></div></div>
-        <div class="agua-med-bdy" style="text-align:center;padding:1rem">
-          <div style="font-family:'DM Mono',monospace;font-size:3rem;font-weight:500;color:#3A7AB8" id="pa-viento-val">—</div>
-          <div style="font-size:.72rem;color:rgba(28,18,8,.5);margin-top:.2rem" id="pa-viento-lbl">km/h</div>
+        <div class="agua-med-hdr">
+          <div class="agua-med-ico agua-ico-blue">💨</div>
+          <div><div class="agua-med-ttl">Viento y Ráfagas</div><div class="agua-med-sub">Open-Meteo en tiempo real (10 m)</div></div>
+        </div>
+        <div class="agua-med-bdy agua-meteo-center">
+          <div class="agua-meteo-big" id="pa-viento-val">—</div>
+          <div class="agua-meteo-lbl" id="pa-viento-lbl">km/h</div>
+          <div class="agua-meteo-sub" id="pa-viento-raf">Ráfagas: —</div>
         </div>
       </div>
       <div class="agua-med">
-        <div class="agua-med-hdr"><div class="agua-med-ico" style="background:rgba(42,122,74,.1)">💧</div><div><div style="font-family:'DM Serif Display',serif;font-size:.95rem;color:var(--earth)">HR</div><div style="font-size:.68rem;color:rgba(28,18,8,.4)">Humedad relativa</div></div></div>
-        <div class="agua-med-bdy" style="text-align:center;padding:1rem">
-          <div style="font-family:'DM Mono',monospace;font-size:3rem;font-weight:500;color:var(--ok)" id="pa-hr-val">—</div>
-          <div style="font-size:.72rem;color:rgba(28,18,8,.5);margin-top:.2rem" id="pa-hr-lbl">%</div>
+        <div class="agua-med-hdr">
+          <div class="agua-med-ico agua-ico-green">💧</div>
+          <div><div class="agua-med-ttl">Humedad Relativa</div><div class="agua-med-sub">Absorción cuticular y evaporación</div></div>
+        </div>
+        <div class="agua-med-bdy agua-meteo-center">
+          <div class="agua-meteo-big" id="pa-hr-val">—</div>
+          <div class="agua-meteo-lbl" id="pa-hr-lbl">%</div>
+          <div class="agua-meteo-sub" id="pa-hr-temp">Temperatura: —</div>
         </div>
       </div>
     </div>
 
-    <!-- Selector producto + botón -->
-    <div class="card" style="margin-bottom:1.2rem">
-      <div class="card-title">🧴 Producto / Mezcla a aplicar</div>
-      <div id="pa-prod-chips" style="margin-bottom:.8rem">
-        <div class="prod-chip active" onclick="pulvSetProdAgua(this,'glifosato')">Glifosato solo</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'glifo_2bd')">Glifosato + 2,4-D</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'glifo_dicamba')">Glifosato + Dicamba</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'als')">ALS (sulfonilurea)</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'fungicida')">Fungicida</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'insecticida')">Insecticida</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'graminicida')">Graminicida</div>
-        <div class="prod-chip" onclick="pulvSetProdAgua(this,'foliar')">Fertilizante foliar</div>
-      </div>
-      <button onclick="pulvCalcAgua()" class="btn btn-p">🔬 Analizar y recomendar</button>
-    </div>
-
-    <div class="grid-2">
+    <!-- Diagnóstico + Adyuvantes cuantitativos -->
+    <div class="grid-2 agua-res-grid">
       <div class="panel-card">
-        <div class="card-hdr"><div class="card-ttl">Calidad de Agua</div><div id="pa-agua-badge" style="font-size:1.2rem">❓</div></div>
-        <div class="card-bdy" id="pa-agua-recs"><p class="txt-muted">Completá los datos para ver el análisis.</p></div>
+        <div class="card-hdr">
+          <div>
+            <div class="card-ttl">Diagnóstico de Calidad de Agua</div>
+            <div class="agua-card-sub" id="pa-agua-score">Índice de aptitud y riesgo químico</div>
+          </div>
+          <div id="pa-agua-badge" class="agua-sem-badge">—</div>
+        </div>
+        <div class="card-bdy">
+          <div id="pa-agua-recs"><p class="txt-muted">Completá los datos para ver el análisis.</p></div>
+          <div id="pa-orden-carga" class="agua-wales-box"></div>
+        </div>
       </div>
       <div class="panel-card">
-        <div class="card-hdr"><div class="card-ttl">Adyuvantes Recomendados</div><div id="pa-ady-sem" style="font-size:.7rem;font-weight:700;color:rgba(28,18,8,.4)">—</div></div>
-        <div class="card-bdy" id="pa-ady-recs"><p class="txt-muted">Los adyuvantes se recomendarán según producto, pH y condiciones meteo.</p></div>
+        <div class="card-hdr">
+          <div>
+            <div class="card-ttl">Receta de Acondicionamiento</div>
+            <div class="agua-card-sub" id="pa-ady-tank-meta">Dosis / 100 L · Por tanque · Total lote</div>
+          </div>
+          <div id="pa-ady-sem" class="agua-ady-sem-badge">—</div>
+        </div>
+        <div class="card-bdy">
+          <div id="pa-ady-recs"><p class="txt-muted">Los adyuvantes se calculan automáticamente según análisis, producto y clima.</p></div>
+          <div class="agua-action-row">
+            <button type="button" class="btn btn-p btn-sm" onclick="pulvEnviarAdyuvantesACaldo()">⚡ Enviar adyuvantes a Caldo</button>
+            <button type="button" class="btn btn-s btn-sm" onclick="pulvCompartirAguaWA()">📲 Enviar receta WA</button>
+          </div>
+        </div>
       </div>
     </div>
-    <div style="margin-top:.8rem;font-size:.7rem;color:rgba(237,224,196,.25);text-align:center">Recomendaciones basadas en INTA · CASAFE · Extensión INTA Marcos Juárez y Oliveros · Verificar marbete del producto</div>
+    <div class="agua-footnote">Criterios INTA (Marcos Juárez · Oliveros · Balcarce) · CASAFE · Normativa SENASA vigente (sin activos prohibidos) · Verificar marbete específico del formulado.</div>
   </div>
 
 </div>
@@ -5623,7 +5723,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=273"></script>
+<script src="js/config.js?v=274"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

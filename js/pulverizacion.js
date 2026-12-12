@@ -2546,133 +2546,281 @@ function consultarAsistenteHRAC(nombreMaleza) {
 renderHRAC();
 
 
-// ═══ CALIDAD DE AGUA ═══════════════════════════════════════
+// ═══ CALIDAD DE AGUA v2 (INTA · CASAFE · SENASA) ═══════════
 
 let productoAgua = 'glifosato';
 let phActual = 7.5;
 let fuenteAgua = 'pozo';
+let turbidezAgua = 'limpia';
+let _ultimosAdyuvantesAgua = [];
+let _ultimoResumenAgua = null;
 
-// Perfiles típicos de pH por fuente
+// Perfiles orientativos argentinos por fuente
 const FUENTES_PH = {
-  red:    { ph: 7.8, tds: 350, label: 'Red pública: pH típico 7.5–8.5, TDS ~200–500 ppm' },
-  pozo:   { ph: 7.5, tds: 500, label: 'Agua de pozo: pH típico 7.0–8.5, TDS muy variable' },
-  laguna: { ph: 8.2, tds: 800, label: 'Laguna/zanja: pH típico 7.5–9.0, alto TDS estacional' },
-  canal:  { ph: 7.6, tds: 450, label: 'Canal de riego: pH típico 7.0–8.5, TDS moderado' },
+  pozo:   { ph: 7.5, tds: 550, dureza: 320, bicarb: 380, label: 'Pozo pampeano' },
+  laguna: { ph: 8.0, tds: 850, dureza: 480, bicarb: 460, label: 'Laguna / Represa' },
+  rio:    { ph: 7.6, tds: 420, dureza: 240, bicarb: 260, label: 'Río / Arroyo' },
+  canal:  { ph: 7.6, tds: 420, dureza: 240, bicarb: 260, label: 'Río / Canal' },
+  red:    { ph: 7.4, tds: 320, dureza: 180, bicarb: 210, label: 'Red / Cisterna' },
 };
 
-// Base de conocimiento pH por producto
+// Base química-agronómica calibrada por grupo de producto (INTA · CASAFE · SENASA)
 const PRODUCTO_PH = {
   glifosato: {
-    ph_optimo: [4.5, 6.5],
-    ph_limite: [6.5, 7.5],
-    ph_critico: [7.5, 10],
-    problema_alcalino: 'El glifosato se hidroliza rápidamente en agua alcalina (pH > 7). Por cada unidad de pH sobre 7, la vida media del producto en el caldo se reduce a la mitad. A pH 8 puede perder 20–30% de eficacia antes de depositarse en la hoja.',
-    problema_tds: 'Los cationes Ca²⁺ y Mg²⁺ de agua dura forman sales insolubles con el glifosato, neutralizando el principio activo antes de la aplicación.',
-    acidificante: true,
-    sulfato_amonio: true,
-    sensibilidad_tds: 'alta',
+    label: 'Glifosato solo',
+    ph_optimo: [4.5, 5.5],
+    ph_tolerable: [4.0, 6.5],
+    acidificarSiMayorA: 6.0,
+    saPermitido: true,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'alta',
+    sensTurbidez: 'critica',
+    problema_alcalino: 'El glifosato es un ácido débil (pKa ~5,6): en agua alcalina se disocia en aniones que se complejan con Ca²⁺ y Mg²⁺ y penetran menos la cutícula foliar, pudiendo perder 15–35% de eficacia.',
+    ordenWales: [
+      'Cargar ½ tanque de agua limpia (evitar barro/arcilla en suspensión).',
+      'Agregar Sulfato de Amonio o secuestrante catiónico y agitar 3–5 min.',
+      'Agregar acidificante / buffer hasta pH objetivo 4,5–5,5 y verificar.',
+      'Incorporar Glifosato (SL) manteniendo agitación suave.',
+      'Agregar coadyuvante / antideriva al final y completar volumen.'
+    ],
   },
   glifo_2bd: {
-    ph_optimo: [4.5, 6.0],
-    ph_limite: [6.0, 7.0],
-    ph_critico: [7.0, 10],
-    problema_alcalino: 'La mezcla glifosato + 2,4-D requiere pH más bajo que cada producto por separado. El 2,4-D amina es estable en rango amplio pero el glifosato se degrada. Mantener pH 5–6 es crítico.',
-    problema_tds: 'Igual que glifosato solo. El TDS alto antagoniza principalmente al glifosato de la mezcla.',
-    acidificante: true,
-    sulfato_amonio: true,
-    sensibilidad_tds: 'alta',
+    label: 'Glifosato + 2,4-D',
+    ph_optimo: [5.0, 6.0],
+    ph_tolerable: [4.8, 6.5],
+    acidificarSiMayorA: 6.2,
+    alertaPhBajo: 4.8,
+    textoPhBajo: 'Con pH menor a 4,8 algunas formulaciones de 2,4-D amina pueden precipitar como ácido libre (corte de caldo) y aumentar la volatilidad. Mantener pH entre 5,0 y 6,0.',
+    saPermitido: true,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'alta',
+    sensTurbidez: 'critica',
+    problema_alcalino: 'En mezcla Glifosato + 2,4-D el pH alto favorece el antagonismo catiónico sobre ambos ácidos débiles. Ajustar a pH 5,0–6,0 (nunca debajo de 4,8) y acondicionar cationes antes de cargar.',
+    ordenWales: [
+      'Cargar ½ a ⅔ de tanque de agua limpia.',
+      'Agregar Sulfato de Amonio (disolver completo 5 min) y ajustar pH a 5,0–6,0.',
+      'Agregar 2,4-D (sal colina/amina) primero y homogeneizar bien.',
+      'Incorporar Glifosato (evitar mezclar concentrados puros entre sí).',
+      'Agregar antideriva si corresponde y completar con agua.'
+    ],
   },
   glifo_dicamba: {
-    ph_optimo: [4.5, 6.0],
-    ph_limite: [6.0, 7.5],
-    ph_critico: [7.5, 10],
-    problema_alcalino: 'El dicamba es estable en rango amplio de pH. El riesgo es el glifosato. A pH > 7.5 la hidrólisis alcalina del glifosato compromete la eficacia de la mezcla.',
-    problema_tds: 'Moderado. El dicamba no se ve afectado por TDS alto pero el glifosato sí.',
-    acidificante: true,
-    sulfato_amonio: true,
-    sensibilidad_tds: 'alta',
+    label: 'Glifosato + Dicamba',
+    ph_optimo: [5.5, 6.5],
+    ph_tolerable: [5.0, 7.0],
+    acidificarSiMayorA: 7.0,
+    alertaPhBajo: 5.0,
+    textoPhBajo: 'ALERTA VOLATILIDAD: pH menor a 5,0 desplaza la sal de dicamba (DGA/BAPMA) hacia ácido dicamba libre volátil, generando deriva secundaria sobre soja no-Xtend y cultivos sensibles. NO bajar de pH 5,5.',
+    saPermitido: false,
+    saProhibido: true,
+    noAcidificar: false,
+    sensDureza: 'alta',
+    sensTurbidez: 'critica',
+    problema_alcalino: 'A pH > 7,0 baja la eficacia del glifosato de la mezcla, pero con Dicamba está PROHIBIDO usar Sulfato de Amonio o acidificar por debajo de pH 5,0. Usar solo secuestrante quelatante libre de amonio y boquillas gota ultra-gruesa (TTI/AI).',
+    ordenWales: [
+      'Cargar ⅔ de tanque de agua limpia (NO agregar Sulfato de Amonio).',
+      'Agregar secuestrante catiónico LIBRE DE AMONIO (EDTA/orgánico) manteniendo pH 5,5–6,5.',
+      'Incorporar Dicamba (DGA/BAPMA) y agitar suavemente.',
+      'Agregar Glifosato formulado aprobado para la mezcla.',
+      'Sumar reductor de deriva / antideriva compatible + boquillas TTI/AI y completar tanque.'
+    ],
   },
   als: {
-    ph_optimo: [5.0, 7.0],
-    ph_limite: [7.0, 8.0],
-    ph_critico: [4.0, 5.0],
-    problema_alcalino: 'Las sulfonilureas e imidazolinonas son más estables que el glifosato pero el pH alcalino acelera la hidrólisis. A pH > 8 la degradación es significativa.',
-    problema_tds: 'Baja sensibilidad al TDS. Los cationes Ca/Mg no antagonizan significativamente a los ALS.',
-    acidificante: false,
-    sulfato_amonio: false,
-    sensibilidad_tds: 'baja',
-    alerta_ph_bajo: 'Ojo: con pH < 5 los ALS también se degradan por hidrólisis ácida.',
+    label: 'ALS (Sulfonilureas)',
+    ph_optimo: [6.5, 7.5],
+    ph_tolerable: [6.0, 8.2],
+    acidificarSiMayorA: 8.3,
+    alertaPhBajo: 6.0,
+    textoPhBajo: 'HIDRÓLISIS ÁCIDA: las sulfonilureas (metsulfurón, clorimurón, nicosulfurón) se degradan rápidamente y pierden solubilidad en agua ácida (pH < 6,0). NO acidificar este caldo.',
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: true,
+    sensDureza: 'baja',
+    sensTurbidez: 'baja',
+    problema_alcalino: 'Las sulfonilureas son más solubles y estables en rango neutro a levemente alcalino (6,5–7,5). Solo a pH > 8,2 conviene bajar suavemente hacia 7,0 (nunca por debajo de 6,5).',
+    ordenWales: [
+      'Cargar ½ tanque de agua (verificar pH 6,5–7,5 · NO usar acidificantes).',
+      'Pre-disolver los gránulos dispersables (WG/WDG) en balde con agitación.',
+      'Incorporar la sulfonilurea con el agitador encendido (evitar dejar caldo de un día para otro).',
+      'Agregar aceite/surfactante no iónico según marbete.',
+      'Completar tanque y lavar circuito completo al finalizar (alta sensibilidad en cultivos sucesores).'
+    ],
   },
-  fungicida: {
-    ph_optimo: [5.0, 8.0],
-    ph_limite: [8.0, 9.0],
-    ph_critico: [9.0, 10],
-    problema_alcalino: 'Los triazoles y estrobilurinas son generalmente estables en rango amplio de pH. El problema a pH > 9 es la estabilidad de la emulsión del formulado.',
-    problema_tds: 'Baja sensibilidad. Los fungicidas de formulación EC o SC no se ven significativamente afectados por dureza.',
-    acidificante: false,
-    sulfato_amonio: false,
-    sensibilidad_tds: 'baja',
-  },
-  insecticida: {
-    ph_optimo: [5.0, 7.0],
-    ph_limite: [7.0, 8.0],
-    ph_critico: [8.0, 10],
-    problema_alcalino: 'Los organofosforados (clorpirifos, metamidofos) son muy sensibles al pH alcalino — se hidrolizan rápidamente. Los piretroides son moderadamente estables.',
-    problema_tds: 'Baja-media. Algunos OP pueden precipitar con agua muy dura.',
-    acidificante: true,
-    sulfato_amonio: false,
-    sensibilidad_tds: 'media',
-    alerta_op: '⚠ Clorpirifos y otros OP: vida media de horas en agua alcalina. Usar buffer de pH es imprescindible.',
+  preemergente: {
+    label: 'Pre-emergentes (Residual)',
+    ph_optimo: [6.0, 7.5],
+    ph_tolerable: [5.5, 8.2],
+    acidificarSiMayorA: 8.2,
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'media',
+    sensTurbidez: 'media',
+    problema_alcalino: 'En residuales (atrazina, s-metolacloro, sulfentrazone, flumioxazin, PPO), el pH extremo (> 8,2) o dureza alta puede desestabilizar suspensiones (SC/WG) o emulsiones (EC). Realizar prueba de jarrita previa.',
+    ordenWales: [
+      'Cargar ½ tanque de agua limpia con agitación continua.',
+      '1° Polvos / Gránulos (WP, WG, WDG — ej. Atrazina 90% WG) bien pre-dispersados.',
+      '2° Suspensiones concentradas (SC, CS — ej. Sulfentrazone / Flumioxazin).',
+      '3° Concentrados emulsionables (EC — ej. S-Metolacloro / Acetoclor).',
+      '4° Si va en mezcla con quemante (Glifosato SL), incorporarlo al final y completar agua.'
+    ],
   },
   graminicida: {
-    ph_optimo: [5.0, 7.0],
-    ph_limite: [7.0, 8.0],
-    ph_critico: [8.0, 10],
-    problema_alcalino: 'Los graminicidas ACCasa (cletodim, haloxifop, quizalofop) se degradan en agua alcalina. La formulación EC es más sensible.',
-    problema_tds: 'Media. El aceite metilado requerido para algunos graminicidas puede emulsionar mal con agua muy dura.',
-    acidificante: false,
-    sulfato_amonio: false,
-    sensibilidad_tds: 'media',
-    requiere_aceite: true,
+    label: 'Graminicidas (ACCasa)',
+    ph_optimo: [5.5, 6.5],
+    ph_tolerable: [5.0, 7.2],
+    acidificarSiMayorA: 7.2,
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'media',
+    sensTurbidez: 'media',
+    requiereAceite: true,
+    problema_alcalino: 'Los graminicidas ACCasa (cletodim, haloxifop, quizalofop) pierden estabilidad en agua alcalina (pH > 7,2) y el agua muy dura puede afectar la emulsión del aceite metilado.',
+    ordenWales: [
+      'Cargar ½ tanque de agua limpia.',
+      'Corregir pH a 5,5–6,5 si el agua supera 7,2 (y secuestrante si dureza > 300 ppm).',
+      'Incorporar el graminicida (EC) con agitación constante.',
+      'Agregar Aceite Metilado de Soja (MSO 0,5–1% v/v) imprescindible para penetración.',
+      'Completar tanque (evitar mezclar con 2,4-D/dicamba en el mismo caldo por antagonismo fisiológico).'
+    ],
+  },
+  fungicida: {
+    label: 'Fungicida foliar',
+    ph_optimo: [5.5, 7.0],
+    ph_tolerable: [5.0, 8.0],
+    acidificarSiMayorA: 8.0,
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'baja',
+    sensTurbidez: 'media',
+    problema_alcalino: 'Triazoles, estrobilurinas y carboxamidas (SDHI) toleran bien pH 5,5–7,5. Por encima de pH 8,0 conviene amortiguar para cuidar la estabilidad de emulsión y evitar hidrólisis en captan/clorotalonil.',
+    ordenWales: [
+      'Cargar ½ tanque de agua limpia.',
+      'Corregir pH solo si supera 8,0 (target 6,0–7,0).',
+      'Incorporar fungicida (SC / WG / EC en orden WALES).',
+      'Agregar coadyuvante penetrante/adherente según cobertura y estrés foliar.',
+      'Completar volumen (priorizar cobertura de tercio medio/inferior con gota media).'
+    ],
+  },
+  insecticida: {
+    label: 'Insecticida',
+    ph_optimo: [5.5, 6.5],
+    ph_tolerable: [5.0, 7.2],
+    acidificarSiMayorA: 7.0,
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'media',
+    sensTurbidez: 'media',
+    problema_alcalino: 'Varios insecticidas (especialmente carbamatos, organofosforados autorizados y algunos piretroides/avermectinas) sufren hidrólisis alcalina acelerada con pH > 7,2, reduciendo drásticamente su vida media en el tanque.',
+    ordenWales: [
+      'Cargar ½ tanque de agua limpia.',
+      'Regular pH a 5,5–6,5 ANTES de incorporar el insecticida (clave contra hidrólisis alcalina).',
+      'Cargar formulaciones SC / CS / WG (diamidas, espinosinas, microencapsulados) primero.',
+      'Luego incorporar EC / SL (piretroides, neonicotinoides) y coadyuvante siliconado/antievaporante.',
+      'Aplicar de inmediato — no dejar caldo de insecticida preparado de un día para otro.'
+    ],
   },
   foliar: {
+    label: 'Fertilizante foliar',
     ph_optimo: [5.5, 6.5],
-    ph_limite: [6.5, 7.5],
-    ph_critico: [7.5, 10],
-    problema_alcalino: 'El pH alcalino reduce la absorción foliar de micronutrientes. La urea foliar requiere pH 5.5–6.5 para máxima absorción.',
-    problema_tds: 'Alta para micronutrientes. El TDS elevado puede competir con la absorción del nutriente aplicado.',
-    acidificante: true,
-    sulfato_amonio: false,
-    sensibilidad_tds: 'media',
+    ph_tolerable: [5.0, 7.2],
+    acidificarSiMayorA: 7.2,
+    saPermitido: false,
+    saProhibido: false,
+    noAcidificar: false,
+    sensDureza: 'media',
+    sensTurbidez: 'baja',
+    problema_alcalino: 'En agua alcalina (pH > 7,2) micronutrientes metálicos (Zn, Mn, Fe, Cu, B) y fósforo foliar pueden precipitar como hidróxidos/carbonatos insolubles reduciendo la absorción foliar.',
+    ordenWales: [
+      'Cargar ⅔ de tanque de agua limpia.',
+      'Ajustar pH a 5,5–6,5 si supera 7,2 y evitar mezclas con fosfatos + calcio concentrados.',
+      'Incorporar el fertilizante foliar con agitación constante.',
+      'Agregar tensioactivo no iónico para mejorar mojado foliar.',
+      'Aplicar con HR > 55% y T° < 28 °C para evitar fitotoxicidad salina.'
+    ],
   },
 };
 
-function setFuente(el, fuente) {
-  fuenteAgua = fuente;
-  document.querySelectorAll('.fuente-btn').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
-  // Prellenar valores típicos
-  const f = FUENTES_PH[fuente];
-  actualizarPH(f.ph);
-  const phInput = document.getElementById('ph-slider') || document.getElementById('pa-ph');
-  const tdsInput = document.getElementById('agua-tds') || document.getElementById('pa-tds');
-  if (phInput) phInput.value = f.ph;
-  if (tdsInput && (!tdsInput.value || parseInt(tdsInput.value, 10) === 500)) {
-    tdsInput.value = f.tds;
+function pulvLeerContextoTanqueAgua() {
+  var lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+  var tanqueL = parseFloat(pulvGetValue('c-tanque')) || 3000;
+  var volHa = parseFloat(pulvGetValue('c-vol')) || 80;
+  var ha = parseFloat(pulvGetValue('c-ha')) || (lote && lote.data && parseFloat(lote.data.ha)) || 50;
+  if (!(tanqueL > 0)) tanqueL = 3000;
+  if (!(volHa > 0)) volHa = 80;
+  if (!(ha > 0)) ha = 50;
+  var aguaTotalL = Math.round(ha * volHa);
+  return {
+    loteNombre: (lote && lote.nombre) || 'Lote activo',
+    tanqueL: tanqueL,
+    volHa: volHa,
+    ha: ha,
+    aguaTotalL: aguaTotalL,
+  };
+}
+
+function pulvFmtDosisAgua(cant, unidad) {
+  if (!isFinite(cant) || cant <= 0) return '—';
+  if (unidad === 'cc') {
+    if (cant >= 1000) return (cant / 1000).toFixed(cant >= 10000 ? 1 : 2).replace('.', ',') + ' L';
+    return Math.round(cant) + ' cc';
   }
-  calcularAgua();
+  if (unidad === 'kg') {
+    if (cant < 1) return Math.round(cant * 1000) + ' g';
+    return cant.toFixed(cant >= 10 ? 1 : 2).replace('.', ',') + ' kg';
+  }
+  return cant.toFixed(cant >= 10 ? 1 : 2).replace('.', ',') + ' ' + unidad;
+}
+
+function setFuente(el, fuente) {
+  // Soporta claves string ('pozo','laguna','rio','red') y fallback seguro si llega número legacy
+  let key = fuente;
+  if (typeof fuente === 'number') {
+    key = fuente <= 6.8 ? 'laguna' : fuente >= 8.0 ? 'red' : fuente >= 7.7 ? 'rio' : 'pozo';
+  }
+  const f = FUENTES_PH[key] || FUENTES_PH.pozo;
+  fuenteAgua = FUENTES_PH[key] ? key : 'pozo';
+
+  document.querySelectorAll('#pulv-agua .fuente-btn').forEach(b => b.classList.remove('active'));
+  if (el && el.classList) {
+    el.classList.add('active');
+  } else {
+    const btn = document.querySelector('#pulv-agua .fuente-btn[data-fuente="' + fuenteAgua + '"]');
+    if (btn) btn.classList.add('active');
+  }
+
+  const tdsInput = document.getElementById('pa-tds') || document.getElementById('agua-tds');
+  const ceInput = document.getElementById('agua-ce');
+  const durInput = document.getElementById('pa-dureza');
+  const bicInput = document.getElementById('pa-bicarb');
+  if (tdsInput) tdsInput.value = f.tds;
+  if (ceInput) ceInput.value = Math.round(f.tds / 0.64);
+  if (durInput) durInput.value = f.dureza;
+  if (bicInput) bicInput.value = f.bicarb;
+
+  actualizarPH(f.ph);
 }
 
 function actualizarPH(val) {
-  phActual = parseFloat(val);
+  const num = parseFloat(val);
+  if (isNaN(num)) return;
+  phActual = Math.max(4, Math.min(10, num));
   const display = document.getElementById('ph-display') || document.getElementById('pa-ph-num');
-  const input = document.getElementById('ph-slider') || document.getElementById('pa-ph');
+  const input = document.getElementById('pa-ph') || document.getElementById('ph-slider');
+  const range = document.getElementById('pa-ph-range');
   if (display) display.textContent = phActual.toFixed(1);
-  if (input) input.value = phActual;
-  // Posicionar thumb (pH 4–10 = 0–100%)
+  if (input && document.activeElement !== input) input.value = phActual.toFixed(1);
+  if (range) range.value = phActual.toFixed(1);
+
   const pct = ((phActual - 4) / 6) * 100;
   const thumb = document.getElementById('ph-thumb') || document.getElementById('pa-ph-thumb');
   if (thumb) thumb.style.left = pct + '%';
+
   calcularAgua();
 }
 
@@ -2683,9 +2831,27 @@ function actualizarPHManual(val) {
 }
 
 function setProductoAgua(el, prod) {
+  if (!PRODUCTO_PH[prod]) return;
   productoAgua = prod;
-  document.querySelectorAll('.prod-chip').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
+  document.querySelectorAll('#pulv-agua .prod-chip').forEach(b => b.classList.remove('active'));
+  if (el && el.classList) {
+    el.classList.add('active');
+  } else {
+    const chip = document.querySelector('#pulv-agua .prod-chip[data-prod="' + prod + '"]');
+    if (chip) chip.classList.add('active');
+  }
+  calcularAgua();
+}
+
+function pulvSetTurbidezAgua(el, val) {
+  turbidezAgua = (val === 'leve' || val === 'turbia') ? val : 'limpia';
+  document.querySelectorAll('#pulv-agua .agua-turb-btn').forEach(b => b.classList.remove('active'));
+  if (el && el.classList) {
+    el.classList.add('active');
+  } else {
+    const btn = document.querySelector('#pulv-agua .agua-turb-btn[data-turb="' + turbidezAgua + '"]');
+    if (btn) btn.classList.add('active');
+  }
   calcularAgua();
 }
 
@@ -2693,21 +2859,32 @@ function sincronizarCE() {
   const ceEl = document.getElementById('agua-ce');
   const ce = parseFloat(ceEl ? ceEl.value : '');
   if (!isNaN(ce) && ce > 0) {
-    // CE (µS/cm) ≈ TDS (ppm) × 0.64 (factor empírico)
     const tds = Math.round(ce * 0.64);
-    const tdsInput = document.getElementById('agua-tds') || document.getElementById('pa-tds');
+    const tdsInput = document.getElementById('pa-tds') || document.getElementById('agua-tds');
     if (tdsInput) tdsInput.value = tds;
-    calcularAgua();
   }
+  calcularAgua();
+}
+
+function pulvSincronizarTDSaCE() {
+  const tdsEl = document.getElementById('pa-tds') || document.getElementById('agua-tds');
+  const ceEl = document.getElementById('agua-ce');
+  const tds = parseFloat(tdsEl ? tdsEl.value : '');
+  if (ceEl && !isNaN(tds) && tds > 0 && document.activeElement !== ceEl) {
+    ceEl.value = Math.round(tds / 0.64);
+  }
+  calcularAgua();
 }
 
 function calcDeltaT() {
   if (!STATE.meteo) return null;
+  // Unificado con Condiciones y Deriva: fórmula exacta de Stull (2011)
+  if (typeof pulvCalcDeltaTVal === 'function') {
+    return pulvCalcDeltaTVal(STATE.meteo.temperature_2m, STATE.meteo.relative_humidity_2m);
+  }
   const T = STATE.meteo.temperature_2m;
   const Td = STATE.meteo.dew_point_2m;
-  // Aproximación: Tbh ≈ T - (T - Td) / 3  (fórmula empírica Stull)
-  const Tbh = T - (T - Td) / 3;
-  return parseFloat((T - Tbh).toFixed(1));
+  return parseFloat(((T - Td) / 3).toFixed(1));
 }
 
 function renderDeltaT() {
@@ -2719,312 +2896,780 @@ function renderDeltaT() {
 
   if (dt === null) {
     elVal.textContent = '—';
-    elLabel.textContent = 'Sin datos meteo · actualizá GPS';
+    elLabel.textContent = 'Sin datos meteo · actualizá el lote';
     return;
   }
 
   elVal.textContent = dt.toFixed(1) + '°C';
 
   let color, label;
-  if (dt < 8) {
-    color = 'var(--ok)'; label = 'Condición óptima';
-  } else if (dt < 10) {
-    color = 'var(--caution)'; label = 'Precaución — evaporación elevada';
+  if (dt < 2) {
+    color = '#7CC4FA'; label = 'Muy bajo (<2 °C) · riesgo de inversión térmica';
+  } else if (dt <= 8) {
+    color = '#8EE8A8'; label = 'Condición óptima (2–8 °C)';
+  } else if (dt <= 10) {
+    color = '#F7D888'; label = 'Precaución · evaporación elevada';
   } else {
-    color = 'var(--red)'; label = 'No aplicar — pérdida severa de gotas';
+    color = '#FFA896'; label = 'No aplicar · evaporación severa';
   }
   elVal.style.color = color;
   elLabel.textContent = label;
 
-  // Cursor: 0°C=0%, 10°C+=100%
-  const pct = Math.min((dt / 12) * 100, 100);
+  const pct = Math.max(0, Math.min((dt / 12) * 100, 100));
   cursor.style.left = pct + '%';
 }
 
 function renderMeteoBadges() {
   if (!STATE.meteo) return;
-  const v = STATE.meteo.wind_speed_10m;
-  const hr = STATE.meteo.relative_humidity_2m;
+  const v = Number(STATE.meteo.wind_speed_10m) || 0;
+  const raf = Number(STATE.meteo.wind_gusts_10m) || 0;
+  const hr = Number(STATE.meteo.relative_humidity_2m) || 0;
+  const temp = Number(STATE.meteo.temperature_2m);
   const dir = gradosADireccion(STATE.meteo.wind_direction_10m);
 
   const vientoVal = document.getElementById('agua-viento-val') || document.getElementById('pa-viento-val');
-  if (vientoVal) vientoVal.textContent = v.toFixed(1);
+  if (vientoVal) {
+    vientoVal.textContent = v.toFixed(1);
+    vientoVal.style.color = (raf > 30 || v > 25) ? '#FFA896' : (raf > 20 || v > 15) ? '#F7D888' : '#8EE8A8';
+  }
   const vientoLabel = document.getElementById('agua-viento-label') || document.getElementById('pa-viento-lbl');
-  if (vientoLabel) vientoLabel.textContent = 'km/h · ' + (v > 25 ? 'Excesivo' : v > 15 ? 'Moderado' : v < 3 ? 'Muy bajo' : 'Óptimo');
-  const vientoDir = document.getElementById('agua-viento-dir');
-  if (vientoDir) vientoDir.textContent = 'Direccion: ' + dir;
+  if (vientoLabel) {
+    const estV = (raf > 30 || v > 25) ? 'No apto (deriva alta)' : (raf > 20 || v > 15) ? 'Precaución' : v < 3 ? 'Muy bajo (inversión)' : 'Óptimo';
+    vientoLabel.textContent = 'km/h · ' + estV;
+  }
+  const vientoRaf = document.getElementById('pa-viento-raf') || document.getElementById('agua-viento-dir');
+  if (vientoRaf) {
+    vientoRaf.textContent = (raf > 0 ? 'Ráfagas ' + raf.toFixed(1) + ' km/h · ' : '') + 'Dir. ' + dir;
+    vientoRaf.style.color = raf > 30 ? '#FFA896' : raf > 20 ? '#F7D888' : '';
+  }
 
   const hrVal = document.getElementById('agua-hr-val') || document.getElementById('pa-hr-val');
-  if (hrVal) hrVal.textContent = hr;
+  if (hrVal) {
+    hrVal.textContent = hr + '%';
+    hrVal.style.color = hr < 45 ? '#FFA896' : hr < 55 ? '#F7D888' : '#8EE8A8';
+  }
   const hrLabel = document.getElementById('agua-hr-label') || document.getElementById('pa-hr-lbl');
-  if (hrLabel) hrLabel.textContent = hr < 45 ? 'HR muy baja' : hr < 60 ? 'HR baja' : 'HR adecuada';
+  if (hrLabel) hrLabel.textContent = hr < 45 ? 'HR crítica (evaporación)' : hr < 55 ? 'HR moderada-baja' : 'HR adecuada';
+  const hrTemp = document.getElementById('pa-hr-temp');
+  if (hrTemp && isFinite(temp)) {
+    hrTemp.textContent = 'Temperatura actual: ' + temp.toFixed(1) + ' °C';
+  }
 
   renderDeltaT();
 }
 
+function pulvActualizarFranjaOptimaPH(prod) {
+  const band = document.getElementById('pa-ph-opt-band');
+  if (band && prod && Array.isArray(prod.ph_optimo)) {
+    const leftPct = Math.max(0, Math.min(100, ((prod.ph_optimo[0] - 4) / 6) * 100));
+    const rightPct = Math.max(0, Math.min(100, ((prod.ph_optimo[1] - 4) / 6) * 100));
+    band.style.left = leftPct + '%';
+    band.style.width = Math.max(4, rightPct - leftPct) + '%';
+  }
+  const sub = document.getElementById('pa-ph-target-sub');
+  if (sub && prod) {
+    sub.textContent = 'Rango óptimo para ' + prod.label + ': pH ' + prod.ph_optimo[0].toFixed(1) + '–' + prod.ph_optimo[1].toFixed(1);
+  }
+  const prodPill = document.getElementById('pa-prod-target-pill');
+  if (prodPill && prod) {
+    prodPill.textContent = 'pH ideal ' + prod.ph_optimo[0].toFixed(1) + '–' + prod.ph_optimo[1].toFixed(1);
+  }
+}
+
 function calcularAgua() {
   const ph = phActual;
-  const tdsEl = document.getElementById('agua-tds') || document.getElementById('pa-tds');
-  const tds = parseFloat(tdsEl ? tdsEl.value : '') || 0;
-  const prod = PRODUCTO_PH[productoAgua];
+  const tdsEl = document.getElementById('pa-tds') || document.getElementById('agua-tds');
+  const durEl = document.getElementById('pa-dureza');
+  const bicEl = document.getElementById('pa-bicarb');
+  const prod = PRODUCTO_PH[productoAgua] || PRODUCTO_PH.glifosato;
   if (!prod || !tdsEl) return;
 
+  pulvActualizarFranjaOptimaPH(prod);
+
+  const tds = Math.max(0, parseFloat(tdsEl.value) || 0);
+  const durInputVal = durEl ? parseFloat(durEl.value) : NaN;
+  const durezaEsEstimada = !(isFinite(durInputVal) && durInputVal > 0);
+  const durezaEff = durezaEsEstimada ? Math.round(tds * 0.55) : Math.round(durInputVal);
+  const bicarb = (bicEl && isFinite(parseFloat(bicEl.value)) && parseFloat(bicEl.value) > 0) ? Math.round(parseFloat(bicEl.value)) : 0;
+
+  const ctxTanque = pulvLeerContextoTanqueAgua();
+  const tankCtxEl = document.getElementById('pa-tank-ctx');
+  if (tankCtxEl) {
+    tankCtxEl.textContent = 'Tanque ' + ctxTanque.tanqueL.toLocaleString('es-AR') + ' L · ' + ctxTanque.volHa + ' L/ha · ' + ctxTanque.ha.toFixed(1).replace('.', ',') + ' ha';
+  }
+
   const recs = [];
+  let riesgoEficaciaPct = 0;
 
-  // ── ANÁLISIS pH ──
+  // ── 1. ANÁLISIS pH ──
   const [phOk1, phOk2] = prod.ph_optimo;
-  const [phLim1, phLim2] = prod.ph_limite;
-  const [phCrit1, phCrit2] = prod.ph_critico;
+  const [phTol1, phTol2] = prod.ph_tolerable;
+  let phSt = 'ok';
 
-  let phEstado, phNivel;
   if (ph >= phOk1 && ph <= phOk2) {
-    phEstado = 'ok';
-    phNivel = 'ok';
+    phSt = 'ok';
     recs.push({
-      nivel:'ok', icon:'✅',
-      titulo:'pH óptimo (' + ph.toFixed(1) + ')',
-      texto:'El pH del agua está dentro del rango ideal para ' + getProductoLabel() + '. No se requiere corrección de pH.'
+      nivel: 'ok', icon: '✅',
+      titulo: 'pH óptimo (' + ph.toFixed(1) + ') para ' + prod.label,
+      texto: 'Dentro de la franja ideal (' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + '). No necesitás corrector de pH.'
     });
-  } else if (
-    (ph > phOk2 && ph <= (prod.ph_critico[0] || 99)) ||
-    (ph < phOk1 && ph >= 4)
-  ) {
-    phEstado = 'alerta'; phNivel = 'alerta';
-    const correccion = ph > phOk2 ? 'reducir' : 'elevar';
-    const target = ph > phOk2 ? phOk2 : phOk1;
+  } else if (prod.alertaPhBajo && ph < prod.alertaPhBajo) {
+    phSt = 'critico';
+    riesgoEficaciaPct += 25;
     recs.push({
-      nivel:'alerta', icon:'⚠️',
-      titulo:'pH fuera del rango óptimo (' + ph.toFixed(1) + ')',
-      texto:(prod.problema_alcalino || 'El pH actual puede reducir la eficacia del producto.') +
-        ' Recomendación: usar acidificante/buffer para ' + correccion + ' el pH a ' + target + '–' + phOk2 + '.'
+      nivel: 'critico', icon: '🚨',
+      titulo: 'pH demasiado ácido (' + ph.toFixed(1) + ') — riesgo químico',
+      texto: prod.textoPhBajo
+    });
+  } else if (ph >= phTol1 && ph <= phTol2) {
+    phSt = 'alerta';
+    riesgoEficaciaPct += 10;
+    const accion = ph > phOk2
+      ? (prod.noAcidificar ? 'No acidificar: mantenerse cerca de ' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + '.' : 'Recomendado amortiguar hacia pH ' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + ' antes de cargar el activo.')
+      : 'Levemente ácido para este grupo; evitar agregar acidificantes adicionales.';
+    recs.push({
+      nivel: 'alerta', icon: '⚠️',
+      titulo: 'pH fuera del óptimo (' + ph.toFixed(1) + ' · ideal ' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + ')',
+      texto: prod.problema_alcalino + ' ' + accion
     });
   } else {
-    phEstado = 'critico'; phNivel = 'critico';
+    phSt = 'critico';
+    riesgoEficaciaPct += 28;
+    const accionCrit = ph > phTol2
+      ? 'Corregir pH a ' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + ' con buffer/acidificante antes de incorporar el fitosanitario.'
+      : 'Evitar acidificantes y revisar la fuente de agua (target ' + phOk1.toFixed(1) + '–' + phOk2.toFixed(1) + ').';
     recs.push({
-      nivel:'critico', icon:'🚨',
-      titulo:'pH crítico (' + ph.toFixed(1) + ') — corrección urgente',
-      texto:(prod.problema_alcalino || 'El pH actual compromete severamente la eficacia.') +
-        ' Utilizar acidificante/buffer antes de agregar el fitosanitario. Target: pH ' + phOk1 + '–' + phOk2 + '.'
+      nivel: 'critico', icon: '🚨',
+      titulo: 'pH crítico (' + ph.toFixed(1) + ') — corrección imprescindible',
+      texto: prod.problema_alcalino + ' ' + accionCrit
     });
   }
 
-  if (prod.alerta_ph_bajo && ph < 5.0) {
-    recs.push({ nivel:'alerta', icon:'⚠️', titulo:'pH bajo — hidrólisis ácida', texto: prod.alerta_ph_bajo });
-  }
-  if (prod.alerta_op) {
-    recs.push({ nivel:'critico', icon:'⚠️', titulo:'Organofosforado sensible al pH', texto: prod.alerta_op });
+  // Pill pH
+  const phPill = document.getElementById('pa-ph-pill');
+  if (phPill) {
+    phPill.className = 'agua-ph-pill is-' + phSt;
+    phPill.textContent = phSt === 'ok' ? 'Óptimo' : phSt === 'alerta' ? 'Ajustar' : 'Crítico';
   }
 
-  // ── ANÁLISIS TDS ──
-  if (prod.sensibilidad_tds === 'alta') {
-    if (tds > 1000) {
+  // ── 2. ANÁLISIS DUREZA (Ca²⁺ + Mg²⁺) — MISMO UMBRAL QUE ADYUVANTES ──
+  const durTag = durezaEff + ' ppm CaCO₃' + (durezaEsEstimada ? ' (est. de TDS)' : ' (lab.)');
+  if (prod.sensDureza === 'alta') {
+    if (durezaEff > 300) {
+      riesgoEficaciaPct += 25;
       recs.push({
-        nivel:'critico', icon:'💧',
-        titulo:'Agua muy dura (TDS ' + tds + ' ppm) — antagonismo severo',
-        texto:'La alta concentración de Ca²⁺ y Mg²⁺ neutraliza el glifosato formando sales insolubles. ' +
-          'Se recomienda sulfato de amonio al 2–3% (v/v) o 2–3 kg/100 L de caldo antes de agregar el herbicida.'
+        nivel: 'critico', icon: '💎',
+        titulo: 'Agua dura (' + durTag + ') — antagonismo catiónico severo',
+        texto: prod.saProhibido
+          ? 'Alta carga de Ca²⁺/Mg²⁺ que inactiva el glifosato de la mezcla. Como lleva Dicamba, está PROHIBIDO usar Sulfato de Amonio: usar secuestrante quelatante libre de amonio.'
+          : 'Los cationes Ca²⁺ y Mg²⁺ forman complejos insolubles con el glifosato. Es imprescindible secuestrarlos con Sulfato de Amonio ANTES de agregar el herbicida.'
       });
-    } else if (tds > 500) {
+    } else if (durezaEff >= 150) {
+      riesgoEficaciaPct += 12;
       recs.push({
-        nivel:'alerta', icon:'💧',
-        titulo:'Agua moderadamente dura (TDS ' + tds + ' ppm)',
-        texto:'Se recomienda sulfato de amonio al 1–2% para prevenir el antagonismo catiónico sobre el glifosato. ' +
-          'Agregar el sulfato de amonio primero, dejar disolver, luego el herbicida.'
+        nivel: 'alerta', icon: '💎',
+        titulo: 'Dureza moderada (' + durTag + ') — conviene acondicionar',
+        texto: prod.saProhibido
+          ? 'Cationes moderados: usar secuestrante quelatante libre de amonio para proteger el glifosato sin disparar volatilidad del dicamba.'
+          : 'Con 150–300 ppm de dureza ya se observa pérdida de eficacia en dosis ajustadas o malezas grandes. Agregar Sulfato de Amonio primero al tanque.'
       });
     } else {
       recs.push({
-        nivel:'ok', icon:'💧',
-        titulo:'Calidad de agua adecuada (TDS ' + tds + ' ppm)',
-        texto:'El TDS no representa riesgo de antagonismo significativo para este producto.'
+        nivel: 'ok', icon: '💎',
+        titulo: 'Agua blanda (' + durTag + ') — bajo antagonismo',
+        texto: 'La concentración de cationes Ca²⁺/Mg²⁺ no genera bloqueo significativo para ' + prod.label + '.'
       });
     }
-  } else if (prod.sensibilidad_tds === 'media' && tds > 800) {
+  } else if (prod.sensDureza === 'media') {
+    if (durezaEff > 400) {
+      riesgoEficaciaPct += 10;
+      recs.push({
+        nivel: 'alerta', icon: '💎',
+        titulo: 'Dureza elevada (' + durTag + ') — controlar emulsión/suspensión',
+        texto: 'Con agua dura (> 400 ppm) las formulaciones EC/SC o el aceite metilado pueden cortar emulsión. Hacer prueba de jarrita previa y evaluar secuestrante.'
+      });
+    } else {
+      recs.push({
+        nivel: 'ok', icon: '💎',
+        titulo: 'Dureza aceptable (' + durTag + ') para ' + prod.label,
+        texto: 'Sin riesgo relevante de corte de emulsión ni precipitación por cationes.'
+      });
+    }
+  } else {
     recs.push({
-      nivel:'alerta', icon:'💧',
-      titulo:'TDS elevado (' + tds + ' ppm) — verificar emulsión',
-      texto:'Con agua muy dura, verificar que la formulación emulsione correctamente. Realizar prueba de jarrita antes de cargar el equipo.'
-    });
-  } else if (prod.sensibilidad_tds === 'baja') {
-    recs.push({
-      nivel:'info', icon:'💧',
-      titulo:'TDS ' + tds + ' ppm — sin riesgo para este producto',
-      texto:'Los cationes disueltos no afectan significativamente la eficacia de este tipo de herbicida/fungicida.'
+      nivel: 'info', icon: '💎',
+      titulo: 'Dureza ' + durTag + ' — baja sensibilidad',
+      texto: prod.label + ' no sufre antagonismo catiónico directo relevante por Ca²⁺/Mg²⁺.'
     });
   }
 
-  if (prod.requiere_aceite) {
+  const durPill = document.getElementById('pa-dureza-pill');
+  if (durPill) {
+    durPill.className = 'agua-ph-pill is-' + (durezaEff > 300 ? 'critico' : durezaEff >= 150 ? 'alerta' : 'ok');
+    durPill.textContent = durezaEff > 300 ? 'Dura · ' + durezaEff + ' ppm' : durezaEff >= 150 ? 'Mod. · ' + durezaEff + ' ppm' : 'Blanda · ' + durezaEff + ' ppm';
+  }
+
+  // ── 3. BICARBONATOS / PODER BUFFER ──
+  if (bicarb >= 350 && !prod.noAcidificar && ph > prod.ph_optimo[1]) {
+    riesgoEficaciaPct += 8;
     recs.push({
-      nivel:'info', icon:'🛢',
-      titulo:'Requiere aceite metilado de soja',
-      texto:'Los graminicidas ACCasa necesitan aceite metilado de soja al 0.5–1% v/v para mejorar la absorción cuticular. El agua dura puede afectar la calidad de la emulsión — realizar prueba de jarrita.'
+      nivel: 'alerta', icon: '🧪',
+      titulo: 'Alto poder buffer (HCO₃⁻ ' + bicarb + ' ppm)',
+      texto: 'Los bicarbonatos neutralizan el acidificante y hacen rebotar el pH hacia alcalino. Medir el pH en el tanque con peachímetro/tira después de agregar el corrector (suele exigir +30–50% de dosis).'
     });
   }
 
-  // Renderizar recomendaciones agua
+  // ── 4. TURBIDEZ / ARCILLA EN SUSPENSIÓN ──
+  if (turbidezAgua === 'turbia') {
+    if (prod.sensTurbidez === 'critica') {
+      riesgoEficaciaPct += 35;
+      recs.push({
+        nivel: 'critico', icon: '🟤',
+        titulo: 'Agua turbia / con barro — INACTIVACIÓN IRREVERSIBLE',
+        texto: 'Las partículas de arcilla y materia orgánica adsorben el glifosato de forma irreversible (ningún acidificante ni SA corrige el barro). Filtrar, decantar o cambiar de fuente de agua antes de cargar.'
+      });
+    } else {
+      riesgoEficaciaPct += 12;
+      recs.push({
+        nivel: 'alerta', icon: '🟤',
+        titulo: 'Agua turbia — riesgo de taponamiento de picos y filtros',
+        texto: 'Puede obstruir mallas (50–80 mesh) y reducir eficacia. Usar filtro de carga y decantar previamente.'
+      });
+    }
+  } else if (turbidezAgua === 'leve' && prod.sensTurbidez === 'critica') {
+    riesgoEficaciaPct += 10;
+    recs.push({
+      nivel: 'alerta', icon: '🌫️',
+      titulo: 'Turbidez leve — riesgo parcial de adsorción',
+      texto: 'Evitar tomar agua del fondo de lagunas/tanques con sedimento; usar filtrado en carga para proteger el glifosato.'
+    });
+  }
+
+  // ── 5. RIESGO ESPECÍFICO DICAMBA ──
+  if (prod.saProhibido) {
+    recs.push({
+      nivel: 'critico', icon: '⛔',
+      titulo: 'Regla de oro Dicamba: PROHIBIDO Sulfato de Amonio',
+      texto: 'Nunca mezclar Dicamba con Sulfato de Amonio ni fertilizantes con amonio: dispara la volatilización secundaria. Usar boquillas de inducción de aire gota ultra-gruesa (TTI/AI) y respetar vientos.'
+    });
+  }
+
+  // Render diagnóstico
   const container = document.getElementById('agua-recs') || document.getElementById('pa-agua-recs');
   if (!container) return;
-  container.innerHTML = recs.map(r => `
-    <div class="rec-item ${r.nivel}">
-      <div class="rec-icon">${r.icon}</div>
-      <div class="rec-content">
-        <div class="rec-titulo ${r.nivel}">${r.titulo}</div>
-        <div class="rec-texto">${r.texto}</div>
-      </div>
-    </div>`).join('');
+  container.innerHTML = recs.map(r => (
+    '<div class="rec-item ' + r.nivel + '">' +
+      '<div class="rec-icon">' + r.icon + '</div>' +
+      '<div class="rec-content">' +
+        '<div class="rec-titulo ' + r.nivel + '">' + r.titulo + '</div>' +
+        '<div class="rec-texto">' + r.texto + '</div>' +
+      '</div>' +
+    '</div>'
+  )).join('');
 
-  // Badge semáforo
-  const badge = document.getElementById('agua-semaforo-badge') || document.getElementById('pa-agua-badge');
+  // Render orden WALES
+  const walesBox = document.getElementById('pa-orden-carga');
+  if (walesBox && Array.isArray(prod.ordenWales)) {
+    walesBox.innerHTML =
+      '<div class="agua-wales-ttl">📋 Protocolo de orden de carga al tanque (WALES · ' + prod.label + ')</div>' +
+      '<div class="agua-wales-steps">' +
+      prod.ordenWales.map((step, i) => '<div class="agua-wales-step"><span class="agua-wales-num">' + (i + 1) + '</span><span>' + step + '</span></div>').join('') +
+      '</div>';
+  }
+
+  // Score y badge semáforo
+  const riesgoCap = Math.min(75, Math.round(riesgoEficaciaPct));
+  const aptitudScore = Math.max(15, 100 - riesgoCap);
   const hayCritico = recs.some(r => r.nivel === 'critico');
   const hayAlerta = recs.some(r => r.nivel === 'alerta');
-  if (badge) badge.textContent = hayCritico ? '🔴' : hayAlerta ? '🟡' : '🟢';
+  const semSt = hayCritico ? 'critico' : hayAlerta ? 'alerta' : 'ok';
 
-  // ── ADYUVANTES ──
-  calcularAdyuvantes(ph, tds, prod);
+  const badge = document.getElementById('agua-semaforo-badge') || document.getElementById('pa-agua-badge');
+  if (badge) {
+    badge.className = 'agua-sem-badge is-' + semSt;
+    badge.textContent = hayCritico ? '🔴 Corregir urgente · ' + aptitudScore + '/100' : hayAlerta ? '🟡 Acondicionar · ' + aptitudScore + '/100' : '🟢 Apta · ' + aptitudScore + '/100';
+  }
+  const scoreSub = document.getElementById('pa-agua-score');
+  if (scoreSub) {
+    scoreSub.textContent = riesgoCap > 0
+      ? 'Eficacia estimada en riesgo sin acondicionar: ~' + riesgoCap + '% · ' + prod.label
+      : 'Agua en condiciones óptimas para ' + prod.label + ' (pérdida química mínima)';
+  }
+
+  _ultimoResumenAgua = {
+    prod: prod,
+    ph: ph,
+    tds: tds,
+    durezaEff: durezaEff,
+    durezaEsEstimada: durezaEsEstimada,
+    bicarb: bicarb,
+    turbidez: turbidezAgua,
+    aptitudScore: aptitudScore,
+    riesgoCap: riesgoCap,
+    ctxTanque: ctxTanque,
+  };
+
+  calcularAdyuvantes(ph, durezaEff, bicarb, prod, ctxTanque);
 }
 
-function calcularAdyuvantes(ph, tds, prod) {
+function calcularAdyuvantes(ph, durezaEff, bicarb, prod, ctxTanque) {
   const dt = calcDeltaT();
-  const viento = STATE.meteo ? STATE.meteo.wind_speed_10m : null;
-  const hr = STATE.meteo ? STATE.meteo.relative_humidity_2m : null;
+  const viento = STATE.meteo ? Number(STATE.meteo.wind_speed_10m) : null;
+  const rafagas = STATE.meteo ? Number(STATE.meteo.wind_gusts_10m || 0) : null;
+  const hr = STATE.meteo ? Number(STATE.meteo.relative_humidity_2m) : null;
   const adyuvantes = [];
 
-  // 1. Acidificante / buffer pH
-  if (prod.acidificante && ph > 6.5) {
-    const urgencia = ph > 8 ? 'imprescindible' : ph > 7.5 ? 'recomendado' : 'recomendado';
+  const tankMeta = document.getElementById('pa-ady-tank-meta');
+  if (tankMeta && ctxTanque) {
+    tankMeta.textContent = 'Cálculo para tanque ' + ctxTanque.tanqueL.toLocaleString('es-AR') + ' L · lote ' + ctxTanque.aguaTotalL.toLocaleString('es-AR') + ' L (' + ctxTanque.ha.toFixed(1).replace('.', ',') + ' ha)';
+  }
+
+  // 1. Incompatibilidades PROHIBIDAS explícitas
+  if (prod.saProhibido) {
     adyuvantes.push({
-      nombre: 'Acidificante / buffer pH',
-      ejemplos: 'Ácido cítrico, Regulaid®, AgriBuf®, Citrolane®',
-      dosis: ph > 8 ? '300–500 cc/100 L' : '150–300 cc/100 L',
-      prioridad: urgencia,
-      razon: 'Corregir pH de ' + ph.toFixed(1) + ' → 5.0–6.5 antes de agregar el fitosanitario',
-      orden: 1,
+      nombre: 'Sulfato de Amonio (SA) — INCOMPATIBLE',
+      ejemplos: 'NO agregar (NH₄)₂SO₄ ni UAN con Dicamba',
+      dosisLabel: '0 (Prohibido)',
+      ratePer100: 0,
+      unit: 'kg',
+      prioridad: 'prohibido',
+      espera: 'NO CARGAR',
+      razon: 'El ion amonio dispara la volatilización del dicamba. Reemplazar por secuestrante quelatante libre de amonio.',
+      orden: -1,
+      exportable: false,
+    });
+  }
+  if (prod.noAcidificar && ph <= 8.0) {
+    adyuvantes.push({
+      nombre: 'Acidificante / Corrector ácido — NO USAR',
+      ejemplos: 'Evitar ácido cítrico, fosfórico o buffers ácidos con Sulfonilureas',
+      dosisLabel: '0 (Evitar)',
+      ratePer100: 0,
+      unit: 'cc',
+      prioridad: 'prohibido',
+      espera: 'NO ACIDIFICAR',
+      razon: 'Las sulfonilureas (ALS) sufren hidrólisis ácida por debajo de pH 6,0 y pierden solubilidad.',
+      orden: -1,
+      exportable: false,
     });
   }
 
-  // 2. Sulfato de amonio
-  if (prod.sulfato_amonio && tds > 300) {
-    adyuvantes.push({
-      nombre: 'Sulfato de amonio (SA)',
-      ejemplos: '(NH₄)₂SO₄ técnico o formulado',
-      dosis: tds > 800 ? '3 kg / 100 L caldo' : tds > 500 ? '2 kg / 100 L caldo' : '1–1.5 kg / 100 L caldo',
-      prioridad: tds > 800 ? 'imprescindible' : 'recomendado',
-      razon: 'Neutralizar antagonismo de Ca²⁺/Mg²⁺ (TDS ' + tds + ' ppm). Agregar PRIMERO al agua.',
-      orden: 0,
-    });
-  }
-
-  // 3. Antievaporante según Delta T
-  if (dt !== null) {
-    if (dt >= 8) {
+  // 2. Secuestrante de cationes (Sulfato de Amonio o Quelatante libre de amonio)
+  if (prod.sensDureza === 'alta' && durezaEff >= 150) {
+    if (prod.saPermitido) {
+      // Fórmula cuantitativa INTA/NDSU según ppm CaCO₃
+      const kg100 = Math.max(1.0, Math.min(3.0, Math.round((0.5 + durezaEff * 0.0028) * 10) / 10));
       adyuvantes.push({
-        nombre: 'Antievaporante',
-        ejemplos: 'Extravon®, Citowett®, Vapor Gard® (cera de pino)',
-        dosis: dt >= 10 ? '300–500 cc/100 L' : '200–300 cc/100 L',
-        prioridad: dt >= 10 ? 'imprescindible' : 'recomendado',
-        razon: 'Delta T ' + dt.toFixed(1) + '°C — evaporación de gotas aumentada. ' +
-          (dt >= 10 ? 'Pérdida severa de producto antes del contacto foliar.' : 'Riesgo moderado de pérdida por evaporación.'),
-        orden: 3,
+        nombre: 'Sulfato de Amonio (SA)',
+        caldoNombre: 'Sulfato de Amonio (acondicionador)',
+        activo: '(NH₄)₂SO₄',
+        sigla: 'SG',
+        ejemplos: '(NH₄)₂SO₄ técnico soluble o líquido formulado',
+        dosisLabel: kg100.toFixed(1).replace('.', ',') + ' kg / 100 L',
+        ratePer100: kg100,
+        unit: 'kg',
+        prioridad: durezaEff > 300 ? 'imprescindible' : 'recomendado',
+        espera: 'agitar 5 min antes del herbicida',
+        razon: 'Calculado para ' + durezaEff + ' ppm CaCO₃: bloquea Ca²⁺ y Mg²⁺ antes de cargar el herbicida.',
+        orden: 0,
+        exportable: true,
+      });
+    } else if (prod.saProhibido) {
+      const cc100 = durezaEff > 300 ? 250 : 150;
+      adyuvantes.push({
+        nombre: 'Secuestrante quelatante libre de amonio',
+        caldoNombre: 'Secuestrante sin amonio (EDTA)',
+        activo: 'Quelatante libre de NH₄⁺',
+        sigla: 'SL',
+        ejemplos: 'Acondicionadores a base de EDTA / ácidos orgánicos sin amonio (aprobados para Dicamba)',
+        dosisLabel: cc100 + ' cc / 100 L',
+        ratePer100: cc100,
+        unit: 'cc',
+        prioridad: durezaEff > 300 ? 'imprescindible' : 'recomendado',
+        espera: 'agitar 3–5 min primero',
+        razon: 'Neutraliza ' + durezaEff + ' ppm CaCO₃ para proteger al glifosato sin liberar amonio volátil.',
+        orden: 0,
+        exportable: true,
       });
     }
-  }
-
-  // 4. Reductor de deriva según viento
-  if (viento !== null && viento > 12) {
+  } else if (prod.sensDureza === 'media' && durezaEff > 400) {
     adyuvantes.push({
-      nombre: 'Reductor de deriva / engrosador de gota',
-      ejemplos: 'Atplus®, Bondbreaker®, Breakthru® S240',
-      dosis: '200–400 cc/100 L',
-      prioridad: viento > 18 ? 'imprescindible' : 'recomendado',
-      razon: 'Viento ' + viento.toFixed(1) + ' km/h — ' +
-        (viento > 18 ? 'riesgo alto de deriva. Aumentar tamaño de gota es imprescindible.' : 'riesgo moderado de deriva. Complementar con boquilla antideriva.'),
-      orden: 4,
+      nombre: 'Secuestrante de dureza / compatibilizador',
+      caldoNombre: 'Secuestrante compatibilizador',
+      activo: 'Secuestrante',
+      sigla: 'SL',
+      ejemplos: 'Secuestrante EDTA / acondicionador compatibilizador',
+      dosisLabel: '150 cc / 100 L',
+      ratePer100: 150,
+      unit: 'cc',
+      prioridad: 'recomendado',
+      espera: 'cargar antes del formulado',
+      razon: 'Dureza ' + durezaEff + ' ppm CaCO₃: mejora la estabilidad de la emulsión y previene cortes de caldo.',
+      orden: 0,
+      exportable: true,
     });
   }
 
-  // 5. Surfactante / coadyuvante general
-  if (productoAgua === 'graminicida') {
+  // 3. Corrector / Buffer de pH (solo cuando realmente hace falta y no está prohibido)
+  if (!prod.noAcidificar && prod.acidificarSiMayorA && ph > prod.acidificarSiMayorA) {
+    const deltaPH = ph - prod.ph_optimo[1];
+    const factorBuf = bicarb >= 350 ? 1.35 : 1.0;
+    const baseCc = deltaPH >= 2.0 ? 250 : deltaPH >= 1.0 ? 150 : 100;
+    const cc100 = Math.round((baseCc * factorBuf) / 25) * 25;
     adyuvantes.push({
-      nombre: 'Aceite metilado de soja (FAME)',
-      ejemplos: 'Hasten®, Soy Oil Methyl Ester, Assist®',
-      dosis: '0.5–1% v/v (500–1000 cc/100 L)',
+      nombre: 'Corrector / Buffer de pH',
+      caldoNombre: 'Corrector buffer de pH',
+      activo: 'Acidificante / Buffer',
+      sigla: 'SL',
+      ejemplos: 'Buffers comerciales (pH 5,0–5,5) con indicador colorimétrico · verificar con peachímetro',
+      dosisLabel: cc100 + ' cc / 100 L',
+      ratePer100: cc100,
+      unit: 'cc',
+      prioridad: ph > prod.ph_tolerable[1] ? 'imprescindible' : 'recomendado',
+      espera: 'verificar pH antes del activo',
+      razon: 'Bajar pH de ' + ph.toFixed(1) + ' → ' + prod.ph_optimo[0].toFixed(1) + '–' + prod.ph_optimo[1].toFixed(1) +
+        (bicarb >= 350 ? ' (dosis ajustada +35% por bicarbonatos ' + bicarb + ' ppm).' : '.'),
+      orden: 1,
+      exportable: true,
+    });
+  }
+
+  // 4. Aceite Metilado (MSO) obligatorio en graminicidas o surfactante por grupo
+  if (prod.requiereAceite) {
+    adyuvantes.push({
+      nombre: 'Aceite Metilado de Soja (MSO)',
+      caldoNombre: 'Aceite Metilado de Soja (MSO)',
+      activo: 'Éster metílico de soja',
+      sigla: 'EC',
+      ejemplos: 'MSO al 0,75% v/v (rango 0,5–1,0% según estrés de la gramínea)',
+      dosisLabel: '750 cc / 100 L',
+      ratePer100: 750,
+      unit: 'cc',
       prioridad: 'imprescindible',
-      razon: 'Los graminicidas ACCasa requieren aceite metilado para penetración cuticular eficaz.',
+      espera: 'cargar luego del graminicida',
+      razon: 'Imprescindible para la penetración cuticular de graminicidas ACCasa.',
       orden: 2,
+      exportable: true,
     });
-  } else if (['glifosato','glifo_2bd','glifo_dicamba'].includes(productoAgua)) {
+  } else if (['glifosato', 'glifo_2bd'].includes(productoAgua) && (hr !== null && hr < 60)) {
     adyuvantes.push({
-      nombre: 'Coadyuvante no iónico / silicona',
-      ejemplos: 'Silwet L-77®, Activator 90®, Silicone Plus®',
-      dosis: '100–200 cc/100 L',
+      nombre: 'Tensoactivo / Penetrante no iónico',
+      caldoNombre: 'Tensoactivo no iónico',
+      activo: 'Surfactante no iónico',
+      sigla: 'SL',
+      ejemplos: 'Alcohol graso etoxilado o organosiliconado (100 cc/100 L)',
+      dosisLabel: '100 cc / 100 L',
+      ratePer100: 100,
+      unit: 'cc',
       prioridad: 'opcional',
-      razon: 'Mejora la cobertura y penetración del glifosato en condiciones de humedad baja o cutícula gruesa (malezas con cera).',
+      espera: 'agregar al final (baja espuma)',
+      razon: 'Con HR ' + hr + '% mejora mojado y absorción en malezas con cutícula cerosa.',
       orden: 5,
+      exportable: true,
     });
   } else if (productoAgua === 'fungicida') {
     adyuvantes.push({
-      nombre: 'Surfactante adherente',
-      ejemplos: 'Sticktite®, Codacide®, Agral®',
-      dosis: '100–150 cc/100 L',
+      nombre: 'Coadyuvante adherente / penetrante',
+      caldoNombre: 'Coadyuvante adherente',
+      activo: 'Aceite / Tensioactivo',
+      sigla: 'EC',
+      ejemplos: 'Aceite vegetal metilado o tensioactivo siliconado según marbete',
+      dosisLabel: '250 cc / 100 L',
+      ratePer100: 250,
+      unit: 'cc',
       prioridad: 'opcional',
-      razon: 'Mejora la adhesión del fungicida ante posibles lluvias leves o rocío post-aplicación.',
+      espera: 'agregar al final',
+      razon: 'Mejora penetración en tercio medio/inferior y retención ante rocío.',
       orden: 5,
+      exportable: true,
     });
   }
 
-  // 6. HR muy baja → recomendar horario
-  if (hr !== null && hr < 50 && dt !== null && dt >= 6) {
+  // 5. Antievaporante según Delta T (Stull real)
+  if (dt !== null && dt >= 8) {
+    const cc100 = dt >= 10 ? 400 : 250;
     adyuvantes.push({
-      nombre: '⏰ Corrección de horario',
-      ejemplos: 'No es un producto — es una decisión operativa',
-      dosis: 'Aplicar antes de las 10 hs o después de las 17 hs',
-      prioridad: hr < 40 ? 'imprescindible' : 'recomendado',
-      razon: 'HR ' + hr + '% + Delta T ' + dt.toFixed(1) + '°C: condición crítica de evaporación. Ningún antievaporante compensa una aplicación al mediodía en estas condiciones.',
-      orden: 6,
+      nombre: 'Antievaporante / Humectante',
+      caldoNombre: 'Antievaporante',
+      activo: 'Aceite / Polímero antievaporante',
+      sigla: 'EC',
+      ejemplos: 'Aceite emulsionable o polímero antievaporante',
+      dosisLabel: cc100 + ' cc / 100 L',
+      ratePer100: cc100,
+      unit: 'cc',
+      prioridad: dt >= 10 ? 'imprescindible' : 'recomendado',
+      espera: 'agregar al final',
+      razon: 'Delta T real ' + dt.toFixed(1) + ' °C: alta evaporación de gotas finas en vuelo.',
+      orden: 3,
+      exportable: true,
     });
   }
 
-  // Ordenar por orden de aplicación
-  adyuvantes.sort((a,b) => a.orden - b.orden);
+  // 6. Reductor de deriva (viento sostenido O ráfagas reales O Dicamba)
+  const hayVientoDeriva = (viento !== null && viento > 12) || (rafagas !== null && rafagas > 22);
+  if (hayVientoDeriva || prod.saProhibido) {
+    const critDeriva = (viento !== null && viento > 18) || (rafagas !== null && rafagas > 28) || prod.saProhibido;
+    const cc100 = critDeriva ? 200 : 150;
+    adyuvantes.push({
+      nombre: 'Reductor de deriva / Engrosador de gota',
+      caldoNombre: 'Antideriva (engrosador de gota)',
+      activo: 'Polímero antideriva',
+      sigla: 'SL',
+      ejemplos: 'Polímero antideriva compatible (complementar con boquilla TTI / AIXR)',
+      dosisLabel: cc100 + ' cc / 100 L',
+      ratePer100: cc100,
+      unit: 'cc',
+      prioridad: critDeriva ? 'imprescindible' : 'recomendado',
+      espera: 'agregar al final (agitación suave)',
+      razon: prod.saProhibido
+        ? 'Obligatorio en mezclas con Dicamba para minimizar gotas < 150 µm.'
+        : 'Viento ' + (viento !== null ? viento.toFixed(1) : '—') + ' km/h' + (rafagas > 0 ? ' · Ráfagas ' + rafagas.toFixed(1) + ' km/h' : '') + ': reducir fracción derivable.',
+      orden: 4,
+      exportable: true,
+    });
+  }
+
+  // 7. Decisión operativa por HR + Delta T extremos
+  if (hr !== null && hr < 45 && dt !== null && dt >= 8) {
+    adyuvantes.push({
+      nombre: '⏰ Reprogramar horario de aplicación',
+      ejemplos: 'Decisión operativa (no es insumo)',
+      dosisLabel: 'Esperar ventana < 8 °C ΔT',
+      ratePer100: 0,
+      unit: 'cc',
+      prioridad: 'imprescindible',
+      espera: 'VENTANA METEO',
+      razon: 'HR ' + hr + '% + Delta T ' + dt.toFixed(1) + ' °C: ningún antievaporante compensa esta evaporación.',
+      orden: 6,
+      exportable: false,
+    });
+  }
+
+  adyuvantes.sort((a, b) => a.orden - b.orden);
+  _ultimosAdyuvantesAgua = adyuvantes;
 
   const container = document.getElementById('adyuvante-recs') || document.getElementById('pa-ady-recs');
   if (!container) return;
+
+  const sem = document.getElementById('adyuvante-semaforo') || document.getElementById('pa-ady-sem');
   if (!adyuvantes.length) {
-    container.innerHTML = '<div class="rec-item ok"><div class="rec-icon">✅</div><div class="rec-content"><div class="rec-titulo ok">Sin adyuvantes adicionales requeridos</div><div class="rec-texto">Las condiciones actuales y el producto seleccionado no requieren adyuvantes especiales.</div></div></div>';
-    const sem = document.getElementById('adyuvante-semaforo') || document.getElementById('pa-ady-sem');
-    if (sem) sem.textContent = 'OK';
+    container.innerHTML = '<div class="rec-item ok"><div class="rec-icon">✅</div><div class="rec-content"><div class="rec-titulo ok">Sin adyuvantes de corrección requeridos</div><div class="rec-texto">El pH, la dureza y las condiciones actuales permiten cargar ' + prod.label + ' sin acondicionadores extra.</div></div></div>';
+    if (sem) {
+      sem.className = 'agua-ady-sem-badge is-ok';
+      sem.textContent = 'Sin corrección';
+    }
     return;
   }
 
-  // Orden de agregado
-  container.innerHTML = `
-    <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(28,18,8,.38);margin-bottom:.8rem">
-      Orden recomendado de agregado al tanque:
-    </div>` +
-    adyuvantes.map((a, i) => `
-      <div class="adyuvante-row">
-        <div>
-          <div style="font-size:.65rem;color:rgba(28,18,8,.35);margin-bottom:.15rem">
-            ${i+1}° agregar
-          </div>
-          <div class="adyuvante-nombre">${a.nombre}</div>
-          <div style="font-size:.72rem;color:rgba(28,18,8,.5);margin-top:.15rem">${a.ejemplos}</div>
-          <div style="font-size:.75rem;color:rgba(28,18,8,.6);margin-top:.2rem;line-height:1.4">${a.razon}</div>
-        </div>
-        <div class="adyuvante-dosis">${a.dosis}</div>
-        <span class="adyuvante-tag ${a.prioridad}">${a.prioridad}</span>
-      </div>`).join('');
+  let stepCounter = 0;
+  container.innerHTML =
+    '<div class="agua-ady-kicker">Orden de agregado y cantidades exactas para tu equipo:</div>' +
+    adyuvantes.map(a => {
+      const esProhib = a.prioridad === 'prohibido';
+      const esOp = a.ratePer100 <= 0;
+      if (!esProhib && !esOp) stepCounter++;
+      const stepTxt = esProhib ? '⛔ ' + a.espera : esOp ? '📌 ' + a.espera : (stepCounter + '° agregar · ' + a.espera);
 
-  const tieneImprescindible = adyuvantes.some(a => a.prioridad === 'imprescindible');
-  const sem = document.getElementById('adyuvante-semaforo') || document.getElementById('pa-ady-sem');
-  if (sem) sem.textContent = tieneImprescindible ? 'Accion requerida' : 'Revisar';
+      let dosisHtml = '';
+      if (!esProhib && !esOp && ctxTanque) {
+        const cantTanque = a.ratePer100 * (ctxTanque.tanqueL / 100);
+        const cantLote = a.ratePer100 * (ctxTanque.aguaTotalL / 100);
+        dosisHtml =
+          '<div class="ady-dosis-grid">' +
+            '<div class="ady-dose-cell"><span>Cada 100 L</span><strong>' + a.dosisLabel + '</strong></div>' +
+            '<div class="ady-dose-cell is-tank"><span>Por tanque (' + ctxTanque.tanqueL.toLocaleString('es-AR') + ' L)</span><strong>' + pulvFmtDosisAgua(cantTanque, a.unit) + '</strong></div>' +
+            '<div class="ady-dose-cell is-lote"><span>Total lote (' + ctxTanque.aguaTotalL.toLocaleString('es-AR') + ' L)</span><strong>' + pulvFmtDosisAgua(cantLote, a.unit) + '</strong></div>' +
+          '</div>';
+      }
+
+      return (
+        '<div class="adyuvante-row is-' + a.prioridad + '">' +
+          '<div class="ady-top">' +
+            '<div>' +
+              '<div class="ady-step">' + stepTxt + '</div>' +
+              '<div class="adyuvante-nombre">' + a.nombre + '</div>' +
+              '<div class="ady-ejemplos">' + a.ejemplos + '</div>' +
+            '</div>' +
+            '<span class="adyuvante-tag ' + a.prioridad + '">' + a.prioridad + '</span>' +
+          '</div>' +
+          '<div class="ady-razon">' + a.razon + '</div>' +
+          dosisHtml +
+        '</div>'
+      );
+    }).join('');
+
+  const tieneImp = adyuvantes.some(a => a.prioridad === 'imprescindible' || a.prioridad === 'prohibido');
+  if (sem) {
+    sem.className = 'agua-ady-sem-badge is-' + (tieneImp ? 'critico' : 'alerta');
+    sem.textContent = tieneImp ? 'Acción requerida' : 'Recomendado';
+  }
 }
 
 function getProductoLabel() {
-  const labels = {
-    glifosato:'Glifosato', glifo_2bd:'Glifosato + 2,4-D', glifo_dicamba:'Glifosato + Dicamba',
-    als:'ALS', fungicida:'Fungicida', insecticida:'Insecticida', graminicida:'Graminicida', foliar:'Fertilizante foliar'
+  return (PRODUCTO_PH[productoAgua] && PRODUCTO_PH[productoAgua].label) || productoAgua;
+}
+
+// ── Persistencia por lote (lote.data.calidadAgua) ──
+function pulvGuardarAguaLote() {
+  const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+  if (!lote) {
+    if (typeof window.amToast === 'function') window.amToast('Seleccioná un lote activo para guardar el análisis de agua', 'warn');
+    return;
+  }
+  lote.data = lote.data || {};
+  const tds = parseFloat((document.getElementById('pa-tds') || {}).value) || 0;
+  const ce = parseFloat((document.getElementById('agua-ce') || {}).value) || 0;
+  const dureza = parseFloat((document.getElementById('pa-dureza') || {}).value) || 0;
+  const bicarb = parseFloat((document.getElementById('pa-bicarb') || {}).value) || 0;
+  const hoyIso = new Date().toISOString().split('T')[0];
+
+  lote.data.calidadAgua = {
+    fuente: fuenteAgua,
+    ph: phActual,
+    tds: tds,
+    ce: ce,
+    dureza: dureza,
+    bicarb: bicarb,
+    turbidez: turbidezAgua,
+    producto: productoAgua,
+    fecha: hoyIso,
   };
-  return labels[productoAgua] || productoAgua;
+  if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+  pulvRenderInfoAguaLote(lote);
+  if (typeof window.amToast === 'function') window.amToast('💧 Análisis de agua guardado en ' + (lote.nombre || 'el lote'), 'ok');
+}
+
+function pulvRenderInfoAguaLote(lote) {
+  const infoEl = document.getElementById('pa-lote-agua-info');
+  if (!infoEl) return;
+  const ca = lote && lote.data && lote.data.calidadAgua;
+  if (ca && ca.fecha) {
+    const fLabel = (FUENTES_PH[ca.fuente] && FUENTES_PH[ca.fuente].label) || ca.fuente || 'Fuente';
+    const dTxt = ca.dureza > 0 ? ' · Dureza ' + ca.dureza + ' ppm' : '';
+    infoEl.innerHTML = '<strong>Perfil guardado en ' + (lote.nombre || 'lote') + ':</strong> ' + fLabel + ' · pH ' + Number(ca.ph).toFixed(1) + dTxt + ' · actualizado ' + ca.fecha;
+  } else {
+    infoEl.textContent = 'Valores orientativos · cargá tu análisis de laboratorio o elegí la fuente y guardalo en ' + ((lote && lote.nombre) || 'este lote');
+  }
+}
+
+function pulvCargarAguaLote() {
+  const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
+  pulvRenderInfoAguaLote(lote);
+  const ca = lote && lote.data && lote.data.calidadAgua;
+  if (!ca) return;
+
+  if (ca.fuente && FUENTES_PH[ca.fuente]) {
+    fuenteAgua = ca.fuente;
+    document.querySelectorAll('#pulv-agua .fuente-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-fuente') === fuenteAgua);
+    });
+  }
+  const tdsEl = document.getElementById('pa-tds');
+  const ceEl = document.getElementById('agua-ce');
+  const durEl = document.getElementById('pa-dureza');
+  const bicEl = document.getElementById('pa-bicarb');
+  if (tdsEl && ca.tds > 0) tdsEl.value = ca.tds;
+  if (ceEl && ca.ce > 0) ceEl.value = ca.ce;
+  if (durEl) durEl.value = ca.dureza > 0 ? ca.dureza : '';
+  if (bicEl) bicEl.value = ca.bicarb > 0 ? ca.bicarb : '';
+
+  if (ca.turbidez) {
+    turbidezAgua = ca.turbidez;
+    document.querySelectorAll('#pulv-agua .agua-turb-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-turb') === turbidezAgua);
+    });
+  }
+  if (ca.producto && PRODUCTO_PH[ca.producto]) {
+    productoAgua = ca.producto;
+    document.querySelectorAll('#pulv-agua .prod-chip').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-prod') === productoAgua);
+    });
+  }
+  if (isFinite(parseFloat(ca.ph))) {
+    actualizarPH(parseFloat(ca.ph));
+  } else {
+    calcularAgua();
+  }
+}
+
+// ── Enviar adyuvantes recomendados directo a Calculadora de Caldo ──
+function pulvEnviarAdyuvantesACaldo() {
+  const exportables = (_ultimosAdyuvantesAgua || []).filter(a => a.exportable && a.ratePer100 > 0);
+  if (!exportables.length) {
+    if (typeof window.amToast === 'function') window.amToast('No hay adyuvantes de corrección necesarios para enviar al caldo', 'info');
+    return;
+  }
+  const ctx = pulvLeerContextoTanqueAgua();
+  if (!Array.isArray(caldoMezclaSeleccionada)) caldoMezclaSeleccionada = [];
+
+  exportables.forEach(a => {
+    const key = 'agua-ady:' + (a.caldoNombre || a.nombre).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    let dosisHa, unidadHa;
+    if (a.unit === 'kg') {
+      dosisHa = Math.round((a.ratePer100 * (ctx.volHa / 100)) * 100) / 100;
+      unidadHa = 'kg/ha';
+    } else {
+      dosisHa = Math.round(((a.ratePer100 / 1000) * (ctx.volHa / 100)) * 1000) / 1000;
+      unidadHa = 'L/ha';
+    }
+    const item = pulvNormalizarProductoCaldo({
+      key: key,
+      nombre: a.caldoNombre || a.nombre,
+      activo: a.activo || 'Acondicionador de agua',
+      tipo: 'coadyuvante',
+      sigla: a.sigla || 'SL',
+      dosis: dosisHa,
+      unidad: unidadHa,
+      mezcla: 'coadyuvante',
+    });
+    const existIdx = caldoMezclaSeleccionada.findIndex(p => p.key === key);
+    if (existIdx >= 0) {
+      caldoMezclaSeleccionada[existIdx] = item;
+    } else {
+      caldoMezclaSeleccionada.unshift(item);
+    }
+  });
+
+  if (typeof pulvRenderMezclaCaldo === 'function') pulvRenderMezclaCaldo();
+  if (typeof calcCaldo === 'function') calcCaldo();
+
+  const tabCaldo = document.querySelector('#mod-pulverizacion .pulv-tab[onclick*="caldo"]');
+  if (typeof window.pulvTab === 'function') window.pulvTab('caldo', tabCaldo);
+  if (typeof window.amToast === 'function') {
+    window.amToast('⚡ ' + exportables.length + ' adyuvante(s) enviados a Calculadora de Caldo (ajustados a ' + ctx.volHa + ' L/ha)', 'ok');
+  }
+}
+
+// ── Compartir receta de acondicionamiento por WhatsApp ──
+function pulvCompartirAguaWA() {
+  const r = _ultimoResumenAgua;
+  if (!r) return;
+  const ctx = r.ctxTanque;
+  const lines = [
+    '*AgroMotor — Acondicionamiento de Agua*',
+    'Lote: ' + ctx.loteNombre + ' (' + ctx.ha.toFixed(1) + ' ha · ' + ctx.volHa + ' L/ha · Tanque ' + ctx.tanqueL + ' L)',
+    'Mezcla: ' + r.prod.label + ' (pH ideal ' + r.prod.ph_optimo[0].toFixed(1) + '–' + r.prod.ph_optimo[1].toFixed(1) + ')',
+    'Agua: pH ' + r.ph.toFixed(1) + ' · Dureza ' + r.durezaEff + ' ppm CaCO3' + (r.bicarb > 0 ? ' · HCO3 ' + r.bicarb + ' ppm' : '') + ' · Aptitud ' + r.aptitudScore + '/100',
+    '',
+    '*Receta por tanque (' + ctx.tanqueL + ' L):*'
+  ];
+  const items = (_ultimosAdyuvantesAgua || []).filter(a => a.exportable && a.ratePer100 > 0);
+  if (!items.length) {
+    lines.push('• Sin correctores adicionales requeridos.');
+  } else {
+    items.forEach((a, i) => {
+      const cTanq = pulvFmtDosisAgua(a.ratePer100 * (ctx.tanqueL / 100), a.unit);
+      const cLote = pulvFmtDosisAgua(a.ratePer100 * (ctx.aguaTotalL / 100), a.unit);
+      lines.push((i + 1) + '. ' + a.nombre + ': ' + a.dosisLabel + ' → *' + cTanq + '/tanque* (Lote: ' + cLote + ')');
+    });
+  }
+  const prohibs = (_ultimosAdyuvantesAgua || []).filter(a => a.prioridad === 'prohibido');
+  if (prohibs.length) {
+    lines.push('');
+    prohibs.forEach(p => lines.push('⛔ ' + p.nombre));
+  }
+  const url = 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
+  window.open(url, '_blank', 'noopener');
 }
 
 // Llamar render meteo badges cuando llegan datos
@@ -5376,6 +6021,7 @@ function pulvInit() {
   if(typeof pulvPrepararAutoLote === 'function') pulvPrepararAutoLote();
   if(typeof renderHistorial === 'function') renderHistorial();
   if(typeof initGPS === 'function') initGPS();
+  if(typeof pulvCargarAguaLote === 'function') pulvCargarAguaLote();
   if(typeof calcularAgua === 'function') calcularAgua();
   if(document.getElementById('cob-tipo-producto') && typeof actualizarObjetivo === 'function') actualizarObjetivo();
   if(document.getElementById('tarjeta-canvas') && typeof initTarjetaCanvas === 'function') initTarjetaCanvas();
@@ -5397,6 +6043,10 @@ window.pulvTab = function(id, btn) {
   const panel = document.getElementById('pulv-' + id);
   if (panel) panel.classList.add('active');
   if (btn) btn.classList.add('active');
+  if (id === 'agua') {
+    if (typeof actualizarPanelAgua === 'function') actualizarPanelAgua();
+    if (typeof pulvRenderInfoAguaLote === 'function') pulvRenderInfoAguaLote(typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
+  }
 };
 window.pulvShowTab         = (id) => showTab(id);
 window.pulvCalcAgua        = () => calcularAgua();
@@ -5417,6 +6067,12 @@ window.pulvFuentePH        = (el, val) => setFuente(el, val);
 window.pulvSetProdAgua     = (el, prod) => setProductoAgua(el, prod);
 window.pulvActualizarPH    = (val) => actualizarPHManual(val);
 window.pulvSincronizarCE   = () => sincronizarCE();
+window.pulvSincronizarTDSaCE = () => pulvSincronizarTDSaCE();
+window.pulvSetTurbidezAgua = (el, val) => pulvSetTurbidezAgua(el, val);
+window.pulvGuardarAguaLote = () => pulvGuardarAguaLote();
+window.pulvCargarAguaLote  = () => pulvCargarAguaLote();
+window.pulvEnviarAdyuvantesACaldo = () => pulvEnviarAdyuvantesACaldo();
+window.pulvCompartirAguaWA = () => pulvCompartirAguaWA();
 window.pulvRenderHistorial = () => renderHistorial();
 window.pulvPrepararAutoLote = () => pulvPrepararAutoLote();
 if(typeof renderHRAC === 'function') window.pulvRenderHRAC      = () => renderHRAC();

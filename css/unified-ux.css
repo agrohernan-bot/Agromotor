@@ -5856,3 +5856,586 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 @media (max-width: 560px) {
   .hc-kpi-grid, .hc-manual-grid { grid-template-columns: 1fr; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   VENTANA DE PULVERIZACIÓN — CALIDAD DE AGUA v2 (Dark Executive)
+   ═══════════════════════════════════════════════════════════ */
+#pulv-agua .agua-lote-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .68rem .95rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  background: rgba(14, 34, 22, .78);
+  border: 1px solid rgba(109, 191, 130, .2);
+}
+#pulv-agua .agua-lote-meta {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: .78rem;
+  color: rgba(237, 224, 196, .84);
+}
+#pulv-agua .agua-lote-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6DBF82;
+  box-shadow: 0 0 8px rgba(109, 191, 130, .6);
+  flex-shrink: 0;
+}
+#pulv-agua .agua-lote-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+#pulv-agua .agua-tank-pill {
+  font-family: 'DM Mono', monospace;
+  font-size: .71rem;
+  font-weight: 600;
+  color: #9FD6FF;
+  background: rgba(58, 122, 184, .18);
+  border: 1px solid rgba(99, 179, 237, .3);
+  border-radius: 999px;
+  padding: .24rem .68rem;
+}
+
+#pulv-agua .agua-g2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+#pulv-agua .agua-med {
+  background: rgba(11, 27, 17, .88) !important;
+  border: 1px solid rgba(237, 224, 196, .13) !important;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#pulv-agua .agua-med-hdr {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .85rem 1.05rem;
+  border-bottom: 1px solid rgba(237, 224, 196, .09);
+  background: rgba(255, 255, 255, .02);
+}
+#pulv-agua .agua-med-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+#pulv-agua .agua-ico-blue  { background: rgba(58, 122, 184, .2); border: 1px solid rgba(99, 179, 237, .28); }
+#pulv-agua .agua-ico-amber { background: rgba(200, 162, 85, .2); border: 1px solid rgba(232, 184, 75, .28); }
+#pulv-agua .agua-ico-green { background: rgba(78, 201, 126, .18); border: 1px solid rgba(109, 191, 130, .28); }
+#pulv-agua .agua-med-ttl {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.02rem;
+  color: #F5F0E6 !important;
+  line-height: 1.2;
+}
+#pulv-agua .agua-med-sub {
+  font-size: .71rem;
+  color: rgba(237, 224, 196, .58) !important;
+  margin-top: .12rem;
+}
+#pulv-agua .agua-med-bdy {
+  padding: 1rem 1.05rem;
+  flex: 1;
+}
+
+#pulv-agua .agua-ph-pill {
+  font-size: .68rem;
+  font-weight: 800;
+  padding: .22rem .6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(237, 224, 196, .09);
+  border: 1px solid rgba(237, 224, 196, .18);
+  color: #EDE0C4;
+}
+#pulv-agua .agua-ph-pill.is-ok     { background: rgba(78, 201, 126, .18); border-color: rgba(109, 191, 130, .45); color: #8EE8A8; }
+#pulv-agua .agua-ph-pill.is-alerta { background: rgba(232, 184, 75, .18); border-color: rgba(232, 184, 75, .48); color: #F7D888; }
+#pulv-agua .agua-ph-pill.is-critico{ background: rgba(224, 90, 66, .22);  border-color: rgba(239, 120, 98, .55); color: #FFA896; }
+
+#pulv-agua .agua-ph-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: .9rem;
+}
+#pulv-agua .agua-ph-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 2.9rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #F5F0E6;
+  min-width: 82px;
+}
+#pulv-agua .agua-ph-inp-wrap { flex: 1; }
+
+/* Slider pH interactivo + franja óptima dinámica */
+#pulv-agua .ph-slider-wrap {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  margin: .35rem 0 .25rem;
+}
+#pulv-agua .ph-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #E05A42 0%, #E8A63B 22%, #6DBF82 42%, #3BA8A8 56%, #4F8FD9 76%, #8C5BD6 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+#pulv-agua .ph-opt-band {
+  position: absolute;
+  top: -5px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(126, 224, 155, .24);
+  border: 2px solid #8EE8A8;
+  box-shadow: 0 0 10px rgba(126, 224, 155, .38);
+  pointer-events: none;
+  transition: left .2s ease, width .2s ease;
+}
+#pulv-agua .ph-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #F5F0E6;
+  border: 3px solid #0B1B11;
+  box-shadow: 0 0 0 2px rgba(245, 240, 230, .75), 0 3px 8px rgba(0, 0, 0, .55);
+  pointer-events: none;
+  z-index: 2;
+}
+#pulv-agua .ph-range-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 3;
+  margin: 0;
+}
+#pulv-agua .ph-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: .63rem;
+  font-family: 'DM Mono', monospace;
+  color: rgba(237, 224, 196, .52);
+  margin-bottom: .8rem;
+}
+
+#pulv-agua .agua-fuente-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .45rem;
+}
+#pulv-agua .fuente-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .14rem;
+  padding: .52rem .35rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035) !important;
+  border: 1px solid rgba(237, 224, 196, .14) !important;
+  color: rgba(237, 224, 196, .82) !important;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all .15s;
+}
+#pulv-agua .fuente-btn strong { font-size: .74rem; color: #F5F0E6; font-weight: 700; }
+#pulv-agua .fuente-btn span { font-size: .62rem; font-family: 'DM Mono', monospace; color: rgba(237, 224, 196, .56); }
+#pulv-agua .fuente-btn:hover { background: rgba(109, 191, 130, .12) !important; border-color: rgba(109, 191, 130, .4) !important; }
+#pulv-agua .fuente-btn.active {
+  background: rgba(78, 201, 126, .18) !important;
+  border-color: #6DBF82 !important;
+  box-shadow: 0 0 0 1px rgba(109, 191, 130, .35);
+}
+#pulv-agua .fuente-btn.active strong { color: #A8E6BB; }
+#pulv-agua .fuente-btn.active span { color: rgba(168, 230, 187, .85); }
+
+#pulv-agua .agua-inputs-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+#pulv-agua .agua-hint {
+  font-size: .66rem;
+  color: rgba(237, 224, 196, .5);
+  margin-top: .25rem;
+}
+#pulv-agua .agua-opt-lbl {
+  font-weight: 500;
+  color: rgba(237, 224, 196, .45);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#pulv-agua .agua-turb-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+}
+#pulv-agua .agua-turb-btn {
+  padding: .46rem .5rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(237, 224, 196, .14);
+  color: rgba(237, 224, 196, .8);
+  font-size: .74rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all .15s;
+}
+#pulv-agua .agua-turb-btn:hover { background: rgba(255, 255, 255, .08); color: #F5F0E6; }
+#pulv-agua .agua-turb-btn.active {
+  background: rgba(109, 191, 130, .2);
+  border-color: rgba(109, 191, 130, .55);
+  color: #A8E6BB;
+}
+#pulv-agua .agua-turb-btn[data-turb="turbia"].active {
+  background: rgba(224, 90, 66, .22);
+  border-color: rgba(239, 120, 98, .55);
+  color: #FFA896;
+}
+#pulv-agua .agua-turb-btn[data-turb="leve"].active {
+  background: rgba(232, 184, 75, .2);
+  border-color: rgba(232, 184, 75, .52);
+  color: #F7D888;
+}
+
+/* Product chips — fix legacy bright white chips */
+#pulv-agua .agua-prod-card { margin-bottom: 1rem; }
+#pulv-agua .agua-prod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .48rem;
+}
+#pulv-agua .prod-chip {
+  background: rgba(255, 255, 255, .045) !important;
+  border: 1px solid rgba(237, 224, 196, .16) !important;
+  color: rgba(237, 224, 196, .84) !important;
+  border-radius: 999px !important;
+  padding: .42rem .88rem !important;
+  font-size: .77rem !important;
+  font-weight: 700 !important;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all .15s;
+}
+#pulv-agua .prod-chip:hover {
+  background: rgba(255, 255, 255, .1) !important;
+  border-color: rgba(237, 224, 196, .34) !important;
+  color: #F5F0E6 !important;
+}
+#pulv-agua .prod-chip.active {
+  background: rgba(58, 122, 184, .28) !important;
+  border-color: #63B3ED !important;
+  color: #E3F3FF !important;
+  box-shadow: 0 0 0 1px rgba(99, 179, 237, .38);
+}
+
+/* Meteo strip */
+#pulv-agua .agua-meteo-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+#pulv-agua .agua-meteo-center {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+#pulv-agua .deltat-big,
+#pulv-agua .agua-meteo-big {
+  font-family: 'DM Mono', monospace;
+  font-size: 2.35rem;
+  font-weight: 600;
+  line-height: 1.05;
+  text-align: center;
+  color: #8EE8A8;
+}
+#pulv-agua .agua-meteo-lbl {
+  font-size: .74rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .82);
+  text-align: center;
+  margin-top: .25rem;
+}
+#pulv-agua .agua-meteo-sub {
+  font-size: .69rem;
+  font-family: 'DM Mono', monospace;
+  color: rgba(237, 224, 196, .58);
+  margin-top: .28rem;
+}
+#pulv-agua .deltat-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  margin-top: .75rem;
+  background: linear-gradient(90deg, #5AA9E6 0%, #5AA9E6 16%, #6DBF82 17%, #6DBF82 66%, #E8B84B 67%, #E8B84B 83%, #E05A42 84%, #E05A42 100%);
+}
+#pulv-agua .deltat-cur {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #F5F0E6;
+  border: 2.5px solid #0B1B11;
+  box-shadow: 0 0 0 1.5px rgba(245, 240, 230, .7);
+}
+#pulv-agua .deltat-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: .6rem;
+  font-family: 'DM Mono', monospace;
+  color: rgba(237, 224, 196, .5);
+  margin-top: .32rem;
+}
+
+/* Results Grid */
+#pulv-agua .agua-res-grid { align-items: start; }
+#pulv-agua .agua-card-sub {
+  font-size: .71rem;
+  color: rgba(237, 224, 196, .58);
+  margin-top: .14rem;
+}
+#pulv-agua .agua-sem-badge,
+#pulv-agua .agua-ady-sem-badge {
+  font-size: .71rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  padding: .26rem .68rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(237, 224, 196, .2);
+  color: #F5F0E6;
+}
+#pulv-agua .agua-sem-badge.is-ok,
+#pulv-agua .agua-ady-sem-badge.is-ok     { background: rgba(78, 201, 126, .2); border-color: rgba(109, 191, 130, .5); color: #8EE8A8; }
+#pulv-agua .agua-sem-badge.is-alerta,
+#pulv-agua .agua-ady-sem-badge.is-alerta { background: rgba(232, 184, 75, .2); border-color: rgba(232, 184, 75, .52); color: #F7D888; }
+#pulv-agua .agua-sem-badge.is-critico,
+#pulv-agua .agua-ady-sem-badge.is-critico{ background: rgba(224, 90, 66, .24); border-color: rgba(239, 120, 98, .58); color: #FFA896; }
+
+/* Diagnosis cards */
+#pulv-agua .rec-item {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  padding: .82rem .92rem;
+  border-radius: 11px;
+  margin-bottom: .65rem;
+  background: rgba(255, 255, 255, .035) !important;
+  border: 1px solid rgba(237, 224, 196, .12) !important;
+}
+#pulv-agua .rec-item.ok      { background: rgba(78, 201, 126, .09) !important; border-color: rgba(109, 191, 130, .3) !important; }
+#pulv-agua .rec-item.alerta  { background: rgba(232, 184, 75, .1) !important;  border-color: rgba(232, 184, 75, .36) !important; }
+#pulv-agua .rec-item.critico { background: rgba(224, 90, 66, .14) !important;  border-color: rgba(239, 120, 98, .48) !important; }
+#pulv-agua .rec-item.info    { background: rgba(58, 122, 184, .11) !important; border-color: rgba(99, 179, 237, .32) !important; }
+#pulv-agua .rec-icon { font-size: 1.05rem; line-height: 1.3; flex-shrink: 0; }
+#pulv-agua .rec-titulo { font-size: .82rem; font-weight: 800; color: #F5F0E6; margin-bottom: .22rem; }
+#pulv-agua .rec-titulo.ok      { color: #8EE8A8 !important; }
+#pulv-agua .rec-titulo.alerta  { color: #F7D888 !important; }
+#pulv-agua .rec-titulo.critico { color: #FFA896 !important; }
+#pulv-agua .rec-titulo.info    { color: #9FD6FF !important; }
+#pulv-agua .rec-texto { font-size: .76rem; color: rgba(237, 224, 196, .82) !important; line-height: 1.48; }
+
+/* Protocolo WALES */
+#pulv-agua .agua-wales-box {
+  margin-top: .85rem;
+  padding: .82rem .92rem;
+  border-radius: 11px;
+  background: rgba(6, 17, 11, .75);
+  border: 1px solid rgba(109, 191, 130, .2);
+}
+#pulv-agua .agua-wales-ttl {
+  font-size: .68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: #8EE8A8;
+  margin-bottom: .55rem;
+}
+#pulv-agua .agua-wales-steps {
+  display: flex;
+  flex-direction: column;
+  gap: .36rem;
+}
+#pulv-agua .agua-wales-step {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: .75rem;
+  color: rgba(237, 224, 196, .84);
+  line-height: 1.4;
+}
+#pulv-agua .agua-wales-num {
+  font-family: 'DM Mono', monospace;
+  font-size: .68rem;
+  font-weight: 700;
+  color: #8EE8A8;
+  background: rgba(78, 201, 126, .16);
+  border-radius: 5px;
+  padding: .05rem .36rem;
+  flex-shrink: 0;
+}
+
+/* Adyuvantes cards — fix legacy light gray background! */
+#pulv-agua .agua-ady-kicker {
+  font-size: .67rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(237, 224, 196, .58);
+  margin-bottom: .65rem;
+}
+#pulv-agua .adyuvante-row {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  padding: .88rem .95rem !important;
+  margin-bottom: .65rem !important;
+  border-radius: 12px !important;
+  background: rgba(16, 36, 24, .88) !important;
+  border: 1px solid rgba(237, 224, 196, .14) !important;
+  color: #F5F0E6 !important;
+}
+#pulv-agua .adyuvante-row.is-imprescindible {
+  border-color: rgba(239, 120, 98, .45) !important;
+  background: linear-gradient(145deg, rgba(48, 22, 18, .58), rgba(16, 34, 23, .9)) !important;
+}
+#pulv-agua .adyuvante-row.is-prohibido {
+  border-color: rgba(239, 83, 80, .7) !important;
+  background: linear-gradient(145deg, rgba(72, 18, 18, .72), rgba(28, 14, 14, .92)) !important;
+}
+#pulv-agua .adyuvante-row.is-recomendado {
+  border-color: rgba(232, 184, 75, .36) !important;
+}
+#pulv-agua .ady-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .6rem;
+}
+#pulv-agua .ady-step {
+  font-family: 'DM Mono', monospace;
+  font-size: .66rem;
+  font-weight: 700;
+  color: #8EE8A8;
+  margin-bottom: .16rem;
+}
+#pulv-agua .adyuvante-row.is-prohibido .ady-step { color: #FF8A80; }
+#pulv-agua .adyuvante-nombre {
+  font-size: .88rem !important;
+  font-weight: 800 !important;
+  color: #F5F0E6 !important;
+}
+#pulv-agua .ady-ejemplos {
+  font-size: .72rem;
+  color: rgba(237, 224, 196, .62);
+  margin-top: .14rem;
+}
+#pulv-agua .ady-razon {
+  font-size: .76rem;
+  color: rgba(237, 224, 196, .84);
+  line-height: 1.45;
+}
+#pulv-agua .ady-dosis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+  padding-top: .45rem;
+  border-top: 1px solid rgba(237, 224, 196, .09);
+}
+#pulv-agua .ady-dose-cell {
+  background: rgba(6, 17, 11, .65);
+  border: 1px solid rgba(237, 224, 196, .1);
+  border-radius: 8px;
+  padding: .36rem .5rem;
+}
+#pulv-agua .ady-dose-cell span {
+  display: block;
+  font-size: .61rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: rgba(237, 224, 196, .52);
+}
+#pulv-agua .ady-dose-cell strong {
+  display: block;
+  font-family: 'DM Mono', monospace;
+  font-size: .76rem;
+  font-weight: 700;
+  color: #F5F0E6;
+  margin-top: .12rem;
+}
+#pulv-agua .ady-dose-cell.is-tank strong { color: #F7D888; }
+#pulv-agua .ady-dose-cell.is-lote strong { color: #8EE8A8; }
+
+#pulv-agua .adyuvante-tag {
+  font-size: .63rem !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  padding: .2rem .55rem !important;
+  border-radius: 999px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#pulv-agua .adyuvante-tag.imprescindible { background: rgba(224, 90, 66, .26) !important; color: #FFA896 !important; border: 1px solid rgba(239, 120, 98, .55) !important; }
+#pulv-agua .adyuvante-tag.prohibido      { background: rgba(220, 38, 38, .35) !important; color: #FFCDD2 !important; border: 1px solid rgba(248, 113, 113, .75) !important; }
+#pulv-agua .adyuvante-tag.recomendado    { background: rgba(232, 184, 75, .2) !important; color: #F7D888 !important; border: 1px solid rgba(232, 184, 75, .5) !important; }
+#pulv-agua .adyuvante-tag.opcional       { background: rgba(78, 201, 126, .18) !important; color: #8EE8A8 !important; border: 1px solid rgba(109, 191, 130, .42) !important; }
+
+#pulv-agua .agua-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: .85rem;
+  padding-top: .75rem;
+  border-top: 1px solid rgba(237, 224, 196, .1);
+}
+#pulv-agua .agua-footnote {
+  margin-top: .85rem;
+  font-size: .7rem;
+  color: rgba(237, 224, 196, .42);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  #pulv-agua .agua-g2,
+  #pulv-agua .agua-meteo-strip { grid-template-columns: 1fr; }
+  #pulv-agua .agua-fuente-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  #pulv-agua .agua-inputs-2,
+  #pulv-agua .ady-dosis-grid { grid-template-columns: 1fr; }
+}
