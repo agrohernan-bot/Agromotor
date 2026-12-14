@@ -3258,3 +3258,51 @@ test('Bitacora de Campo v2 (v287): clasificacion inteligente sin caer en Otro, p
   assert.ok(lote.data.bitacora.some((x) => x.tipo === 'ot' && String(x.titulo).includes('OT-701')));
   assert.ok(guardados >= 2);
 });
+
+
+test('Asistente IA v2 (v288): inyecta memoria completa v2 (Margen Real, Carbono, Calidad Agua, Malezas, Cosecha) y layout Dark Executive responsive', () => {
+  let bitPayload = null;
+  const loteFull = {
+    id: 'el-coco',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 46, aguaUtilMm: 62, capacidadUtilMm: 135 },
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      margenRealResumen: { cult: 'Maíz', margenPlanHa: 577, margenRealHa: 540, deltaHa: -37, pctEjecutado: 38, gastadoHa: 240 },
+      huellaCarbono: { cultivo: 'Maíz', brutaTon: 207, netaTon: 110, aptoIscc: true, secuestroLoteT: 8.9, bonoLoteUSD: 178 },
+      calidadAgua: { ph: 7.4, durezaPpm: 280, ce: 920, veredicto: 'Requiere secuestrante + acidificante' },
+      cosechaAnalisis: { cultivo: 'Maíz', rindeQqHa: 82, precioUSD: 205, netoAcopio: 171.4, decision: 'Silo chapa 3m' },
+      malezasLote: [{ nombre: 'Rama negra', nivel: 'alta' }],
+      plagasMonitoreo: { cogollero: { id: 'cogollero', nombre: 'Cogollero', valor: 18, estado: 'high' } }
+    }
+  };
+  const iaCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: makeStorage(),
+    amGetLoteActivo: () => loteFull,
+    amBitacoraAgregar: (p) => { bitPayload = p; },
+    $: () => null,
+    gv: () => '',
+    document: { getElementById: () => null, addEventListener: () => {} },
+    window: null
+  };
+  iaCtx.window = iaCtx;
+  vm.createContext(iaCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8'), iaCtx);
+
+  const texto = iaCtx.iaConstruirContexto();
+  assert.ok(texto.includes('MARGEN BRUTO REAL VS PRESUPUESTO') && texto.includes('USD 540/ha'));
+  assert.ok(texto.includes('HUELLA DE CARBONO') && texto.includes('207 kg CO₂-eq/t'));
+  assert.ok(texto.includes('CALIDAD DE AGUA DE PULVERIZACIÓN') && texto.includes('280 ppm'));
+  assert.ok(texto.includes('ECONOMÍA DE COSECHA') && texto.includes('171.4'));
+  assert.ok(texto.includes('MALEZAS PRESENTES EN EL LOTE') && texto.includes('Rama negra'));
+  assert.ok(texto.includes('CONTEOS A CAMPO') && texto.includes('Cogollero'));
+
+  iaCtx.iaGuardarEnBitacora('Aplicar en ventana de mañana 07:00 hs.');
+  assert.ok(bitPayload && bitPayload.tipo === 'recorrida' && bitPayload.titulo.includes('Diagnóstico Asistente IA'));
+
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(htmlSrc.includes('class="ia-v2-grid"') && !htmlSrc.includes('grid-template-columns:1fr 320px'));
+});

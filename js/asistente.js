@@ -103,10 +103,17 @@ function iaConstruirContexto() {
     if (bhKpis) ctx.push(`BALANCE HÍDRICO: ${bhKpis}`);
   }
 
-  // Contexto estructurado del lote activo (Satélite, Sanidad, Bitácora, OTs) + Cartera Multi-Lote
+  // Contexto estructurado del lote activo (Satélite, Sanidad, Bitácora, OTs, Margen Real, Cosecha, Carbono, Agua, Malezas) + Cartera Multi-Lote
   const loteAct = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
   if (loteAct && loteAct.data) {
     const ld = loteAct.data;
+    const ctxCamp = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(loteAct) : null;
+    if (ctxCamp || ld.cultivo) {
+      const cNom = (ctxCamp && ctxCamp.cultivoLabel) || ld.cultivo || '—';
+      const fS = (ctxCamp && ctxCamp.fechaSiembra) || ld.fechaSiembra || '—';
+      const rObj = (ctxCamp && ctxCamp.rendimientoObjetivo) || ld.rendimientoObjetivo || '—';
+      ctx.push(`LOTE ACTIVO (${loteAct.nombre || 'Lote'} · ${ld.superficie || '—'} ha):\n  - Cultivo campaña activa: ${cNom} · Siembra: ${fS} · Rinde objetivo: ${rObj} · Antecesor: ${ld.antecesor || '—'}`);
+    }
     const ndvi = ld.ndviSeguimiento;
     if (ndvi && (ndvi.mean != null || (ndvi.estadisticas && ndvi.estadisticas.mean != null))) {
       const mVal = ndvi.mean != null ? ndvi.mean : ndvi.estadisticas.mean;
@@ -128,10 +135,29 @@ function iaConstruirContexto() {
       const pv = loteAct._climaPulvLive;
       ctx.push(`VENTANA DE PULVERIZACIÓN ACTUAL:\n  - Estado: ${pv.label} · Viento: ${pv.vientoKmh ?? '—'} km/h · HR: ${pv.hrPct ?? '—'}% · ΔT: ${pv.deltaT ?? '—'}°C`);
     }
+    if (ld.calidadAgua) {
+      const ca = ld.calidadAgua;
+      ctx.push(`CALIDAD DE AGUA DE PULVERIZACIÓN:\n  - pH: ${ca.ph ?? '—'} · Dureza: ${ca.durezaPpm ?? ca.dureza ?? '—'} ppm · CE: ${ca.ce ?? '—'} µS/cm · Estado: ${ca.veredicto || ca.estado || 'registrado'}`);
+    }
+    if (ld.margenRealResumen) {
+      const mr = ld.margenRealResumen;
+      ctx.push(`MARGEN BRUTO REAL VS PRESUPUESTO (${mr.cult || ''}):\n  - Plan: USD ${mr.margenPlanHa}/ha · Real/Cierre: USD ${mr.margenRealHa}/ha · Desvío: ${mr.deltaHa >= 0 ? '+' : ''}USD ${mr.deltaHa}/ha · Ejecutado: ${mr.pctEjecutado ?? 0}% (USD ${mr.gastadoHa ?? 0}/ha)`);
+    } else if (ld.economiaPlan) {
+      const ep = ld.economiaPlan;
+      ctx.push(`PRESUPUESTO ECONÓMICO GUARDADO (${ep.cult || ''}):\n  - Margen hoy: USD ${ep.resNetoDisp}/ha · PE: ${ep.peDisp} t/ha · ROI: ${ep.roiCapDisp}% · Techo alquiler: ${ep.alqMaxQq} qq soja/ha`);
+    }
+    if (ld.cosechaAnalisis) {
+      const ca = ld.cosechaAnalisis;
+      ctx.push(`ECONOMÍA DE COSECHA (${ca.cultivo || ''}):\n  - Rinde: ${ca.rindeQqHa ?? '—'} qq/ha · Precio: USD ${ca.precioUSD ?? '—'}/t · Neto Acopio: USD ${ca.netoAcopio != null ? Number(ca.netoAcopio).toFixed(1) : '—'}/t · Decisión: ${ca.decision || '—'}`);
+    }
+    if (ld.huellaCarbono) {
+      const hc = ld.huellaCarbono;
+      ctx.push(`HUELLA DE CARBONO (IPCC 2019/AR6 · ${hc.cultivo || ''}):\n  - Bruta auditable: ${hc.brutaTon} kg CO₂-eq/t · Balance Neto c/suelo: ${hc.netaTon} kg CO₂-eq/t · ISCC/2BSvs: ${hc.aptoIscc ? 'APTO' : 'Sobre umbral'} · Secuestro lote: ${hc.secuestroLoteT} t/año (~USD ${hc.bonoLoteUSD})`);
+    }
     if (ld.ultimaCosecha) {
       const uc = ld.ultimaCosecha;
       const ex = uc.extraccionNpk || {};
-      ctx.push(`ÚLTIMA COSECHA CERRADA (${uc.fechaCosecha || 's/f'}):\n  - Cultivo: ${uc.cultivo || '—'} · Rinde real: ${uc.rindeTha ?? '—'} t/ha · Humedad: ${uc.humedad ?? '—'}% · Antecesor actual: ${ld.antecesor || uc.cultivo || '—'}\n  - Extracción real en grano: N ${ex.N_kgHa ?? '—'} · P ${ex.P_kgHa ?? '—'} · K ${ex.K_kgHa ?? '—'} · S ${ex.S_kgHa ?? '—'} kg/ha`);
+      ctx.push(`ÚLTIMA COSECHA CERRADA (${uc.fechaCosecha || uc.fecha || 's/f'}):\n  - Cultivo: ${uc.cultivo || '—'} · Rinde real: ${uc.rindeTha ?? '—'} t/ha · Humedad: ${uc.humedad ?? '—'}% · Antecesor actual: ${ld.antecesor || uc.cultivo || '—'}\n  - Extracción real en grano: N ${ex.N_kgHa ?? '—'} · P ${ex.P_kgHa ?? '—'} · K ${ex.K_kgHa ?? '—'} · S ${ex.S_kgHa ?? '—'} kg/ha`);
     }
     if (ld.ambientesRinde && ld.ambientesRinde.zonas) {
       const ar = ld.ambientesRinde;
@@ -145,6 +171,15 @@ function iaConstruirContexto() {
     if (ld.labDatos && Object.keys(ld.labDatos).length) {
       const lb = ld.labDatos;
       ctx.push(`ANÁLISIS DE SUELO DE LABORATORIO:\n  - pH: ${lb.ph ?? '—'} · MO: ${lb.mo ?? '—'}% · P Bray: ${lb.p ?? '—'} ppm · K: ${lb.k ?? '—'} ppm · CIC: ${lb.cec ?? '—'}`);
+    }
+    if (Array.isArray(ld.malezasLote) && ld.malezasLote.length) {
+      ctx.push(`MALEZAS PRESENTES EN EL LOTE:\n  - ${ld.malezasLote.map(m => `${m.nombre || m.nombreCorto || m} (${m.nivel || 'activa'})`).join(', ')}`);
+    }
+    const monPl = ld.plagasMonitoreo && typeof ld.plagasMonitoreo === 'object' ? Object.values(ld.plagasMonitoreo).filter(x => x && x.valor > 0) : [];
+    const monSn = ld.sanidadMonitoreo && typeof ld.sanidadMonitoreo === 'object' ? Object.values(ld.sanidadMonitoreo).filter(x => x && x.valor > 0) : [];
+    if (monPl.length || monSn.length) {
+      const mTxt = monPl.map(x => `${x.nombre || x.id}: ${x.valor} (${x.estado})`).concat(monSn.map(x => `${x.nombre || x.id}: ${x.valor}% (${x.estado})`));
+      ctx.push(`CONTEOS A CAMPO (PLAGAS / ENFERMEDADES VS UDE):\n  - ${mTxt.join(' · ')}`);
     }
     const sanAltas = (ld.riesgoSanitario && ld.riesgoSanitario.altas) || [];
     const plAltas = (ld.riesgoPlagas && ld.riesgoPlagas.altas) || [];
@@ -194,7 +229,7 @@ REGLAS:
 - Podés hacer preguntas de seguimiento si necesitás más contexto.
 - Sos INTA-trained: usá terminología agronómica precisa pero explicá los términos técnicos.
 
-ESPECIALIDADES: diagnóstico de siembra, riesgo de compactación, balance hídrico, ENSO y clima, suelo y fertilidad, cultivares y grupos de madurez, economía de campaña, manejo de rastrojos.`;
+ESPECIALIDADES: diagnóstico de siembra, balance hídrico, ENSO y clima, suelo y fertilidad, cultivares, calidad de agua y pulverización, malezas (HRAC), plagas (IRAC) y enfermedades (FRAC), teledetección Sentinel-2, economía de campaña, margen real vs presupuesto, comercialización de cosecha y huella de carbono (IPCC/ISCC).`;
 }
 
 // ── FUNCIÓN PRINCIPAL DE ENVÍO ────────────────────────
@@ -310,9 +345,22 @@ function iaLimpiarHistorial() {
 
 function iaGuardarEnBitacora(texto) {
   if (typeof window.amBitacoraAgregar === 'function') {
-    window.amBitacoraAgregar({ tipo: 'otro', nota: 'Diagnóstico IA: ' + String(texto || '').slice(0, 420) });
-    if (typeof window.amToast === 'function') window.amToast('Recomendación IA guardada en Bitácora', 'ok');
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const cult = (lote && lote.data && lote.data.cultivo) || '';
+    window.amBitacoraAgregar({
+      tipo: 'recorrida',
+      titulo: 'Diagnóstico Asistente IA' + (cult ? ' · ' + cult : ''),
+      nota: String(texto || '').replace(/\*\*/g, '').slice(0, 520)
+    });
+    if (typeof window.amToast === 'function') window.amToast('📓 Recomendación IA guardada en Bitácora', 'ok');
   }
+}
+
+function iaCompartirRespuestaWA(texto) {
+  const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+  const header = '🤖 *AgroMotor IA — ' + ((lote && lote.nombre) || 'Recomendación técnica') + '*\n\n';
+  const body = String(texto || '').replace(/\*\*/g, '*').slice(0, 1200);
+  window.open('https://wa.me/?text=' + encodeURIComponent(header + body), '_blank', 'noopener');
 }
 
 async function iaEnviar() {
@@ -431,30 +479,30 @@ function iaAgregarMensaje(role, texto) {
   const html = escaped
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`(.*?)`/g, '<code style="background:rgba(74,46,26,.08);padding:.1em .3em;border-radius:4px;font-family:DM Mono,monospace;font-size:.85em">$1</code>')
+    .replace(/`(.*?)`/g, '<code class="ia-code">$1</code>')
     .replace(/\n\n/g, '</p><p>')
     .replace(/\n/g, '<br>');
 
   const div = document.createElement('div');
-  div.className = 'ia-msg-row';
-  div.style.cssText = `display:flex;gap:.7rem;align-items:flex-start;${isUser?'flex-direction:row-reverse':''}`;
+  div.className = 'ia-msg-row' + (isUser ? ' is-user' : isError ? ' is-error' : ' is-ai');
 
-  const avatar = isUser
-    ? `<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--grain),var(--earth));display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">👤</div>`
-    : `<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--canopy),#2A5A8C);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">🤖</div>`;
+  const avatar = `<div class="ia-avatar ${isUser ? 'is-user' : 'is-ai'}">${isUser ? '👤' : '🤖'}</div>`;
+  const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  const actionsBar = (!isUser && !isError)
+    ? `<div class="ia-bubble-actions">
+         <span class="ia-bubble-ts">AgroMotor IA · ${hora}</span>
+         <div class="ia-act-btns">
+           <button type="button" class="ia-act-btn ia-save-bit-btn">📓 Guardar en Bitácora</button>
+           <button type="button" class="ia-act-btn ia-ot-btn">📋 Crear OT</button>
+           <button type="button" class="ia-act-btn ia-wa-btn">📲 WhatsApp</button>
+           <button type="button" class="ia-act-btn ia-copy-btn">📋 Copiar</button>
+         </div>
+       </div>`
+    : (!isUser ? `<div class="ia-bubble-meta">AgroMotor IA · ${hora}</div>` : '');
 
-  const bubble = `<div style="
-    background:${isUser?'linear-gradient(135deg,var(--canopy),#2A5A8C)':isError?'rgba(201,74,42,.08)':'white'};
-    color:${isUser?'white':isError?'var(--warn)':'var(--ink)'};
-    border-radius:${isUser?'12px 0 12px 12px':'0 12px 12px 12px'};
-    padding:.75rem 1rem;
-    max-width:85%;
-    box-shadow:0 1px 4px rgba(74,46,26,.08);
-    border:1px solid ${isUser?'transparent':isError?'rgba(201,74,42,.2)':'var(--border)'};
-    font-size:.84rem;
-    line-height:1.65">
-    <p>${html}</p>
-    ${!isUser&&!isError?`<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.65rem;color:rgba(74,46,26,.45);margin-top:.55rem;border-top:1px solid rgba(74,46,26,.08);padding-top:.4rem"><span>AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span><button type="button" class="ia-save-bit-btn" style="background:rgba(42,122,74,.1);color:#1E4D2B;border:1px solid rgba(42,122,74,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📓 Guardar en Bitácora</button><button type="button" class="ia-ot-btn" style="background:rgba(42,90,140,.1);color:#1A4E7A;border:1px solid rgba(42,90,140,.28);border-radius:6px;padding:.18rem .52rem;font-size:.66rem;font-weight:700;cursor:pointer;font-family:inherit">📋 Crear OT</button></div>`:!isUser?`<div style="font-size:.65rem;color:rgba(74,46,26,.35);margin-top:.5rem;border-top:1px solid rgba(74,46,26,.06);padding-top:.4rem">AgroMotor IA · ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
+  const bubble = `<div class="ia-bubble ${isUser ? 'is-user' : isError ? 'is-error' : 'is-ai'}">
+    <div class="ia-bubble-body"><p>${html}</p></div>
+    ${actionsBar}
   </div>`;
 
   div.innerHTML = avatar + bubble;
@@ -480,6 +528,21 @@ function iaAgregarMensaje(role, texto) {
       }
     });
   }
+  const waBtn = div.querySelector('.ia-wa-btn');
+  if (waBtn) {
+    waBtn.addEventListener('click', function() { iaCompartirRespuestaWA(texto); });
+  }
+  const copyBtn = div.querySelector('.ia-copy-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(texto || '')).then(function() {
+          copyBtn.textContent = '✅ Copiado';
+          setTimeout(function() { copyBtn.textContent = '📋 Copiar'; }, 1500);
+        }).catch(function() {});
+      }
+    });
+  }
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -488,17 +551,12 @@ function iaAgregarTyping() {
   const chat = $('ia-chat');
   const id = 'typing-' + Date.now();
   const div = document.createElement('div');
-  div.className = 'ia-msg-row';
+  div.className = 'ia-msg-row is-ai';
   div.id = id;
-  div.style.cssText = 'display:flex;gap:.7rem;align-items:flex-start';
   div.innerHTML = `
-    <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--canopy),#2A5A8C);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">🤖</div>
-    <div style="background:white;border-radius:0 12px 12px 12px;padding:.75rem 1rem;border:1px solid var(--border);box-shadow:0 1px 4px rgba(74,46,26,.08)">
-      <div style="display:flex;gap:.3rem;align-items:center;height:20px">
-        <div style="width:7px;height:7px;border-radius:50%;background:var(--canopy);animation:pulse 1.2s ease-in-out infinite"></div>
-        <div style="width:7px;height:7px;border-radius:50%;background:var(--canopy);animation:pulse 1.2s ease-in-out .4s infinite"></div>
-        <div style="width:7px;height:7px;border-radius:50%;background:var(--canopy);animation:pulse 1.2s ease-in-out .8s infinite"></div>
-      </div>
+    <div class="ia-avatar is-ai">🤖</div>
+    <div class="ia-bubble is-ai">
+      <div class="ia-typing-dots"><span></span><span></span><span></span></div>
     </div>`;
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
@@ -520,41 +578,37 @@ function iaRenderQuickQuestions() {
   if (!container) return;
   var _ltQ = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
   var _ldQ = (_ltQ && _ltQ.data) || {};
-  var _cultQ = _ldQ.cultivo || 'el cultivo activo';
+  var _ctxQ = (_ltQ && typeof window.amGetContextoCampania === 'function') ? window.amGetContextoCampania(_ltQ) : null;
+  var _cultQ = (_ctxQ && _ctxQ.cultivoLabel) || _ldQ.cultivo || 'este cultivo';
   var _dinamicas = [];
-  if (_ldQ.ultimaCosecha) _dinamicas.push('¿Qué estrategia de reposición de P conviene tras la cosecha de ' + (_ldQ.ultimaCosecha.cultivo || 'la campaña anterior') + '?');
-  if (_ldQ.ambientesRinde) _dinamicas.push('¿Cómo ajustar densidad y fertilización variable con mis 3 ambientes del mapa de rendimiento?');
+  _dinamicas.push('¿Cuál es la acción más urgente hoy en ' + ((_ltQ && _ltQ.nombre) || 'este lote') + ' (' + _cultQ + ')?');
+  if (_ldQ.margenRealResumen || _ldQ.economiaPlan) _dinamicas.push('¿Cómo viene mi Margen Real vs Presupuesto en ' + _cultQ + ' y dónde está el mayor riesgo?');
+  if (_ldQ.ndviSeguimiento) _dinamicas.push('Interpretá la escena Sentinel-2 actual (NDVI/NDMI/NDRE) y los focos GPS de este lote.');
+  if (_ldQ.huellaCarbono) _dinamicas.push('¿Cómo bajo más la Huella de Carbono de este lote para maximizar aptitud ISCC y bonos?');
   _dinamicas.push('¿Qué lotes de mi cartera priorizo visitar hoy según el Radar?');
-  _dinamicas.push('¿Tengo ventana de pulverización hoy en este lote?');
+
   var grupos = [
-    { titulo: '⚡ Prioridad del lote y flota', acc: '#1b5e35', bg: '#eefaf2', preguntas: _dinamicas },
-    { titulo: '🌾 Siembra', acc: '#4A8C5C', bg: '#f4faf6', preguntas: [
-        '¿Puedo sembrar soja esta semana con las condiciones actuales?',
-        '¿Cuál es el riesgo de compactación si entro mañana con la sembradora?',
-        '¿Cuántos días de espera me recomendás antes de sembrar?',
-        '¿A qué profundidad conviene sembrar con esta humedad?'
+    { titulo: '⚡ Prioridad del lote y flota', cls: 'is-green', preguntas: _dinamicas },
+    { titulo: '🌾 Siembra y Manejo', cls: 'is-green', preguntas: [
+        '¿Conviene sembrar ' + _cultQ + ' con la humedad y pronóstico actual o esperar la lluvia?',
+        '¿Qué plagas de suelo, malezas y curasemilla debo priorizar antes de entrar?',
+        '¿Tengo ventana de pulverización hoy y necesito corregir calidad de agua?'
     ]},
-    { titulo: '🌍 Suelo y agua', acc: '#2A5A8C', bg: '#f3f7fd', preguntas: [
-        '¿Cómo está la reserva hídrica del lote para este cultivo?',
-        '¿Necesito corregir el pH antes de sembrar?',
-        '¿Cuántos mm le falta al lote para alcanzar el rendimiento objetivo?'
+    { titulo: '💰 Economía y Comercialización', cls: 'is-gold', preguntas: [
+        '¿Cuál es el punto de equilibrio real y el techo de alquiler de este lote?',
+        '¿Conviene vender ' + _cultQ + ' hoy en disponible o guardar en silo bolsa?'
     ]},
-    { titulo: '💰 Economía', acc: '#C8A255', bg: '#fbf6e9', preguntas: [
-        '¿Es rentable sembrar soja con el precio actual?',
-        '¿Cuál es el punto de equilibrio en qq/ha para este lote?',
-        '¿Conviene esperar el precio futuro o vender disponible?'
-    ]},
-    { titulo: '🌊 Clima y ENSO', acc: '#2A5A8C', bg: '#f3f7fd', preguntas: [
-        '¿Qué impacto tiene el ENSO actual en este lote?',
-        '¿Cuál es la probabilidad de déficit hídrico en floración?'
+    { titulo: '💧 Agua y Clima ENSO', cls: 'is-blue', preguntas: [
+        '¿Cómo impacta el escenario ENSO actual en la reserva hídrica de ' + _cultQ + '?',
+        '¿Qué estrategia de reposición nutricional conviene según mi suelo y antecesor?'
     ]}
   ];
   var html = '';
   grupos.forEach(function(g, idx) {
-    html += '<div style="font-size:.7rem;font-weight:700;color:#5a4a32;margin:' + (idx === 0 ? '0' : '.7rem') + ' 0 .4rem;text-transform:uppercase;letter-spacing:.06em">' + g.titulo + '</div>';
+    html += '<div class="ia-q-grp-ttl"' + (idx === 0 ? ' style="margin-top:0"' : '') + '>' + g.titulo + '</div>';
     g.preguntas.forEach(function(p) {
-      var pEsc = p.replace(/'/g, "\\'");
-      html += '<button onclick="iaPreguntar(\'' + pEsc + '\')" style="display:block;width:100%;text-align:left;background:' + g.bg + ';border:1px solid ' + g.acc + '40;border-left:3px solid ' + g.acc + ';border-radius:7px;padding:.5rem .7rem;margin-bottom:.35rem;font-size:.74rem;color:#1c1208;cursor:pointer;font-family:\'DM Sans\',sans-serif;line-height:1.4;transition:background .15s" onmouseover="this.style.background=\'#fff\'" onmouseout="this.style.background=\'' + g.bg + '\'">' + p + '</button>';
+      var pEsc = p.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      html += '<button type="button" class="ia-q-btn ' + g.cls + '" onclick="iaPreguntar(\'' + pEsc + '\')">' + p + '</button>';
     });
   });
   container.innerHTML = html;
@@ -563,41 +617,41 @@ function iaRenderQuickQuestions() {
 // ── ACTUALIZAR BANNER DE CONTEXTO ─────────────────────
 function iaActualizarContextoBanner() {
   iaCargarHistorialLote(false);
+  iaRenderQuickQuestions();
   const lote = (typeof window.amGetLoteActivo === 'function') ? window.amGetLoteActivo() : null;
   const data = (lote && lote.data) || {};
+  const ctxCamp = (lote && typeof window.amGetContextoCampania === 'function') ? window.amGetContextoCampania(lote) : null;
   const coord = data.coord || $('s-coord')?.value;
-  const cult  = data.cultivo || gv('s-cultivo');
+  const cult  = (ctxCamp && ctxCamp.cultivoLabel) || data.cultivo || gv('s-cultivo');
   const banner = $('ia-contexto-banner');
   const resumen = $('ia-contexto-resumen');
   const welcome = $('ia-welcome-text');
   if (!banner || !resumen) return;
 
-  if (coord) {
-    const t6  = $('sv-t6')?.textContent  || '—';
-    const h1  = $('sv-h1')?.textContent  || '—';
-    const et0 = $('sv-et0')?.textContent || '—';
-    const ph  = $('sg-ph')?.textContent  || '—';
+  if (lote || coord) {
+    const hydPct = lote && lote._hidricoLive && isFinite(Number(lote._hidricoLive.pct)) ? Math.round(lote._hidricoLive.pct) + '%' : null;
+    const ndviVal = data.ndviSeguimiento && (data.ndviSeguimiento.mean != null ? Number(data.ndviSeguimiento.mean).toFixed(2) : (data.ndviSeguimiento.estadisticas && data.ndviSeguimiento.estadisticas.mean != null ? Number(data.ndviSeguimiento.estadisticas.mean).toFixed(2) : null));
+    const mr = data.margenRealResumen;
+    const hc = data.huellaCarbono;
+    const ensoLbl = (typeof ENSO_DATA !== 'undefined' && ENSO_DATA && ENSO_DATA.label) ? ENSO_DATA.label : null;
 
     resumen.innerHTML = [
-      lote && lote.nombre ? 'Lote: ' + lote.nombre + ' · <button type="button" onclick="window.iaLimpiarHistorial&&window.iaLimpiarHistorial()" style="background:rgba(42,122,74,.14);color:#1E4D2B;border:1px solid rgba(42,122,74,.32);border-radius:6px;padding:.1rem .45rem;font-size:.68rem;font-weight:700;cursor:pointer;font-family:inherit">🧹 Nueva charla</button>' : null,
-      `📍 ${coord.slice(0,25)}`,
-      `🌾 ${cult || '—'}`,
-      `🌡️ T°suelo: ${t6}`,
-      `💧 Hum: ${h1}`,
-      `🌿 ET₀: ${et0}`,
-      ph !== '—' ? `⚗️ pH: ${ph}` : null,
-      `🌊 ENSO: ${ENSO_DATA.label || '—'}`,
-    ].filter(Boolean).map(d =>
-      `<span style="font-size:.75rem;background:rgba(74,140,92,.1);padding:.2rem .5rem;border-radius:6px">${d}</span>`
-    ).join('');
+      lote && lote.nombre ? `<span class="ia-ctx-pill is-gold">📂 ${lote.nombre}${data.superficie ? ' · ' + data.superficie + ' ha' : ''}</span>` : null,
+      cult ? `<span class="ia-ctx-pill is-green">🌾 ${cult}</span>` : null,
+      hydPct ? `<span class="ia-ctx-pill is-blue">💧 Agua ${hydPct}</span>` : null,
+      ndviVal ? `<span class="ia-ctx-pill is-green">🛰️ NDVI ${ndviVal}</span>` : null,
+      mr ? `<span class="ia-ctx-pill is-gold">💰 Real USD ${mr.margenRealHa}/ha</span>` : null,
+      hc ? `<span class="ia-ctx-pill">🌍 ${hc.brutaTon} kg CO₂/t</span>` : null,
+      ensoLbl ? `<span class="ia-ctx-pill">🌊 ${ensoLbl}</span>` : null
+    ].filter(Boolean).join('');
     banner.classList.remove('hidden');
     if (welcome) {
-      welcome.innerHTML = 'Hola! Soy el asistente agronomico de AgroMotor. Ya estoy tomando el lote activo como contexto: cultivo, coordenadas, clima y datos disponibles del motor.<br><br>Preguntame por decisiones de siembra, suelo, sanidad, nutricion, economia o seguimiento de campana.';
+      welcome.innerHTML = 'Hola! Soy el asistente agronómico de AgroMotor. Ya estoy conectado a la memoria completa de <strong>' + ((lote && lote.nombre) || 'tu lote') + '</strong> (' + (cult || 'campaña activa') + '): clima, balance hídrico, Sentinel-2, nutrición, sanidad, margen real y huella de carbono.<br><br>Consultame por texto, dictá por voz 🎙️ o subí una foto de campo 📸 para diagnóstico visual.';
     }
   } else {
     banner.classList.add('hidden');
     if (welcome) {
-      welcome.innerHTML = 'Hola! Soy el asistente agronomico de AgroMotor. Puedo ayudarte a interpretar datos de lote o responder preguntas generales sobre siembra, suelo, clima, cultivares y economia de campana.<br><br>Cuando selecciones un lote con coordenadas, voy a usarlo automaticamente como contexto.';
+      welcome.innerHTML = 'Hola! Soy el asistente agronómico de AgroMotor. Puedo ayudarte a interpretar datos de lote o responder preguntas generales sobre siembra, suelo, clima, cultivares y economía de campaña.<br><br>Cuando selecciones un lote con coordenadas, voy a usarlo automáticamente como contexto.';
     }
   }
 }
@@ -900,6 +954,7 @@ document.addEventListener('DOMContentLoaded', function() {
   window.iaLimpiarFoto = iaLimpiarFoto;
   window.iaDictarVoz = iaDictarVoz;
   window.iaGuardarEnBitacora = iaGuardarEnBitacora;
+  window.iaCompartirRespuestaWA = iaCompartirRespuestaWA;
   window.iaLimpiarHistorial = iaLimpiarHistorial;
   window.iaCargarHistorialLote = iaCargarHistorialLote;
   window.iaPreguntar = iaPreguntar;

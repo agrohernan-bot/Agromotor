@@ -1965,71 +1965,75 @@
 
 <!-- ══ MÓDULO ASISTENTE IA ══ -->
 <div id="mod-asistente" class="module-panel">
-  <div class="module-title">Asistente <em>Agronómico IA</em></div>
-  <div class="module-subtitle">Consultá sobre tu lote en lenguaje natural · El motor usa todos los datos disponibles para responderte</div>
-
-  <div style="display:grid;grid-template-columns:1fr 320px;gap:1.2rem;align-items:start">
-
-    <!-- CHAT PRINCIPAL -->
-    <div>
-      <!-- Contexto del lote activo -->
-      <div id="ia-contexto-banner" class="hidden" style="margin-bottom:1rem;padding:.85rem 1rem;background:#f4faf6;border-radius:10px;border:1px solid rgba(74,140,92,.35);box-shadow:0 2px 8px rgba(0,0,0,.15)">
-        <div style="font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1b5e35;margin-bottom:.45rem">📍 Lote activo en el motor</div>
-        <div id="ia-contexto-resumen" style="font-size:.78rem;color:#1c1208;display:flex;flex-wrap:wrap;gap:.5rem"></div>
+  <div class="ia-v2-shell">
+    <div class="ia-v2-hdr">
+      <div>
+        <div class="module-title">🤖 Asistente <em>Agronómico IA</em></div>
+        <div class="module-subtitle">Visión de campo + memoria completa del lote (Clima, Satélite, Sanidad, Nutrición, Margen Real, Cosecha y Carbono)</div>
       </div>
-
-      <!-- Área de chat -->
-      <div id="ia-chat" style="background:rgba(26,51,32,.03);border:1px solid rgba(74,140,92,.2);border-radius:14px;min-height:420px;max-height:560px;overflow-y:auto;padding:1.2rem;display:flex;flex-direction:column;gap:.8rem">
-        <!-- Mensaje de bienvenida -->
-        <div style="display:flex;gap:.7rem;align-items:flex-start">
-          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--canopy),#2A5A8C);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">🤖</div>
-          <div style="background:white;border-radius:0 12px 12px 12px;padding:.8rem 1rem;max-width:85%;box-shadow:0 1px 4px rgba(74,46,26,.08);border:1px solid var(--border)">
-            <div id="ia-welcome-text" style="font-size:.85rem;line-height:1.6;color:var(--ink)">
-              Hola! Soy el asistente agronómico de AgroMotor. Puedo ayudarte a interpretar los datos de tu lote y responder preguntas sobre siembra, suelo, clima, cultivares y economía de campaña.<br><br>
-              Si hay un lote activo, voy a usar su cultivo, coordenadas y planificación como contexto. También podés preguntarme algo general sobre agronomía pampeana.
-            </div>
-            <div style="font-size:.68rem;color:rgba(74,46,26,.4);margin-top:.4rem">AgroMotor IA · powered by Claude</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Input de pregunta -->
-      <div style="margin-top:.8rem;display:flex;gap:.6rem;align-items:flex-end">
-        <div style="flex:1">
-          <div id="ia-foto-preview" style="display:none;align-items:center;gap:.5rem;margin-bottom:.4rem;padding:.35rem .55rem;background:rgba(42,122,74,.08);border:1px solid rgba(42,122,74,.25);border-radius:8px"></div>
-          <div style="display:flex;gap:.35rem;margin-bottom:.35rem;align-items:center">
-            <label for="ia-foto-input" style="display:inline-flex;align-items:center;gap:.3rem;padding:.28rem .6rem;background:#f4faf6;border:1px solid rgba(74,140,92,.35);border-radius:7px;font-size:.72rem;font-weight:700;color:#1E4D2B;cursor:pointer" title="Subir o sacar foto de campo para diagnóstico IA">📸 Foto de campo</label>
-            <input id="ia-foto-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="window.iaAdjuntarFoto&&window.iaAdjuntarFoto(this)">
-            <button id="ia-mic-btn" type="button" onclick="window.iaDictarVoz&&window.iaDictarVoz()" style="padding:.28rem .58rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;font-size:.75rem;cursor:pointer" title="Dictar consulta por voz">🎙️</button>
-            <span style="font-size:.66rem;color:rgba(74,46,26,.45)">Visión + cartera multi-lote activa</span>
-          </div>
-          <textarea id="ia-input"
-            placeholder="Ej: ¿Puedo sembrar soja esta semana? ¿Cuál es el riesgo de compactación si entro mañana? ¿Qué cultivar me recomendás para este ambiente?"
-            style="width:100%;border:1.5px solid rgba(74,140,92,.3);border-radius:10px;padding:.75rem 1rem;font-family:'DM Sans',sans-serif;font-size:.84rem;resize:none;height:72px;background:white;color:var(--ink);outline:none;line-height:1.5"
-            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();iaEnviar()}"
-          ></textarea>
-          <div style="font-size:.68rem;color:rgba(74,46,26,.35);margin-top:.2rem">Enter para enviar · Shift+Enter para nueva línea</div>
-          <div id="ia-counter" style="display:none;font-size:.68rem;margin-top:.3rem;font-weight:600"></div>
-        </div>
-        <button id="ia-btn" onclick="iaEnviar()"
-          style="height:72px;padding:0 1.2rem;background:linear-gradient(135deg,var(--canopy),#2A5A8C);color:white;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-width:80px">
-          <span style="font-size:1.3rem">📤</span>
-          <span>Enviar</span>
-        </button>
+      <div class="ia-v2-hdr-actions">
+        <button type="button" class="dc-btn-ghost" onclick="window.iaLimpiarHistorial&&window.iaLimpiarHistorial()">🧹 Nueva charla</button>
       </div>
     </div>
 
-    <!-- PANEL LATERAL: PREGUNTAS RÁPIDAS -->
-    <div>
-      <div class="card" style="padding:.9rem">
-        <div style="font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--earth);margin-bottom:.7rem">⚡ Preguntas rápidas</div>
-
-        <div id="ia-quick-questions">
-          <!-- Se popula dinámicamente desde asistente.js (iaRenderQuickQuestions) -->
+    <div class="ia-v2-grid">
+      <!-- CHAT PRINCIPAL -->
+      <div class="ia-chat-col">
+        <!-- Contexto vivo del lote activo -->
+        <div id="ia-contexto-banner" class="ia-ctx-card hidden">
+          <div class="ia-ctx-title">📡 Memoria viva conectada al Asistente</div>
+          <div id="ia-contexto-resumen" class="ia-ctx-pills"></div>
         </div>
 
-        <div style="margin-top:.8rem;padding:.55rem .75rem;background:#fbf6ec;border:1px solid rgba(74,46,26,.12);border-radius:8px;font-size:.7rem;color:#5a4a32;line-height:1.5">
-          🤖 Powered by <strong>Claude AI</strong> (Anthropic) · Las respuestas usan los datos reales de tu lote cuando están disponibles.
+        <!-- Área de chat -->
+        <div id="ia-chat" class="ia-chat-box">
+          <!-- Mensaje de bienvenida -->
+          <div class="ia-welcome-row">
+            <div class="ia-avatar is-ai">🤖</div>
+            <div class="ia-bubble is-ai">
+              <div id="ia-welcome-text" class="ia-bubble-body">
+                Hola! Soy el asistente agronómico de AgroMotor. Ya tengo acceso a los datos reales de tu lote activo (clima, balance hídrico, Sentinel-2, nutrición, sanidad, margen real y huella de carbono) y a tu cartera completa.<br><br>
+                Podés consultarme por texto, dictar por voz 🎙️ o subir una foto de campo 📸 para diagnóstico visual.
+              </div>
+              <div class="ia-bubble-meta">AgroMotor IA · Claude Vision + Memoria Agronómica v2</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="ia-composer">
+          <div id="ia-foto-preview" class="ia-foto-preview" style="display:none"></div>
+          <div class="ia-composer-tools">
+            <label for="ia-foto-input" class="ia-tool-btn" title="Subir o sacar foto de campo para diagnóstico IA">📸 Foto de campo</label>
+            <input id="ia-foto-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="window.iaAdjuntarFoto&&window.iaAdjuntarFoto(this)">
+            <button id="ia-mic-btn" type="button" class="ia-tool-btn" onclick="window.iaDictarVoz&&window.iaDictarVoz()" title="Dictar consulta por voz">🎙️ Voz</button>
+            <span class="ia-tool-hint">Visión + memoria completa v2 + cartera multi-lote</span>
+          </div>
+          <div class="ia-composer-row">
+            <textarea id="ia-input" class="ia-textarea"
+              placeholder="Ej: ¿Cómo viene el margen real de este lote? ¿Me conviene esperar la lluvia para sembrar o pulverizar hoy?"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();iaEnviar()}"
+            ></textarea>
+            <button id="ia-btn" type="button" class="ia-send-btn" onclick="iaEnviar()">
+              <span style="font-size:1.15rem">📤</span>
+              <span>Enviar</span>
+            </button>
+          </div>
+          <div class="ia-composer-foot">
+            <span>Enter para enviar · Shift+Enter nueva línea</span>
+            <span id="ia-counter" style="display:none;font-weight:700"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL LATERAL: PREGUNTAS RÁPIDAS CONTEXTUALES -->
+      <div class="ia-side-col">
+        <div class="card ia-side-card">
+          <div class="ia-side-title">⚡ Preguntas rápidas del lote</div>
+          <div id="ia-quick-questions"></div>
+          <div class="ia-side-note">
+            🤖 Powered by <strong>Claude AI</strong> · Cruza todos los módulos v2 del lote activo y tu Radar de Flota sin pedirte datos repetidos.
+          </div>
         </div>
       </div>
     </div>
@@ -5942,7 +5946,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=286"></script>
+<script src="js/config.js?v=287"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
