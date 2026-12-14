@@ -8,6 +8,9 @@
   window.AM = window.AM || {};
   window.AM.asistente = {};
 
+  let IA_PENSANDO = false;
+  const IA_HISTORIAL = [];
+
 function iaConstruirContexto() {
   const ctx = [];
 
@@ -257,7 +260,7 @@ function iaAdjuntarFoto(inputEl) {
       const prev = document.getElementById('ia-foto-preview');
       if (prev) {
         prev.style.display = 'flex';
-        prev.innerHTML = `<img src="${dataUrl}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid rgba(42,122,74,.4)"><span style="font-size:.72rem;color:#1E4D2B;font-weight:700">📸 Foto lista para diagnóstico IA</span><button type="button" onclick="window.iaLimpiarFoto()" style="margin-left:auto;background:none;border:none;color:#B42318;font-weight:800;cursor:pointer">✕</button>`;
+        prev.innerHTML = `<img src="${dataUrl}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid rgba(116,214,152,.45)"><span style="font-size:.72rem;color:#A8E6BA;font-weight:700">📸 Foto lista para diagnóstico IA</span><button type="button" onclick="window.iaLimpiarFoto()" style="margin-left:auto;background:none;border:none;color:#FF857A;font-weight:800;cursor:pointer">✕</button>`;
       }
     };
     img.src = ev.target.result;
@@ -366,6 +369,7 @@ function iaCompartirRespuestaWA(texto) {
 async function iaEnviar() {
   if (IA_PENSANDO) return;
   const input = $('ia-input');
+  const btn = $('ia-btn');
   const foto = _iaFotoPendiente;
   const preguntaRaw = input?.value?.trim() || '';
   if (!preguntaRaw && !foto) return;
@@ -373,10 +377,12 @@ async function iaEnviar() {
   iaLimpiarFoto();
   if (!pregunta) return; // guard mantenido para compatibilidad
 
-  input.value = '';
+  if (input) input.value = '';
   IA_PENSANDO = true;
-  $('ia-btn').disabled = true;
-  $('ia-btn').innerHTML = '<span style="font-size:1rem">⟳</span><span>...</span>';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span style="font-size:1rem">⟳</span><span>...</span>';
+  }
 
   // Agregar mensaje del usuario al chat
   iaAgregarMensaje('user', (foto ? '📸 [Foto de campo adjunta]\n' : '') + pregunta);
@@ -393,19 +399,26 @@ async function iaEnviar() {
 
   try {
     // Obtener token de sesión activa
-    const sessionRes = await AM_SB.auth.getSession().catch(() => ({ data: { session: null } }));
+    const sb = (typeof AM_SB !== 'undefined' && AM_SB) || window.AM_SB;
+    const sessionRes = sb?.auth?.getSession
+      ? await sb.auth.getSession().catch(() => ({ data: { session: null } }))
+      : { data: { session: null } };
     const session = sessionRes?.data?.session;
     if (!session) {
       iaRemoverTyping(typingId);
       iaAgregarMensaje('error', 'Necesitás iniciar sesión para usar el Asistente IA.');
-      IA_PENSANDO = false;
-      $('ia-btn').disabled = false;
-      $('ia-btn').innerHTML = '<span style="font-size:1.3rem">📤</span><span>Enviar</span>';
+      return;
+    }
+
+    const proxyUrl = (typeof AM_CONFIG !== 'undefined' && AM_CONFIG?.claudeProxy) || window.AM_CONFIG?.claudeProxy;
+    if (!proxyUrl) {
+      iaRemoverTyping(typingId);
+      iaAgregarMensaje('error', 'Falta configurar el endpoint de Asistente IA (claudeProxy).');
       return;
     }
 
     // Llamar al proxy seguro (nunca expone la API key)
-    const response = await fetch(AM_CONFIG.claudeProxy, {
+    const response = await fetch(proxyUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -430,9 +443,6 @@ async function iaEnviar() {
       } else {
         iaAgregarMensaje('error', err.error || `Error del servidor (${response.status}). Intentá de nuevo.`);
       }
-      IA_PENSANDO = false;
-      $('ia-btn').disabled = false;
-      $('ia-btn').innerHTML = '<span style="font-size:1.3rem">📤</span><span>Enviar</span>';
       return;
     }
 
@@ -450,12 +460,17 @@ async function iaEnviar() {
 
   } catch(e) {
     iaRemoverTyping(typingId);
-    iaAgregarMensaje('error', 'Error de conexión con la IA. Verificá tu internet e intentá nuevamente.');
+    const isLocalIp = typeof location !== 'undefined' && location.hostname === '127.0.0.1';
+    iaAgregarMensaje('error', isLocalIp
+      ? 'Error de conexión/CORS desde 127.0.0.1. Probá abrir la app en http://localhost:' + (location.port || '8787') + ' o en agromotor.com.ar.'
+      : 'Error de conexión con la IA. Verificá tu internet e intentá nuevamente.');
     console.error('IA error:', e);
   } finally {
     IA_PENSANDO = false;
-    $('ia-btn').disabled = false;
-    $('ia-btn').innerHTML = '<span style="font-size:1.3rem">📤</span><span>Enviar</span>';
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span style="font-size:1.15rem">📤</span><span>Enviar</span>';
+    }
     input?.focus();
   }
 }
@@ -662,7 +677,7 @@ function iaActualizarContador(remaining, total) {
   if (remaining === -1) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   var pct = total > 0 ? remaining / total : 0;
-  var color = pct > 0.4 ? 'rgba(74,140,92,.6)' : pct > 0.15 ? '#C8A255' : '#C0392B';
+  var color = pct > 0.4 ? '#74D698' : pct > 0.15 ? '#E5B85B' : '#FF857A';
   el.style.color = color;
   el.textContent = remaining > 0
     ? remaining + ' de ' + total + ' consultas disponibles este mes'

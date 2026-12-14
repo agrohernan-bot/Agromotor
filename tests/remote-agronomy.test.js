@@ -3365,3 +3365,85 @@ test('Fase 3 Campo Movil + BPA + Offline-First (v289): campo.html incluye horari
   const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
   assert.ok(cssSrc.includes('font-size: 16px !important') && cssSrc.includes('.am-offline-banner'));
 });
+
+test('Asistente IA (v290): iaEnviar ejecuta flujo completo sin ReferenceError (IA_PENSANDO/IA_HISTORIAL) y actualiza contador', async () => {
+  const ls = makeStorage();
+  const chatChildren = [];
+  const makeEl = (id, init = {}) => {
+    const el = Object.assign({
+      id,
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      style: {},
+      className: '',
+      classList: { contains: () => false, add() {}, remove() {} },
+      focus() {},
+      remove() {
+        const idx = chatChildren.indexOf(el);
+        if (idx >= 0) chatChildren.splice(idx, 1);
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild(child) { chatChildren.push(child); return child; }
+    }, init);
+    return el;
+  };
+  const els = {
+    'ia-input': makeEl('ia-input', { value: '¿Cuál es la acción más urgente hoy en El Coco?' }),
+    'ia-btn': makeEl('ia-btn'),
+    'ia-chat': makeEl('ia-chat'),
+    'ia-counter': makeEl('ia-counter')
+  };
+  let fetchCalled = null;
+  const iaCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent, Promise, setTimeout,
+    localStorage: ls,
+    location: { hostname: 'agromotor.com.ar', port: '' },
+    $: (id) => els[id] || chatChildren.find(c => c.id === id) || null,
+    gv: () => '',
+    AM_CONFIG: { claudeProxy: 'https://example.supabase.co/functions/v1/claude-proxy' },
+    AM_SB: { auth: { getSession: async () => ({ data: { session: { access_token: 'tok-test-123' } } }) } },
+    amGetLoteActivo: () => ({ id: 'l-ia', nombre: 'El Coco', data: { cultivo: 'Maíz', superficie: 11.1 } }),
+    fetch: async (url, opts) => {
+      fetchCalled = { url, opts, body: JSON.parse(opts.body) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          content: [{ text: 'Priorizá monitorear cogollero y ventana de pulverización mañana.' }],
+          ia_remaining: 29,
+          ia_total: 30
+        })
+      };
+    },
+    document: {
+      getElementById: (id) => els[id] || null,
+      createElement: () => makeEl('dyn-' + Math.random()),
+      addEventListener() {}
+    },
+    window: null
+  };
+  iaCtx.window = iaCtx;
+  vm.createContext(iaCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8'), iaCtx);
+
+  await iaCtx.iaEnviar();
+
+  assert.ok(fetchCalled, 'iaEnviar debe invocar el claudeProxy');
+  assert.equal(fetchCalled.opts.headers.Authorization, 'Bearer tok-test-123');
+  assert.equal(fetchCalled.body.messages.length, 1);
+  assert.ok(fetchCalled.body.system.includes('El Coco'));
+  assert.equal(els['ia-input'].value, '', 'debe limpiar el input al enviar');
+  assert.equal(els['ia-btn'].disabled, false, 'debe rehabilitar el botón al terminar');
+  assert.equal(els['ia-counter'].textContent, '29 de 30 consultas disponibles este mes');
+  assert.equal(chatChildren.length, 2, 'debe dejar 2 burbujas (usuario + asistente) sin el typing');
+  assert.ok(chatChildren[1].innerHTML.includes('Priorizá monitorear cogollero'));
+
+  // Verificar que un segundo envío también funciona (IA_PENSANDO reseteado a false)
+  els['ia-input'].value = 'Segunda consulta de seguimiento';
+  await iaCtx.iaEnviar();
+  assert.equal(fetchCalled.body.messages.length, 3, 'debe arrastrar historial previo (user + assistant + nuevo user)');
+});
