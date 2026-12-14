@@ -10514,19 +10514,22 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   gap: .32rem;
   margin-top: .45rem;
 }
-.am-cli-kpi {
-  padding: .16rem .5rem;
+.am-cli-item .am-cli-kpi {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0;
+  padding: .18rem .52rem;
   border-radius: 999px;
-  font-size: .68rem;
+  font-size: .7rem;
   font-weight: 700;
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid rgba(237, 224, 196, .16);
-  color: #EDE0C4;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(237, 224, 196, .22);
+  color: #EDE0C4 !important;
 }
-.am-cli-kpi.is-gold { background: rgba(232, 184, 75, .15); border-color: rgba(232, 184, 75, .36); color: #F7D888; }
-.am-cli-kpi.is-ok   { background: rgba(42, 122, 74, .24); border-color: rgba(109, 191, 130, .42); color: #A6F2BF; }
-.am-cli-kpi.is-warn { background: rgba(232, 184, 75, .18); border-color: rgba(232, 184, 75, .44); color: #F7D888; }
-.am-cli-kpi.is-bad  { background: rgba(212, 82, 42, .2); border-color: rgba(212, 82, 42, .45); color: #F6A68E; }
+.am-cli-item .am-cli-kpi.is-gold { background: rgba(232, 184, 75, .15); border-color: rgba(232, 184, 75, .36); color: #F7D888 !important; }
+.am-cli-item .am-cli-kpi.is-ok   { background: rgba(42, 122, 74, .24); border-color: rgba(109, 191, 130, .42); color: #A6F2BF !important; }
+.am-cli-item .am-cli-kpi.is-warn { background: rgba(232, 184, 75, .18); border-color: rgba(232, 184, 75, .44); color: #F7D888 !important; }
+.am-cli-item .am-cli-kpi.is-bad  { background: rgba(212, 82, 42, .2); border-color: rgba(212, 82, 42, .45); color: #F6A68E !important; }
 
 .am-cli-actions {
   display: flex;

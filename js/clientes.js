@@ -295,13 +295,46 @@
     _cliSearchQuery = String(q || '');
     var lista = document.getElementById('am-cli-lista');
     if (lista) lista.innerHTML = renderLista();
+    actualizarHeaderClientes();
   };
+
+  function normalizarTelefonoWA(raw) {
+    var d = String(raw || '').replace(/[^\d]/g, '');
+    if (!d) return '';
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.indexOf('0') === 0) d = d.slice(1);
+    if (d.length === 10 && d.indexOf('54') !== 0) return '549' + d;
+    if (d.length === 12 && d.indexOf('54') === 0 && d.indexOf('549') !== 0) return '549' + d.slice(2);
+    return d;
+  }
+
+  function actualizarHeaderClientes() {
+    var el = document.getElementById('am-cli-head-meta');
+    if (!el) return;
+    var totalHaAll = 0;
+    var lotesAsig = 0;
+    (window.AM_CLIENTES || []).forEach(function (c) {
+      var r = construirResumenCliente(c.id);
+      if (r) { totalHaAll += r.totalHa; lotesAsig += r.totalLotes; }
+    });
+    el.textContent = (window.AM_CLIENTES || []).length + ' cliente(s) · ' + lotesAsig + ' lote(s) · ' + (Math.round(totalHaAll * 10) / 10) + ' ha gestionadas';
+  }
 
   window.amClienteEnviarResumenWhatsApp = function (clienteId) {
     var r = construirResumenCliente(clienteId);
     if (!r) return;
+    var tel = normalizarTelefonoWA(r.cliente.telefono);
     if (!r.filas.length) {
-      if (typeof window.amToast === 'function') window.amToast('Este cliente todavía no tiene lotes asignados.', 'error');
+      if (!tel) {
+        if (typeof window.amToast === 'function') window.amToast('Este cliente no tiene lotes ni teléfono WhatsApp cargado.', 'error');
+        return;
+      }
+      var saludo = [
+        '🌾 Hola *' + r.cliente.nombre + '*, te escribo desde AgroMotor para coordinar el seguimiento agronómico' + (r.cliente.empresa ? (' de ' + r.cliente.empresa) : '') + '.',
+        '',
+        '_Enviado desde AgroMotor · Monitoreo Remoto Profesional_'
+      ].join('\n');
+      try { window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(saludo), '_blank', 'noopener'); } catch (_) {}
       return;
     }
     var lines = [
@@ -322,7 +355,6 @@
       lines.push('   Estado: ' + f.motivo + (f.otsPendientes ? (' · ⏳ ' + f.otsPendientes + ' OT pendiente(s)') : '') + (f.ultimaCosecha ? (' · Últ. cosecha: ' + f.ultimaCosecha) : ''));
     });
     lines.push('', '_Generado desde AgroMotor · Monitoreo Remoto Profesional_');
-    var tel = String(r.cliente.telefono || '').replace(/[^\d]/g, '');
     try { window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener'); } catch (_) {}
   };
 
@@ -450,7 +482,7 @@
     if (p.lote && p.lote.data && p.lote.data.clienteId) {
       cargarClientes();
       var cli = clientePorId(p.lote.data.clienteId);
-      if (cli && cli.telefono) tel = String(cli.telefono).replace(/[^\d]/g, '');
+      if (cli && cli.telefono) tel = normalizarTelefonoWA(cli.telefono);
     }
     try { window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener'); } catch (_) {}
   };
@@ -517,7 +549,7 @@
     overlay.innerHTML =
       '<div class="am-cli-box">' +
         '<div class="am-cli-head">' +
-          '<div><strong>👥 Cartera de Clientes / Productores</strong><small>' + window.AM_CLIENTES.length + ' cliente(s) · ' + lotesAsig + ' lote(s) · ' + (Math.round(totalHaAll * 10) / 10) + ' ha gestionadas</small></div>' +
+          '<div><strong>👥 Cartera de Clientes / Productores</strong><small id="am-cli-head-meta">' + window.AM_CLIENTES.length + ' cliente(s) · ' + lotesAsig + ' lote(s) · ' + (Math.round(totalHaAll * 10) / 10) + ' ha gestionadas</small></div>' +
           '<button type="button" onclick="amCerrarModalClientes()" title="Cerrar">✕</button>' +
         '</div>' +
         '<div class="am-cli-body">' +
@@ -585,6 +617,7 @@
     sincronizarLotesCliente(data.id);
     var lista = document.getElementById('am-cli-lista');
     if (lista) lista.innerHTML = renderLista();
+    actualizarHeaderClientes();
     var loteSelect = document.getElementById('lnv-cliente-sel');
     if (loteSelect && typeof window.amClienteOptions === 'function') {
       loteSelect.innerHTML = window.amClienteOptions(data.id);
@@ -626,6 +659,7 @@
     sincronizarLotesCliente(id);
     var lista = document.getElementById('am-cli-lista');
     if (lista) lista.innerHTML = renderLista();
+    actualizarHeaderClientes();
     if (typeof amRenderSelectLotes === 'function') amRenderSelectLotes();
     if (typeof dlRefrescar === 'function') dlRefrescar();
   };

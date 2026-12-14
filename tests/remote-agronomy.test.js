@@ -3447,3 +3447,30 @@ test('Asistente IA (v290): iaEnviar ejecuta flujo completo sin ReferenceError (I
   await iaCtx.iaEnviar();
   assert.equal(fetchCalled.body.messages.length, 3, 'debe arrastrar historial previo (user + assistant + nuevo user)');
 });
+
+test('Clientes v2.1 (v291): WA abre chat normalizado a 549 aunque el cliente tenga 0 lotes y amToast sube por encima del modal', () => {
+  const ls = makeStorage();
+  let openedUrl = '';
+  const cCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    AM_LOTES: [],
+    AM_SESION: { id: 'u-cli' },
+    open: (url) => { openedUrl = url; },
+    document: { getElementById: () => null },
+    window: null
+  };
+  cCtx.window = cCtx;
+  vm.createContext(cCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/clientes.js'), 'utf8'), cCtx);
+
+  cCtx.AM_CLIENTES = [{ id: 'cli-jt', nombre: 'Jorge Tomassi', empresa: 'Los Tordos', telefono: '3454023644' }];
+  cCtx.amClientesGuardar();
+  cCtx.amClienteEnviarResumenWhatsApp('cli-jt');
+  assert.ok(openedUrl.startsWith('https://wa.me/5493454023644?text='), 'Debe normalizar 10 digitos AR a 549 y abrir WhatsApp aunque tenga 0 lotes');
+  assert.ok(decodeURIComponent(openedUrl).includes('Jorge Tomassi'));
+
+  const loginSrc = fs.readFileSync(path.join(ROOT, 'js/login.js'), 'utf8');
+  assert.ok(loginSrc.includes('z-index:20000'), 'amToast debe renderizar sobre modales');
+});

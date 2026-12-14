@@ -718,7 +718,7 @@ function amToast(msg, tipo = 'ok') {
     position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(20px);
     background:${tipo === 'ok' ? 'var(--canopy)' : 'var(--warn)'};color:white;
     padding:.75rem 1.5rem;border-radius:12px;font-size:.85rem;font-weight:600;
-    box-shadow:0 8px 32px rgba(0,0,0,.3);z-index:10000;
+    box-shadow:0 8px 32px rgba(0,0,0,.3);z-index:20000;
     animation:amSlideUp .3s cubic-bezier(.22,.68,0,1.2) both;
     white-space:nowrap;max-width:90vw;text-align:center`;
   t.textContent = msg;
