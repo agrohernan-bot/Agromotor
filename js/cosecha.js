@@ -886,7 +886,7 @@
     const val = S.precioTipo === 'fob' ? ref.fob : ref.disponible;
     if ($('precio-usd') && val > 0) $('precio-usd').value = val;
     if ($('precio-futuro') && val > 0 && !+$('precio-futuro').value) $('precio-futuro').value = Math.round(val * 1.08);
-    setDot('dot-fob', 'loading');
+    setDot('dot-fob', 'ref');
     sv('val-fob', `${c.nombre}: USD ${fmt(val, 0)} (ref. Rosario)`);
     updatePrecioSourceBadge(ref, S.precioTipo);
     calcLive();

@@ -8879,3 +8879,38 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   #mod-cosecha .cos-logistica-grid { grid-template-columns: 1fr; }
   #mod-cosecha .cos-neto-strip { grid-template-columns: 1fr; }
 }
+
+/* Micro-polish Cosecha v2.1: dot-fob sin conflicto .loading, 5 destinos en fila y inputs alineados */
+#mod-cosecha .api-dot {
+  width: 8px !important;
+  height: 8px !important;
+  min-width: 8px !important;
+  min-height: 8px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 8px !important;
+  border-radius: 50% !important;
+}
+#mod-cosecha .api-dot.ref {
+  background: #E8B84B !important;
+  box-shadow: 0 0 6px rgba(232, 184, 75, .75);
+}
+#mod-cosecha .card-body .grid-2 {
+  align-items: end;
+}
+#mod-cosecha .dest-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: .75rem !important;
+}
+#mod-cosecha .dest-card {
+  padding: 1.15rem .85rem .95rem !important;
+}
+#mod-cosecha .dest-price-usd {
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem) !important;
+}
+@media (max-width: 1120px) {
+  #mod-cosecha .dest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 720px) {
+  #mod-cosecha .dest-grid { grid-template-columns: 1fr !important; }
+}
