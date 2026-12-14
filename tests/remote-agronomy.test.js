@@ -2988,3 +2988,101 @@ test('Calculadora de Caldo v2 + Deriva (v271): boquilla ISO, recetas 1-clic, car
   const bRafaga = bCtx.pulvCalcBoquillaISO(80, 12, 50, { wind_speed_10m: 15, wind_gusts_10m: 34, temperature_2m: 25, relative_humidity_2m: 60 });
   assert.equal(bRafaga.antideriva, true, 'Con rafagas 34 km/h debe recomendar induccion de aire antideriva');
 });
+
+
+test('Economia de Cosecha v2 (v282): sin contaminacion de cultivo en ultimaCosecha, Disponible vs FOB sin doble DEX, Cebada, tasa implicita real y cierre', () => {
+  const ls = makeStorage();
+  const els = {
+    cultivo: makeEl('cultivo', { value: 'soja' }),
+    superficie: makeEl('superficie', { value: '100' }),
+    rendimiento: makeEl('rendimiento', { value: '35' }),
+    retenciones: makeEl('retenciones', { value: '33' }),
+    'cos-precio-tipo': makeEl('cos-precio-tipo', { value: 'disponible' }),
+    'humedad-grano': makeEl('humedad-grano', { value: '14' }),
+    'precio-usd': makeEl('precio-usd', { value: '0' }),
+    'tipo-cambio': makeEl('tipo-cambio', { value: '1655' }),
+    'tarifa-cosecha': makeEl('tarifa-cosecha', { value: '9' }),
+    'tarifa-modo': makeEl('tarifa-modo', { value: 'pct' }),
+    gcom: makeEl('gcom', { value: '3.5' }),
+    'flete-corto': makeEl('flete-corto', { value: '8' }),
+    'flete-largo': makeEl('flete-largo', { value: '22' }),
+    'precio-futuro': makeEl('precio-futuro', { value: '235' }),
+    'tasa-ref': makeEl('tasa-ref', { value: '1.9' }),
+    'cos-tasa-usd': makeEl('cos-tasa-usd', { value: '7' }),
+    'cos-destino-futuro': makeEl('cos-destino-futuro', { value: 'acopio' }),
+    'sb-costo-bolsa': makeEl('sb-costo-bolsa', { value: '5.5' }),
+    'sb-mo': makeEl('sb-mo', { value: '3.5' }),
+    'sb-merma': makeEl('sb-merma', { value: '0.1' }),
+    'sc-amort': makeEl('sc-amort', { value: '1.2' }),
+    'sc-seguro': makeEl('sc-seguro', { value: '0.5' }),
+    'sc-merma': makeEl('sc-merma', { value: '0.05' }),
+    'ac-tarifa': makeEl('ac-tarifa', { value: '2' }),
+    'ac-zar': makeEl('ac-zar', { value: '3' }),
+    'tc-ret': makeEl('tc-ret', {}),
+    'pc-ret': makeEl('pc-ret', {}),
+    'kv-neto-acopio': makeEl('kv-neto-acopio', {}),
+    'sem-container': makeEl('sem-container', {}),
+    'dest-container': makeEl('dest-container', {}),
+    'dest-grid': makeEl('dest-grid', {}),
+    'bep-wrap': makeEl('bep-wrap', {}),
+    'kpi-tasas': makeEl('kpi-tasas', {}),
+    'tasa-comment': makeEl('tasa-comment', {}),
+    'cos-logistica-wrap': makeEl('cos-logistica-wrap', {}),
+    'cos-margen-wrap': makeEl('cos-margen-wrap', {})
+  };
+  let guardado = 0;
+  const lote = {
+    id: 'el-coco',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      planificacionSiembra: { verano: { cultivo: 'Maíz', rendimientoObjetivo: 80 } },
+      // Cosecha anterior de Soja NO debe pisar al Maiz activo
+      ultimaCosecha: { cultivo: 'Soja', rindeQqHa: 42, precioUsdTon: 295 }
+    }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    sessionStorage: makeStorage(),
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { guardado++; },
+    amGetPrecioGranoSync: (c) => c === 'maiz' ? { fob: 225, disponible: 205, fuente: 'Referencia' } : { fob: 395, disponible: 295, fuente: 'Referencia' },
+    document: {
+      getElementById(id) { return els[id] || null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    },
+    window: null
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8'), ctx);
+
+  ctx.cosPrepararAutoLote();
+  assert.equal(els.cultivo.value, 'maiz');
+  assert.equal(els.rendimiento.value, 80, 'No debe heredar 42 qq/ha de Soja para Maiz');
+  assert.equal(els['precio-usd'].value, 205, 'No debe heredar USD 295 de Soja para Maiz');
+  assert.equal(els['tc-ret'].textContent, 'USD 0,0', 'En modo Disponible no debe descontar DEX dos veces');
+
+  // Al cambiar a FOB, si debe descontar 12% sobre FOB Maiz (225 * 0.12 = 27)
+  ctx.cosSetTipoPrecio('fob');
+  assert.equal(els['precio-usd'].value, 225);
+  assert.equal(els['tc-ret'].textContent, 'USD 27,0', 'En modo FOB debe descontar 12% DEX de Maiz');
+
+  // Volver a Disponible, subir futuro a +15% (236) y validar tasa implicita USD positiva
+  ctx.cosSetTipoPrecio('disponible');
+  els['precio-futuro'].value = 236;
+  ctx.calcDecision();
+  assert.ok(els['kpi-tasas'].innerHTML.includes('Tasa implícita USD') && !els['kpi-tasas'].innerHTML.includes('-260'), 'Tasa implicita USD debe ser coherente y positiva con suba de precio');
+  assert.ok(els['cos-logistica-wrap'].innerHTML.includes('Camiones') && els['cos-logistica-wrap'].innerHTML.includes('Silo-bolsas'));
+
+  // Registrar como cosecha real persiste ultimaCosecha de Maiz
+  ctx.cosRegistrarCosechaReal();
+  assert.equal(guardado, 1);
+  assert.equal(lote.data.ultimaCosecha.cultivo, 'Maíz');
+  assert.equal(lote.data.ultimaCosecha.rindeQqHa, 80);
+});

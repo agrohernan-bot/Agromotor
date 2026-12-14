@@ -8219,3 +8219,663 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   #mod-mapa .sat-comp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #mod-mapa .sat-map-toolbar { left: 10px; top: 52px; }
 }
+
+
+/* ════════════════════════════════════════════════════════
+   Economía de Cosecha v2 (v282) — 100% Dark Executive
+   ════════════════════════════════════════════════════════ */
+#mod-cosecha .cos-hdr-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .85rem;
+  flex-wrap: wrap;
+  margin-bottom: .9rem;
+}
+#mod-cosecha .cos-subtitle {
+  font-size: .78rem;
+  color: rgba(237, 224, 196, .66);
+  margin-top: .22rem;
+}
+#mod-cosecha .cos-context-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .38rem;
+  align-items: center;
+}
+#mod-cosecha .cos-ctx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .24rem .62rem;
+  border-radius: 999px;
+  font-size: .71rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(237, 224, 196, .16);
+  color: #EDE0C4;
+}
+#mod-cosecha .cos-ctx-pill.is-gold {
+  background: rgba(232, 184, 75, .14);
+  border-color: rgba(232, 184, 75, .38);
+  color: #F7D888;
+}
+#mod-cosecha .cos-ctx-pill.is-green {
+  background: rgba(109, 191, 130, .14);
+  border-color: rgba(109, 191, 130, .38);
+  color: #8EE8A8;
+}
+
+/* Override light cream cards from legacy cosecha.css */
+#mod-cosecha .card,
+#mod-cosecha .card-dark,
+#mod-cosecha .card-gold {
+  background: linear-gradient(155deg, rgba(13, 28, 19, .95), rgba(8, 19, 13, .97)) !important;
+  border: 1px solid rgba(109, 191, 130, .22) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28) !important;
+  color: #F5F0E6 !important;
+}
+#mod-cosecha .card-gold {
+  border-color: rgba(232, 184, 75, .28) !important;
+  background: linear-gradient(155deg, rgba(24, 20, 10, .94), rgba(11, 20, 14, .97)) !important;
+}
+#mod-cosecha .card-hdr {
+  border-bottom: 1px solid rgba(109, 191, 130, .15) !important;
+}
+#mod-cosecha .card-title {
+  color: #F5F0E6 !important;
+}
+#mod-cosecha .card-sub {
+  color: rgba(237, 224, 196, .62) !important;
+}
+#mod-cosecha .div-line {
+  background: linear-gradient(90deg, transparent, rgba(109, 191, 130, .24), transparent) !important;
+}
+
+/* Form controls */
+#mod-cosecha label.fl {
+  color: rgba(237, 224, 196, .76) !important;
+}
+#mod-cosecha input[type="text"],
+#mod-cosecha input[type="number"],
+#mod-cosecha select,
+#mod-cosecha textarea {
+  background: rgba(6, 15, 10, .72) !important;
+  border: 1px solid rgba(109, 191, 130, .28) !important;
+  color: #F5F0E6 !important;
+  font-variant-numeric: tabular-nums;
+}
+#mod-cosecha select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23EDE0C4' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+}
+#mod-cosecha select option {
+  background: #0B1911;
+  color: #F5F0E6;
+}
+#mod-cosecha input[type="number"]:focus,
+#mod-cosecha input[type="text"]:focus,
+#mod-cosecha select:focus {
+  border-color: #6DBF82 !important;
+  box-shadow: 0 0 0 3px rgba(109, 191, 130, .18) !important;
+}
+#mod-cosecha input[type="range"] {
+  background: rgba(237, 224, 196, .16) !important;
+}
+#mod-cosecha input[type="range"]:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+#mod-cosecha .sv {
+  color: #F5C469 !important;
+  font-weight: 700;
+}
+#mod-cosecha .cos-field-hint {
+  font-size: .72rem;
+  color: rgba(237, 224, 196, .62);
+  margin-top: .32rem;
+  line-height: 1.4;
+}
+#mod-cosecha .am-source-note {
+  display: inline-block;
+  margin-top: .15rem;
+  padding: .2rem .55rem;
+  border-radius: 7px;
+  font-size: .7rem;
+  line-height: 1.35;
+}
+#mod-cosecha .am-source-ok {
+  background: rgba(42, 122, 74, .22);
+  border: 1px solid rgba(109, 191, 130, .38);
+  color: #A2F0B9;
+}
+#mod-cosecha .am-source-cache,
+#mod-cosecha .am-source-estimado {
+  background: rgba(232, 184, 75, .14);
+  border: 1px solid rgba(232, 184, 75, .36);
+  color: #F7D888;
+}
+#mod-cosecha .am-source-manual {
+  background: rgba(212, 82, 42, .16);
+  border: 1px solid rgba(212, 82, 42, .4);
+  color: #F6A68E;
+}
+
+/* Segmented control Disponible vs FOB */
+#mod-cosecha .cos-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .45rem;
+}
+#mod-cosecha .cos-seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .1rem;
+  padding: .55rem .72rem;
+  border-radius: 10px;
+  border: 1px solid rgba(237, 224, 196, .18);
+  background: rgba(255, 255, 255, .03);
+  color: rgba(237, 224, 196, .74);
+  font-size: .77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .16s ease;
+  text-align: left;
+}
+#mod-cosecha .cos-seg-btn small {
+  font-size: .66rem;
+  font-weight: 500;
+  opacity: .72;
+}
+#mod-cosecha .cos-seg-btn.is-active {
+  background: rgba(109, 191, 130, .18);
+  border-color: #6DBF82;
+  color: #F5F0E6;
+  box-shadow: 0 0 0 2px rgba(109, 191, 130, .14);
+}
+#mod-cosecha .cos-ret-note {
+  margin-top: .45rem;
+  padding: .48rem .65rem;
+  border-radius: 9px;
+  font-size: .72rem;
+  line-height: 1.42;
+}
+#mod-cosecha .cos-ret-note.is-disp {
+  background: rgba(42, 122, 74, .18);
+  border: 1px solid rgba(109, 191, 130, .34);
+  color: #B4F2C6;
+}
+#mod-cosecha .cos-ret-note.is-fob {
+  background: rgba(232, 184, 75, .14);
+  border: 1px solid rgba(232, 184, 75, .36);
+  color: #F7D888;
+}
+
+/* Buttons */
+#mod-cosecha .btn-s {
+  background: rgba(255, 255, 255, .07) !important;
+  color: #F5F0E6 !important;
+  border: 1px solid rgba(237, 224, 196, .22) !important;
+}
+#mod-cosecha .btn-s:hover {
+  background: rgba(255, 255, 255, .14) !important;
+  border-color: rgba(232, 184, 75, .45) !important;
+}
+#mod-cosecha .cos-btn-inline {
+  padding: .5rem .82rem !important;
+  font-size: .77rem !important;
+  white-space: nowrap;
+}
+#mod-cosecha .cos-btn-danger {
+  color: #F49E83 !important;
+  border-color: rgba(212, 82, 42, .42) !important;
+}
+#mod-cosecha .cos-preset-btn {
+  padding: .46rem .68rem;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 184, 75, .36);
+  background: rgba(232, 184, 75, .12);
+  color: #F7D888;
+  font-family: 'DM Mono', monospace;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+#mod-cosecha .cos-preset-btn:hover {
+  background: rgba(232, 184, 75, .24);
+}
+
+/* KPI Grid — zero clipping / overflow */
+#mod-cosecha .cos-kpi-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  margin-top: 0 !important;
+}
+#mod-cosecha .kc {
+  background: rgba(6, 16, 11, .78) !important;
+  border: 1px solid rgba(109, 191, 130, .2) !important;
+  padding: .92rem 1rem !important;
+  min-width: 0;
+}
+#mod-cosecha .kv {
+  font-size: clamp(1.05rem, 1.8vw, 1.38rem) !important;
+  line-height: 1.15 !important;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+#mod-cosecha .cos-kv-ars {
+  font-size: clamp(1rem, 1.65vw, 1.28rem) !important;
+}
+#mod-cosecha .kl {
+  color: rgba(237, 224, 196, .66) !important;
+  letter-spacing: .09em;
+}
+#mod-cosecha .ku {
+  color: rgba(237, 224, 196, .55) !important;
+}
+
+/* Logística de Cosecha */
+#mod-cosecha .cos-logistica-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .6rem;
+  margin-top: .85rem;
+}
+#mod-cosecha .cos-log-item {
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(237, 224, 196, .12);
+  border-radius: 10px;
+  padding: .58rem .68rem;
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+}
+#mod-cosecha .cos-log-lbl {
+  font-size: .65rem;
+  color: rgba(237, 224, 196, .62);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+#mod-cosecha .cos-log-item strong {
+  font-family: 'DM Mono', monospace;
+  font-size: .95rem;
+  color: #F5F0E6;
+}
+#mod-cosecha .cos-log-item small {
+  font-size: .66rem;
+  color: rgba(237, 224, 196, .54);
+}
+#mod-cosecha .cos-secado-title {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: #F5C469;
+}
+
+/* Cruce Margen Neto Post-Cosecha */
+#mod-cosecha .cos-margen-box {
+  border-radius: 12px;
+  padding: .85rem .95rem;
+  background: rgba(109, 191, 130, .08);
+  border: 1px solid rgba(109, 191, 130, .28);
+}
+#mod-cosecha .cos-margen-box.is-warn {
+  background: rgba(212, 82, 42, .10);
+  border-color: rgba(212, 82, 42, .38);
+}
+#mod-cosecha .cos-margen-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-bottom: .6rem;
+  font-size: .74rem;
+  font-weight: 700;
+  color: #EDE0C4;
+}
+#mod-cosecha .cos-margen-hdr small {
+  font-size: .66rem;
+  color: rgba(237, 224, 196, .6);
+  font-weight: 600;
+}
+#mod-cosecha .cos-margen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .8rem;
+}
+#mod-cosecha .cos-margen-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: .08rem;
+}
+#mod-cosecha .cos-margen-grid span {
+  font-size: .66rem;
+  color: rgba(237, 224, 196, .6);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+#mod-cosecha .cos-margen-grid strong {
+  font-family: 'DM Mono', monospace;
+  font-size: .96rem;
+  color: #F5F0E6;
+}
+#mod-cosecha .cos-margen-grid strong.is-pos { color: #7FE09E; }
+#mod-cosecha .cos-margen-grid strong.is-neg { color: #F29D72; }
+#mod-cosecha .cos-margen-grid small {
+  font-size: .67rem;
+  color: rgba(237, 224, 196, .58);
+}
+
+/* Info / Warn boxes — high contrast */
+#mod-cosecha .info-box {
+  background: rgba(99, 179, 237, .12) !important;
+  border: 1px solid rgba(99, 179, 237, .34) !important;
+  color: rgba(237, 224, 196, .88) !important;
+}
+#mod-cosecha .info-box strong {
+  color: #FFFFFF !important;
+}
+#mod-cosecha .warn-box {
+  background: rgba(212, 82, 42, .14) !important;
+  border: 1px solid rgba(212, 82, 42, .38) !important;
+  color: #FAD2C4 !important;
+}
+
+/* Panel 2 tabla y strip neto */
+#mod-cosecha .cos-tbl-total td {
+  border-top: 2px solid rgba(232, 184, 75, .28) !important;
+  padding-top: .75rem !important;
+}
+#mod-cosecha .cos-neto-strip {
+  margin-top: .9rem;
+  padding: .75rem .9rem;
+  border-radius: 11px;
+  background: rgba(232, 184, 75, .09);
+  border: 1px solid rgba(232, 184, 75, .26);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .65rem;
+}
+#mod-cosecha .cos-neto-strip span {
+  display: block;
+  font-size: .66rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: rgba(237, 224, 196, .62);
+}
+#mod-cosecha .cos-neto-strip strong {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.02rem;
+  color: #F7D888;
+}
+
+/* Panel 3 almacenamiento */
+#mod-cosecha .month-pill {
+  background: rgba(255, 255, 255, .05) !important;
+  border: 1px solid rgba(237, 224, 196, .18) !important;
+  color: rgba(237, 224, 196, .78) !important;
+}
+#mod-cosecha .month-pill.sel {
+  background: rgba(232, 184, 75, .22) !important;
+  border-color: #E8B84B !important;
+  color: #FFF4D2 !important;
+}
+#mod-cosecha .cos-details-sum {
+  cursor: pointer;
+  font-weight: 700;
+  color: #F5F0E6;
+  padding: .45rem 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+#mod-cosecha .cos-almac-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  padding: .7rem 0;
+  border-bottom: 1px solid rgba(232, 184, 75, .14);
+}
+#mod-cosecha .cos-almac-name {
+  font-weight: 700;
+  color: #F5F0E6;
+  font-size: .86rem;
+}
+#mod-cosecha .cos-almac-det {
+  font-size: .71rem;
+  color: rgba(237, 224, 196, .6);
+  margin-top: .16rem;
+}
+#mod-cosecha .cos-almac-tot {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #F5C469;
+}
+#mod-cosecha .cos-almac-sub {
+  font-size: .68rem;
+  color: rgba(237, 224, 196, .52);
+}
+#mod-cosecha .cos-almac-foot {
+  margin-top: .85rem;
+  font-size: .76rem;
+  color: rgba(237, 224, 196, .8);
+  line-height: 1.48;
+  padding: .6rem .75rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .04);
+}
+#mod-cosecha .cos-almac-foot strong { color: #F7D888; }
+
+/* Panel 4 Decisión — Semáforo, Destinos, Break-Even, Tasas */
+#mod-cosecha .sem-wrap {
+  color: #F5F0E6;
+}
+#mod-cosecha .sem-wrap.verde .sem-title { color: #7FE09E; }
+#mod-cosecha .sem-wrap.amarillo .sem-title { color: #F5C469; }
+#mod-cosecha .sem-wrap.rojo .sem-title { color: #F29D72; }
+#mod-cosecha .sem-sub {
+  color: rgba(237, 224, 196, .84) !important;
+  max-width: 620px;
+}
+#mod-cosecha .sem-kpi-line {
+  margin-top: 1.05rem;
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(.92rem, 1.8vw, 1.22rem);
+  color: #F7D888;
+}
+#mod-cosecha .dest-card {
+  background: rgba(8, 20, 14, .88) !important;
+  border: 1.5px solid rgba(237, 224, 196, .16) !important;
+  color: #F5F0E6 !important;
+}
+#mod-cosecha .dest-card.winner {
+  border-color: #6DBF82 !important;
+  background: linear-gradient(155deg, rgba(22, 58, 36, .75), rgba(8, 20, 14, .95)) !important;
+}
+#mod-cosecha .dest-card.mid {
+  border-color: rgba(232, 184, 75, .36) !important;
+}
+#mod-cosecha .dest-card.last {
+  border-color: rgba(212, 82, 42, .35) !important;
+}
+#mod-cosecha .dest-name { color: #F5F0E6 !important; }
+#mod-cosecha .dest-price-usd { color: #8EE8A8 !important; font-size: 1.65rem !important; }
+#mod-cosecha .dest-price-ars { color: rgba(237, 224, 196, .62) !important; }
+#mod-cosecha .dest-rows { border-top-color: rgba(237, 224, 196, .12) !important; }
+#mod-cosecha .dest-row-l { color: rgba(237, 224, 196, .66) !important; }
+#mod-cosecha .dest-row-v { color: #F5F0E6 !important; }
+#mod-cosecha .dest-row-v.pos { color: #8EE8A8 !important; }
+#mod-cosecha .dest-row-v.neg { color: #F29D72 !important; }
+
+#mod-cosecha .cos-bep-lead {
+  font-size: .76rem;
+  color: rgba(237, 224, 196, .72);
+  margin-bottom: .9rem;
+  line-height: 1.45;
+}
+#mod-cosecha .cos-bep-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .78rem;
+  font-weight: 600;
+  color: #F5F0E6;
+  margin-bottom: .32rem;
+}
+#mod-cosecha .cos-mono { font-family: 'DM Mono', monospace; }
+#mod-cosecha .bep-bar-outer {
+  background: rgba(255, 255, 255, .08) !important;
+}
+#mod-cosecha .bep-bar-label {
+  color: #08140D !important;
+  font-weight: 800 !important;
+}
+#mod-cosecha .cos-tasa-comment {
+  font-size: .8rem;
+  color: rgba(237, 224, 196, .82);
+  line-height: 1.55;
+  margin-top: .9rem;
+  padding: .7rem .8rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(237, 224, 196, .1);
+}
+#mod-cosecha .export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-top: 1.1rem;
+}
+
+/* Panel 5 Escenarios */
+#mod-cosecha .cos-subbox {
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(237, 224, 196, .14);
+  border-radius: 12px;
+  padding: .95rem 1.05rem;
+}
+#mod-cosecha .cos-subbox-title {
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #F5C469;
+  margin-bottom: .7rem;
+}
+#mod-cosecha .cos-esc-sub {
+  font-size: .75rem;
+  color: rgba(237, 224, 196, .72);
+  margin-bottom: .75rem;
+}
+#mod-cosecha .esc-wrap {
+  border-color: rgba(109, 191, 130, .2) !important;
+}
+#mod-cosecha .esc-tbl th.col-mes {
+  background: rgba(99, 179, 237, .14) !important;
+  color: #9ED1FA !important;
+  border-bottom-color: rgba(237, 224, 196, .16) !important;
+}
+#mod-cosecha .esc-tbl th.col-precio {
+  background: rgba(255, 255, 255, .04) !important;
+  color: rgba(237, 224, 196, .74) !important;
+  border-bottom-color: rgba(237, 224, 196, .16) !important;
+}
+#mod-cosecha .esc-tbl th.is-hoy-hdr {
+  background: rgba(232, 184, 75, .18) !important;
+  color: #F7D888 !important;
+}
+#mod-cosecha .esc-tbl td {
+  color: #F5F0E6 !important;
+  border-bottom-color: rgba(237, 224, 196, .08) !important;
+}
+#mod-cosecha .esc-tbl td.td-mes {
+  color: #EDE0C4 !important;
+  background: rgba(99, 179, 237, .08) !important;
+}
+#mod-cosecha .esc-cell-win {
+  background: rgba(42, 122, 74, .28) !important;
+  color: #9CF2B7 !important;
+}
+#mod-cosecha .esc-cell-mid {
+  background: rgba(232, 184, 75, .18) !important;
+  color: #F7D888 !important;
+}
+#mod-cosecha .esc-cell-lose {
+  background: rgba(212, 82, 42, .22) !important;
+  color: #F6A68E !important;
+}
+#mod-cosecha .esc-cell-hoy {
+  background: rgba(232, 184, 75, .16) !important;
+  color: #FFF4D2 !important;
+}
+#mod-cosecha .cos-esc-legend {
+  display: flex;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+  margin-top: .95rem;
+  font-size: .73rem;
+  color: rgba(237, 224, 196, .72);
+}
+#mod-cosecha .cos-esc-legend > div {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+#mod-cosecha .cos-leg-dot {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+}
+#mod-cosecha .cos-leg-dot.is-win { background: rgba(42, 122, 74, .5); border: 1px solid #6DBF82; }
+#mod-cosecha .cos-leg-dot.is-mid { background: rgba(232, 184, 75, .4); border: 1px solid #E8B84B; }
+#mod-cosecha .cos-leg-dot.is-lose { background: rgba(212, 82, 42, .4); border: 1px solid #D4522A; }
+
+/* Panel 6 Historial + Placeholder + Modal */
+#mod-cosecha .ph-state {
+  color: rgba(237, 224, 196, .62) !important;
+}
+#mod-cosecha .ph-state strong {
+  color: #F5F0E6 !important;
+}
+#mod-cosecha .hist-lote {
+  border-bottom-color: rgba(237, 224, 196, .1) !important;
+}
+#mod-cosecha .hist-lote:hover {
+  background: rgba(255, 255, 255, .03) !important;
+}
+#mod-cosecha .hist-lote-nombre { color: #F5F0E6 !important; }
+#mod-cosecha .hist-lote-fecha { color: rgba(237, 224, 196, .52) !important; }
+#mod-cosecha .hist-dato {
+  background: rgba(255, 255, 255, .04) !important;
+  border: 1px solid rgba(237, 224, 196, .08);
+}
+#mod-cosecha .hist-dato-l { color: rgba(237, 224, 196, .54) !important; }
+#mod-cosecha .hist-dato-v { color: #F5F0E6 !important; }
+
+.modal-box {
+  background: #0C1A12 !important;
+  border: 1px solid rgba(109, 191, 130, .35) !important;
+  color: #F5F0E6 !important;
+}
+.modal-box .modal-title { color: #F5F0E6 !important; }
+.modal-box .modal-sub { color: rgba(237, 224, 196, .68) !important; }
+.modal-box input {
+  background: rgba(6, 15, 10, .82) !important;
+  border: 1px solid rgba(109, 191, 130, .35) !important;
+  color: #F5F0E6 !important;
+}
+
+@media (max-width: 640px) {
+  #mod-cosecha .cos-seg { grid-template-columns: 1fr; }
+  #mod-cosecha .cos-logistica-grid { grid-template-columns: 1fr; }
+  #mod-cosecha .cos-neto-strip { grid-template-columns: 1fr; }
+}

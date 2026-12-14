@@ -502,11 +502,11 @@
         (result.esCache ? ' · caché local' : '');
     }
 
-    renderComparator(result.historial || [], stats);
+    renderComparator(result.historial || [], stats, scene, result.proveedor);
     renderChart(result.historial || []);
   }
 
-  function renderComparator(history, stats) {
+  function renderComparator(history, stats, scene, proveedor) {
     var el = document.getElementById('mapa-sat-comparador');
     if (!el) return;
     var valid = (history || []).filter(function (h) { return h && num(h.mean) != null; });
@@ -515,11 +515,20 @@
     var prev = valid[valid.length - 2];
     var maxItem = valid.reduce(function (best, cur) { return num(cur.mean) > num(best.mean) ? cur : best; }, valid[0]);
     var diff = num(last.mean) - num(prev.mean);
+    var lastDay = shortDate(last.fecha);
+    var sceneDay = scene && scene.fecha ? shortDate(scene.fecha) : '';
+    var diverge = !!(sceneDay && lastDay && sceneDay !== lastDay);
+    var note = diverge
+      ? '<div style="grid-column:1/-1;font-size:.66rem;color:rgba(237,224,196,.68);line-height:1.35;padding:.25rem .35rem;border-top:1px solid rgba(109,191,130,.12)">' +
+          'ℹ️ Serie histórica consolidada hasta <strong>' + esc(lastDay) + '</strong> (Agromonitoring/Sentinel-2) · Mapa multiespectral activo: <strong>' + esc(sceneDay) + '</strong> (' + esc(proveedor || 'Sentinel-2 L2A') + ').' +
+        '</div>'
+      : '';
     el.innerHTML =
-      '<div class="sat-comp-item"><span>Última (' + shortDate(last.fecha) + ')</span><strong>' + fmt(last.mean, 2) + '</strong></div>' +
+      '<div class="sat-comp-item"><span>Última serie (' + lastDay + ')</span><strong>' + fmt(last.mean, 2) + '</strong></div>' +
       '<div class="sat-comp-item"><span>Previa (' + shortDate(prev.fecha) + ')</span><strong>' + fmt(prev.mean, 2) + '</strong></div>' +
       '<div class="sat-comp-item"><span>Máximo (' + shortDate(maxItem.fecha) + ')</span><strong>' + fmt(maxItem.mean, 2) + '</strong></div>' +
-      '<div class="sat-comp-item ' + (diff < -0.05 ? 'is-bad' : diff > 0.04 ? 'is-ok' : '') + '"><span>Variación</span><strong>' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + '</strong></div>';
+      '<div class="sat-comp-item ' + (diff < -0.05 ? 'is-bad' : diff > 0.04 ? 'is-ok' : '') + '"><span>Variación</span><strong>' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + '</strong></div>' +
+      note;
   }
 
   function renderChart(history) {

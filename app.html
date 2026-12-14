@@ -3028,14 +3028,21 @@
 </div>
 
 <div id="mod-cosecha" class="module-panel">
-  <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
-    <span class="cos-module-title">Economía de <em>Cosecha</em></span>
-    <span id="mod-lote-badge-cosecha" class="am-lote-badge" style="display:none"></span>
+  <div class="cos-hdr-top">
+    <div>
+      <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap">
+        <span class="cos-module-title">Economía de <em>Cosecha</em></span>
+        <span id="mod-lote-badge-cosecha" class="am-lote-badge" style="display:none"></span>
+      </div>
+      <div class="cos-subtitle">Comercialización real · Disponible vs FOB · Secado, fletes, logística y decisión financiera</div>
+    </div>
+    <div id="cos-lote-context" class="cos-context-pills"></div>
   </div>
+
   <div class="api-ribbon" id="ribbon">
     <div class="api-item">
       <div class="api-dot loading" id="dot-fob"></div>
-      <span class="api-label">FOB Granos (magyp)</span>
+      <span class="api-label">Granos</span>
       <span class="api-value" id="val-fob">cargando…</span>
     </div>
     <div class="api-item">
@@ -3053,17 +3060,7 @@
       <span class="api-label">BADLAR</span>
       <span class="api-value" id="val-badlar">cargando…</span>
     </div>
-    <div class="ribbon-refresh" onclick="loadAllAPIs()">↺ Actualizar</div>
-  </div>
-
-  <!-- TOKEN CONFIG (BCRA) -->
-  <div class="token-wrap" id="token-wrap">
-    <div class="token-title">🔑 Token API estadisticasbcra.com <span style="font-weight:400;opacity:.6;font-size:.9em">(gratuito — <a href="https://estadisticasbcra.com/api/registracion" target="_blank" style="color:var(--grain)">registrarse aquí</a>)</span></div>
-    <div class="token-row">
-      <input type="text" class="dark-inp token-inp" id="bcra-token" placeholder="Pegá tu Bearer token aquí para activar tasas en tiempo real…" style="font-family:'DM Mono',monospace;font-size:.78rem">
-      <button class="btn btn-gold" onclick="saveBcraToken()">Guardar</button>
-    </div>
-    <div style="font-size:.7rem;color:rgba(237,224,196,.35);margin-top:.4rem">Sin token: tasas financieras en modo manual. Precios FOB granos funcionan sin token.</div>
+    <div class="ribbon-refresh" onclick="window.cosLoadAllAPIs?window.cosLoadAllAPIs():(window.cosFetchPrecioGrano&&window.cosFetchPrecioGrano())">↺ Actualizar</div>
   </div>
 
   <!-- MODULE TABS -->
@@ -3077,10 +3074,10 @@
     <div class="mod-tab" data-tab="almac" onclick="cosShowTab('almac')">
       <div class="tab-num">3</div> Almacenamiento
     </div>
-    <div class="mod-tab" data-tab="decision" onclick="cosShowTab('decision')">
+    <div class="mod-tab" data-tab="decision" onclick="cosShowTab('decision');calcDecision()">
       <div class="tab-num">4</div> ⚖️ Decisión
     </div>
-    <div class="mod-tab" data-tab="escenarios" onclick="cosShowTab('escenarios')">
+    <div class="mod-tab" data-tab="escenarios" onclick="cosShowTab('escenarios');buildEscenarios()">
       <div class="tab-num">5</div> 📊 Escenarios
     </div>
     <div class="mod-tab" data-tab="historial" onclick="cosShowTab('historial')">
@@ -3097,8 +3094,8 @@
         <div class="card">
           <div class="card-hdr">
             <div>
-              <div class="card-title">🌱 Datos del Lote</div>
-              <div class="card-sub">Cultivo, superficie y rendimiento esperado</div>
+              <div class="card-title">🌱 Datos del Lote y Precio</div>
+              <div class="card-sub">Heredados automáticamente del lote activo — editables para simular</div>
             </div>
           </div>
           <div class="card-body">
@@ -3109,6 +3106,7 @@
                 <option value="soja">🟡 Soja</option>
                 <option value="maiz">🟠 Maíz</option>
                 <option value="trigo">🟤 Trigo</option>
+                <option value="cebada">🌾 Cebada</option>
                 <option value="girasol">🌻 Girasol</option>
                 <option value="sorgo">🔴 Sorgo granífero</option>
               </select>
@@ -3117,80 +3115,102 @@
             <div class="grid-2">
               <div class="fg">
                 <label class="fl">Superficie (ha)</label>
-                <input type="number" inputmode="decimal" id="superficie" value="100" min="1" step="1" oninput="calcLive()">
+                <input type="number" inputmode="decimal" id="superficie" value="100" min="0.5" step="0.5" oninput="calcLive()">
               </div>
               <div class="fg">
                 <label class="fl">Rendimiento (qq/ha)</label>
                 <input type="number" inputmode="decimal" id="rendimiento" value="35" min="1" step="0.5" oninput="calcLive()">
+                <div id="cos-rinde-source" class="cos-field-hint"></div>
               </div>
             </div>
 
             <div class="fg">
               <label class="fl">Humedad actual del grano (%)</label>
               <div class="sw">
-                <input type="range" id="humedad-grano" min="10" max="30" value="14" step="0.5"
+                <input type="range" id="humedad-grano" min="10" max="28" value="14" step="0.5"
                   oninput="sv('sv-humedad',this.value+'%');calcSecado();calcLive()">
                 <span class="sv" id="sv-humedad">14%</span>
               </div>
-              <div id="humedad-info" style="font-size:.73rem;color:rgba(74,46,26,.55);margin-top:.3rem"></div>
+              <div id="humedad-info" class="cos-field-hint"></div>
             </div>
 
             <div class="div-line"></div>
 
             <div class="fg">
-              <label class="fl">Precio disponible <span id="lbl-mercado">Soja — USD/ton</span></label>
-              <div style="display:flex;gap:.6rem">
-                <input type="number" inputmode="decimal" id="precio-usd" style="flex:1" placeholder="USD/ton" oninput="calcLive()">
-                <button class="btn btn-s" onclick="window.cosFetchPrecioGrano&&window.cosFetchPrecioGrano()" title="Obtener precio FOB">🔄 API</button>
+              <label class="fl">Modalidad de precio ingresado</label>
+              <div class="cos-seg" id="cos-precio-tipo-wrap">
+                <button type="button" class="cos-seg-btn is-active" data-tipo="disponible" onclick="window.cosSetTipoPrecio&&window.cosSetTipoPrecio('disponible')">
+                  🏛️ Pizarra / Disponible <small>(ya neto de DEX)</small>
+                </button>
+                <button type="button" class="cos-seg-btn" data-tipo="fob" onclick="window.cosSetTipoPrecio&&window.cosSetTipoPrecio('fob')">
+                  🚢 FOB Puertos <small>(descuenta DEX)</small>
+                </button>
               </div>
-              <div id="precio-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.3rem"></div>
+              <input type="hidden" id="cos-precio-tipo" value="disponible">
+            </div>
+
+            <div class="fg">
+              <label class="fl">Precio <span id="lbl-mercado">Soja — Disponible USD/ton</span></label>
+              <div style="display:flex;gap:.55rem">
+                <input type="number" inputmode="decimal" id="precio-usd" style="flex:1" placeholder="USD/ton" oninput="calcLive()">
+                <button type="button" class="btn btn-s cos-btn-inline" onclick="window.cosFetchPrecioGrano&&window.cosFetchPrecioGrano(true)" title="Actualizar cotización">🔄 API</button>
+              </div>
+              <div id="precio-source" class="cos-field-hint"></div>
             </div>
 
             <div class="fg">
               <label class="fl">Tipo de cambio USD/ARS</label>
-              <div style="display:flex;gap:.6rem">
+              <div style="display:flex;gap:.55rem">
                 <input type="number" inputmode="decimal" id="tipo-cambio" placeholder="$/USD" oninput="calcLive()" style="flex:1">
-                <button class="btn btn-s" onclick="window.cosFetchTipoCambio&&window.cosFetchTipoCambio()" title="Obtener TC oficial">🔄 API</button>
+                <button type="button" class="btn btn-s cos-btn-inline" onclick="window.cosFetchTipoCambio&&window.cosFetchTipoCambio()" title="Obtener TC oficial">🔄 API</button>
               </div>
-              <div id="tc-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.3rem"></div>
+              <div id="tc-source" class="cos-field-hint"></div>
             </div>
 
           </div>
         </div>
       </div>
 
-      <!-- Columna derecha: resumen lote -->
+      <!-- Columna derecha: resumen lote + logística + margen -->
       <div>
         <div class="card card-dark">
           <div class="card-hdr">
-            <div class="card-title">📊 Resumen del Lote</div>
+            <div>
+              <div class="card-title">📊 Resumen del Lote y Logística</div>
+              <div class="card-sub">Producción comercial ajustada por humedad y equipos necesarios</div>
+            </div>
           </div>
           <div class="card-body">
-            <div class="kpi-grid" id="kpi-lote">
-              <div class="kc gold-card"><div class="kl">Producción total</div><div class="kv" id="kv-ton">—</div><div class="ku">toneladas</div></div>
-              <div class="kc gold-card"><div class="kl">Producción qq</div><div class="kv" id="kv-qq">—</div><div class="ku">quintales</div></div>
-              <div class="kc gold-card"><div class="kl">Ingreso bruto</div><div class="kv" id="kv-bruto-usd">—</div><div class="ku">USD totales</div></div>
-              <div class="kc gold-card"><div class="kl">Ingreso bruto ARS</div><div class="kv" id="kv-bruto-ars">—</div><div class="ku">pesos totales</div></div>
+            <div class="kpi-grid cos-kpi-2x2" id="kpi-lote">
+              <div class="kc gold-card"><div class="kl">Producción comercial</div><div class="kv" id="kv-ton">—</div><div class="ku">toneladas secas</div></div>
+              <div class="kc gold-card"><div class="kl">Producción qq</div><div class="kv" id="kv-qq">—</div><div class="ku">quintales base</div></div>
+              <div class="kc ok-card"><div class="kl">Ingreso bruto USD</div><div class="kv" id="kv-bruto-usd">—</div><div class="ku">USD totales</div></div>
+              <div class="kc gold-card"><div class="kl">Ingreso bruto ARS</div><div class="kv cos-kv-ars" id="kv-bruto-ars">—</div><div class="ku">pesos totales</div></div>
+            </div>
+
+            <div id="cos-logistica-wrap" class="cos-logistica-grid"></div>
+
+            <div id="secado-info" class="hidden" style="margin-top:.9rem">
+              <div class="cos-secado-title">⚠️ Descuento por humedad excedente (Cámara Arbitral)</div>
+              <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-top:.45rem">
+                <div class="kc warn-card"><div class="kl">Merma física total</div><div class="kv" id="kv-merma">—</div><div class="ku">% sobre bruto</div></div>
+                <div class="kc warn-card"><div class="kl">Tarifa secado + zaranda</div><div class="kv" id="kv-secado-costo">—</div><div class="ku">USD/ton</div></div>
+              </div>
             </div>
 
             <div class="div-line"></div>
 
-            <div id="secado-info" class="hidden">
-              <div style="font-size:.75rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--amber);margin-bottom:.5rem">⚠️ Descuento por humedad</div>
-              <div class="kpi-grid" style="grid-template-columns:1fr 1fr">
-                <div class="kc warn-card"><div class="kl">Merma estimada</div><div class="kv" id="kv-merma">—</div><div class="ku">%</div></div>
-                <div class="kc warn-card"><div class="kl">Costo secado</div><div class="kv" id="kv-secado-costo">—</div><div class="ku">USD/ton</div></div>
-              </div>
-            </div>
+            <!-- Cruce económico con costos invertidos del lote -->
+            <div id="cos-margen-wrap"></div>
 
-            <div class="info-box" style="margin-top:.8rem">
+            <div class="info-box" style="margin-top:.85rem">
               <div class="info-box-icon">ℹ️</div>
-              <div>Los quintales se expresan en <strong>base comercial estándar</strong>: Soja 13% — Maíz 14% — Trigo 14% — Girasol 11% — Sorgo 14%.</div>
+              <div>Base comercial estándar (Cámara Arbitral): <strong>Soja 13%</strong> · <strong>Maíz 14%</strong> · <strong>Trigo 14%</strong> · <strong>Cebada 12%</strong> · <strong>Girasol 11%</strong> · <strong>Sorgo 14%</strong>.</div>
             </div>
           </div>
         </div>
 
-        <button class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('costos');window.scrollTo(0,0)">
+        <button type="button" class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('costos');window.scrollTo(0,0)">
           Continuar → Costos y Fletes
         </button>
       </div>
@@ -3205,15 +3225,15 @@
         <div class="card">
           <div class="card-hdr">
             <div>
-              <div class="card-title">🌾 Cosecha</div>
-              <div class="card-sub">Tarifa de cosechadora y gastos directos</div>
+              <div class="card-title">🌾 Cosecha y Comercialización</div>
+              <div class="card-sub">Tarifa de cosechadora, gastos comerciales y derechos de exportación</div>
             </div>
           </div>
           <div class="card-body">
             <div class="fg">
               <label class="fl">Modalidad de tarifa</label>
               <select id="tarifa-modo" onchange="onTarifaChange()">
-                <option value="pct">% sobre precio (más común)</option>
+                <option value="pct">% sobre precio bruto (más común)</option>
                 <option value="usd-qq">USD por quintal</option>
                 <option value="usd-ha">USD por hectárea</option>
               </select>
@@ -3225,7 +3245,7 @@
                   oninput="sv('sv-tarifa',this.value+(tarModo()==='pct'?'%':tarModo()==='usd-qq'?' USD/qq':' USD/ha'));calcLive()">
                 <span class="sv" id="sv-tarifa">9%</span>
               </div>
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem" id="tarifa-referencia">Referencia CAFMA/FACMA: 8-11% para cereales/oleaginosas</div>
+              <div class="cos-field-hint" id="tarifa-referencia">Referencia CAFMA/FACMA: 8-11% según rinde y cultivo</div>
             </div>
 
             <div class="div-line"></div>
@@ -3237,17 +3257,18 @@
                   oninput="sv('sv-gcom',parseFloat(this.value).toFixed(2)+'%');calcLive()">
                 <span class="sv" id="sv-gcom">3.50%</span>
               </div>
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">Incluye paritaria, sellado, comisión, IVA diferencial</div>
+              <div class="cos-field-hint">Comisión corredor/acopio, paritaria, sellado e impuesto a los débitos/créditos</div>
             </div>
 
-            <div class="fg">
-              <label class="fl">Retenciones a la exportación (%)</label>
+            <div class="fg" id="cos-ret-wrap">
+              <label class="fl">Retenciones a la exportación / DEX (%)</label>
               <div class="sw">
-                <input type="range" id="retenciones" min="0" max="35" step="1" value="33"
+                <input type="range" id="retenciones" min="0" max="35" step="1" value="0"
                   oninput="sv('sv-ret',this.value+'%');calcLive()">
-                <span class="sv" id="sv-ret">33%</span>
+                <span class="sv" id="sv-ret">0%</span>
               </div>
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem" id="ret-referencia">Soja: 33% · Maíz/Trigo: 12% · Girasol: 7%</div>
+              <div class="cos-field-hint" id="ret-referencia">Soja 33% · Maíz/Trigo/Cebada/Sorgo 12% · Girasol 7% (solo aplica sobre precio FOB)</div>
+              <div id="cos-ret-mode-note" class="cos-ret-note"></div>
             </div>
           </div>
         </div>
@@ -3255,8 +3276,8 @@
         <div class="card">
           <div class="card-hdr">
             <div>
-              <div class="card-title">🚛 Flete</div>
-              <div class="card-sub">Costos logísticos por destino</div>
+              <div class="card-title">🚛 Flete Corto y Largo</div>
+              <div class="card-sub">Costos logísticos por tonelada según destino (referencia CATAC/FADEEAC)</div>
             </div>
           </div>
           <div class="card-body">
@@ -3265,14 +3286,14 @@
               <label class="fl">Distancia al acopio local (km)</label>
               <div class="sw">
                 <input type="range" id="dist-acopio" min="0" max="150" step="5" value="30"
-                  oninput="sv('sv-dacopio',this.value+' km');calcLive()">
+                  oninput="sv('sv-dacopio',this.value+' km');window.cosAutoTarifaFlete&&window.cosAutoTarifaFlete('corto');calcLive()">
                 <span class="sv" id="sv-dacopio">30 km</span>
               </div>
             </div>
             <div class="fg">
               <label class="fl">Tarifa flete corto (USD/ton)</label>
               <input type="number" inputmode="decimal" id="flete-corto" value="8" step="0.5" oninput="calcLive()">
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">~0.25-0.35 USD/ton·km en zona pampeana</div>
+              <div class="cos-field-hint">~0,25–0,32 USD/ton·km en zona pampeana (editable)</div>
             </div>
 
             <div class="div-line"></div>
@@ -3280,15 +3301,15 @@
             <div class="fg">
               <label class="fl">Distancia a puerto (km)</label>
               <div class="sw">
-                <input type="range" id="dist-puerto" min="50" max="800" step="10" value="200"
-                  oninput="sv('sv-dpuerto',this.value+' km');calcLive()">
+                <input type="range" id="dist-puerto" min="40" max="800" step="10" value="200"
+                  oninput="sv('sv-dpuerto',this.value+' km');window.cosAutoTarifaFlete&&window.cosAutoTarifaFlete('largo');calcLive()">
                 <span class="sv" id="sv-dpuerto">200 km</span>
               </div>
             </div>
             <div class="fg">
               <label class="fl">Tarifa flete largo a puerto (USD/ton)</label>
               <input type="number" inputmode="decimal" id="flete-largo" value="22" step="0.5" oninput="calcLive()">
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">~0.1-0.12 USD/ton·km largo recorrido</div>
+              <div class="cos-field-hint">~0,09–0,12 USD/ton·km largo recorrido (editable)</div>
             </div>
           </div>
         </div>
@@ -3298,36 +3319,41 @@
       <div>
         <div class="card card-dark">
           <div class="card-hdr">
-            <div class="card-title">💰 Estructura de Costos</div>
+            <div>
+              <div class="card-title">💰 Estructura de Costos Post-Cosecha</div>
+              <div class="card-sub">Desglose por tonelada comercial y valor neto en tranquera</div>
+            </div>
           </div>
           <div class="card-body">
 
             <table class="tbl" id="tbl-costos">
               <thead>
-                <tr><th>Concepto</th><th>USD/ton</th><th>% s/precio</th></tr>
+                <tr><th>Concepto</th><th style="text-align:right">USD/ton</th><th style="text-align:right">% s/precio</th></tr>
               </thead>
               <tbody>
-                <tr><td>Cosecha</td><td class="mono" id="tc-cosecha">—</td><td class="mono" id="pc-cosecha">—</td></tr>
-                <tr><td>Flete → Acopio</td><td class="mono" id="tc-flete-a">—</td><td class="mono" id="pc-flete-a">—</td></tr>
-                <tr><td>Flete → Puerto</td><td class="mono" id="tc-flete-p">—</td><td class="mono" id="pc-flete-p">—</td></tr>
-                <tr><td>Gs. Comercializ.</td><td class="mono" id="tc-gcom">—</td><td class="mono" id="pc-gcom">—</td></tr>
-                <tr><td>Retenciones</td><td class="mono" id="tc-ret">—</td><td class="mono" id="pc-ret">—</td></tr>
-                <tr><td>Secado (si aplica)</td><td class="mono" id="tc-secado">—</td><td class="mono" id="pc-secado">—</td></tr>
-                <tr style="border-top:2px solid var(--border)"><td><strong>Total costos (a puerto)</strong></td><td class="mono ok" id="tc-total"><strong>—</strong></td><td class="mono ok" id="pc-total"><strong>—</strong></td></tr>
+                <tr><td>Cosecha</td><td class="mono" style="text-align:right" id="tc-cosecha">—</td><td class="mono" style="text-align:right" id="pc-cosecha">—</td></tr>
+                <tr><td>Flete → Acopio</td><td class="mono" style="text-align:right" id="tc-flete-a">—</td><td class="mono" style="text-align:right" id="pc-flete-a">—</td></tr>
+                <tr><td>Flete → Puerto</td><td class="mono" style="text-align:right" id="tc-flete-p">—</td><td class="mono" style="text-align:right" id="pc-flete-p">—</td></tr>
+                <tr><td>Gs. Comercialización</td><td class="mono" style="text-align:right" id="tc-gcom">—</td><td class="mono" style="text-align:right" id="pc-gcom">—</td></tr>
+                <tr><td>Retenciones (DEX)</td><td class="mono" style="text-align:right" id="tc-ret">—</td><td class="mono" style="text-align:right" id="pc-ret">—</td></tr>
+                <tr><td>Secado (si aplica)</td><td class="mono" style="text-align:right" id="tc-secado">—</td><td class="mono" style="text-align:right" id="pc-secado">—</td></tr>
+                <tr class="cos-tbl-total"><td><strong>Total costos (a puerto)</strong></td><td class="mono ok" style="text-align:right" id="tc-total"><strong>—</strong></td><td class="mono ok" style="text-align:right" id="pc-total"><strong>—</strong></td></tr>
               </tbody>
             </table>
 
             <div class="div-line"></div>
 
-            <div class="kpi-grid">
+            <div class="kpi-grid cos-kpi-2x2">
               <div class="kc ok-card"><div class="kl">Neto → Acopio</div><div class="kv" id="kv-neto-acopio">—</div><div class="ku">USD/ton</div></div>
               <div class="kc ok-card"><div class="kl">Neto → Puerto</div><div class="kv" id="kv-neto-puerto">—</div><div class="ku">USD/ton</div></div>
             </div>
 
+            <div id="cos-total-lote-neto" class="cos-neto-strip"></div>
+
           </div>
         </div>
 
-        <button class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('almac');window.scrollTo(0,0)">
+        <button type="button" class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('almac');window.scrollTo(0,0)">
           Continuar → Almacenamiento
         </button>
       </div>
@@ -3342,8 +3368,8 @@
         <div class="card">
           <div class="card-hdr">
             <div>
-              <div class="card-title">📅 Período de Almacenamiento</div>
-              <div class="card-sub">Horizonte temporal y expectativa de precio</div>
+              <div class="card-title">📅 Período y Supuestos Financieros</div>
+              <div class="card-sub">Horizonte, expectativa de precio y costo real de inmovilizar capital</div>
             </div>
           </div>
           <div class="card-body">
@@ -3353,21 +3379,42 @@
               <div class="month-pills" id="month-pills"></div>
             </div>
 
-            <div class="fg" style="margin-top:.8rem">
+            <div class="fg" style="margin-top:.85rem">
               <label class="fl">Expectativa de precio al vencimiento (USD/ton)</label>
-              <input type="number" inputmode="decimal" id="precio-futuro" placeholder="Precio esperado en X meses" oninput="calcLive()">
-              <div style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">Podés basarte en futuros Matba-Rofex o tu propia estimación</div>
+              <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+                <input type="number" inputmode="decimal" id="precio-futuro" placeholder="Precio esperado en X meses" oninput="calcLive()" style="flex:1;min-width:140px">
+                <button type="button" class="cos-preset-btn" onclick="window.cosSetPrecioFuturoPct&&window.cosSetPrecioFuturoPct(5)">+5%</button>
+                <button type="button" class="cos-preset-btn" onclick="window.cosSetPrecioFuturoPct&&window.cosSetPrecioFuturoPct(10)">+10%</button>
+                <button type="button" class="cos-preset-btn" onclick="window.cosSetPrecioFuturoPct&&window.cosSetPrecioFuturoPct(15)">+15%</button>
+              </div>
+              <div class="cos-field-hint">Usá futuros Matba-Rofex o los atajos (+5/+10/+15%) para simular pase estacional</div>
             </div>
 
             <div class="div-line"></div>
 
-            <div class="fg">
-              <label class="fl">Tasa de referencia financiera (% mensual)</label>
-              <div style="display:flex;gap:.6rem;align-items:center">
-                <input type="number" inputmode="decimal" id="tasa-ref" value="3.5" step="0.1" oninput="calcLive()" style="flex:1">
-                <button class="btn btn-s" onclick="window.cosUsarTasaBCRA&&window.cosUsarTasaBCRA()" title="Usar tasa BCRA">🔄 API</button>
+            <div class="grid-2">
+              <div class="fg">
+                <label class="fl">Costo financiero en USD (% TNA)</label>
+                <input type="number" inputmode="decimal" id="cos-tasa-usd" value="7.0" min="0" max="30" step="0.5" oninput="calcLive()">
+                <div class="cos-field-hint">Tasa oportunidad/crédito en dólares</div>
               </div>
-              <div id="tasa-source" style="font-size:.7rem;color:rgba(74,46,26,.4);margin-top:.2rem">Plazo fijo 30 días promedio sistema</div>
+              <div class="fg">
+                <label class="fl">Destino de venta futura</label>
+                <select id="cos-destino-futuro" onchange="calcLive()">
+                  <option value="acopio">🏢 Acopio local</option>
+                  <option value="puerto">🚢 Directo a Puerto</option>
+                </select>
+                <div class="cos-field-hint">Para comparar en igualdad de flete</div>
+              </div>
+            </div>
+
+            <div class="fg" style="margin-top:.8rem">
+              <label class="fl">Tasa de referencia en ARS — Plazo Fijo (% mensual)</label>
+              <div style="display:flex;gap:.55rem;align-items:center">
+                <input type="number" inputmode="decimal" id="tasa-ref" value="1.9" step="0.1" oninput="calcLive()" style="flex:1">
+                <button type="button" class="btn btn-s cos-btn-inline" onclick="window.cosUsarTasaBCRA&&window.cosUsarTasaBCRA()" title="Usar tasa BCRA">🔄 BCRA</button>
+              </div>
+              <div id="tasa-source" class="cos-field-hint">Plazo fijo 30d BCRA (para comparar en pesos con devaluación)</div>
             </div>
           </div>
         </div>
@@ -3377,18 +3424,18 @@
           <div class="card-hdr">
             <div>
               <div class="card-title">🏪 Opciones de Almacenamiento</div>
-              <div class="card-sub">Configurá cada alternativa</div>
+              <div class="card-sub">Costos directos de embolsado, amortización y merma</div>
             </div>
           </div>
           <div class="card-body">
 
             <!-- Silo bolsa -->
-            <details open>
-              <summary style="cursor:pointer;font-weight:600;color:var(--earth);padding:.5rem 0;list-style:none;display:flex;align-items:center;gap:.5rem">
+            <details open class="cos-details">
+              <summary class="cos-details-sum">
                 <span>🟡 Silo Bolsa Propio</span>
                 <span class="chip chip-ok" style="margin-left:auto">disponible</span>
               </summary>
-              <div style="padding:.8rem 0 0 .4rem">
+              <div style="padding:.8rem 0 0 .2rem">
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Costo bolsa (USD/ton)</label>
@@ -3396,7 +3443,7 @@
                   </div>
                   <div class="fg">
                     <label class="fl">Embolsado + extracción (USD/ton)</label>
-                    <input type="number" inputmode="decimal" id="sb-mo" value="2.5" step="0.5" oninput="calcLive()">
+                    <input type="number" inputmode="decimal" id="sb-mo" value="3.5" step="0.5" oninput="calcLive()">
                   </div>
                 </div>
                 <div class="fg">
@@ -3413,19 +3460,19 @@
             <div class="div-line"></div>
 
             <!-- Silo chapa -->
-            <details>
-              <summary style="cursor:pointer;font-weight:600;color:var(--earth);padding:.5rem 0;list-style:none;display:flex;align-items:center;gap:.5rem">
-                <span>🏚️ Silo Chapa Propio</span>
-                <span class="chip chip-gold" style="margin-left:auto">costo fijo</span>
+            <details class="cos-details">
+              <summary class="cos-details-sum">
+                <span>🏭 Silo Chapa Propio</span>
+                <span class="chip chip-gold" style="margin-left:auto">amortización</span>
               </summary>
-              <div style="padding:.8rem 0 0 .4rem">
+              <div style="padding:.8rem 0 0 .2rem">
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Costo fijo amortiz. (USD/ton·mes)</label>
                     <input type="number" inputmode="decimal" id="sc-amort" value="1.2" step="0.1" oninput="calcLive()">
                   </div>
                   <div class="fg">
-                    <label class="fl">Seguro + mantenimiento (USD/ton·mes)</label>
+                    <label class="fl">Seguro + aireación (USD/ton·mes)</label>
                     <input type="number" inputmode="decimal" id="sc-seguro" value="0.5" step="0.1" oninput="calcLive()">
                   </div>
                 </div>
@@ -3443,12 +3490,12 @@
             <div class="div-line"></div>
 
             <!-- Acopio -->
-            <details>
-              <summary style="cursor:pointer;font-weight:600;color:var(--earth);padding:.5rem 0;list-style:none;display:flex;align-items:center;gap:.5rem">
-                <span>🏢 Acopio Local</span>
+            <details class="cos-details">
+              <summary class="cos-details-sum">
+                <span>🏢 Acopio Local (Terceros)</span>
                 <span class="chip chip-blue" style="margin-left:auto">servicio</span>
               </summary>
-              <div style="padding:.8rem 0 0 .4rem">
+              <div style="padding:.8rem 0 0 .2rem">
                 <div class="grid-2">
                   <div class="fg">
                     <label class="fl">Almacenaje (USD/ton·mes)</label>
@@ -3470,7 +3517,10 @@
       <div>
         <div class="card card-gold">
           <div class="card-hdr">
-            <div class="card-title">📈 Costo total de almacenar</div>
+            <div>
+              <div class="card-title">📈 Costo Total de Almacenar (Físico + Financiero)</div>
+              <div class="card-sub">Incluye estructura, merma y costo de oportunidad en USD</div>
+            </div>
           </div>
           <div class="card-body">
             <div id="almac-resumen">
@@ -3482,8 +3532,8 @@
           </div>
         </div>
 
-        <button class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('decision');calcDecision();window.scrollTo(0,0)">
-          ⚖️ Ver Decisión →
+        <button type="button" class="btn btn-gold btn-full btn-lg" onclick="cosShowTab('decision');calcDecision();window.scrollTo(0,0)">
+          ⚖️ Ver Decisión Financiera →
         </button>
       </div>
     </div>
@@ -3494,7 +3544,7 @@
 
     <!-- Semáforo principal -->
     <div id="sem-container">
-      <div class="ph-state" style="padding:4rem 1rem">
+      <div class="ph-state" style="padding:3rem 1rem">
         <span class="ph-icon">⚖️</span>
         <p>Completá los paneles 1–3 y presioná<br><strong>"Ver Decisión"</strong> para activar el motor.</p>
       </div>
@@ -3507,10 +3557,10 @@
         <div class="card-hdr">
           <div>
             <div class="card-title">🏁 Comparador de Destinos</div>
-            <div class="card-sub">Precio neto recibido por tonelada — ordenado de mejor a peor</div>
+            <div class="card-sub">Precio neto real en tranquera (USD/ton) descontando flete, cosecha, almacenaje y carry financiero</div>
           </div>
         </div>
-        <div class="card-body" style="padding-top:.5rem">
+        <div class="card-body" style="padding-top:.8rem">
           <div class="dest-grid" id="dest-grid"></div>
         </div>
       </div>
@@ -3521,7 +3571,7 @@
           <div class="card-hdr">
             <div>
               <div class="card-title">📐 Break-Even de Precio</div>
-              <div class="card-sub">¿Cuánto tiene que subir el grano para que convenga almacenar?</div>
+              <div class="card-sub">¿Cuánto tiene que subir el grano para empatar la venta inmediata?</div>
             </div>
           </div>
           <div class="card-body">
@@ -3532,13 +3582,13 @@
         <div class="card">
           <div class="card-hdr">
             <div>
-              <div class="card-title">📊 Rentabilidad del Almacenamiento</div>
-              <div class="card-sub">Tasa implícita vs. alternativas financieras</div>
+              <div class="card-title">📊 Rentabilidad Financiera (USD y ARS)</div>
+              <div class="card-sub">Tasa implícita real de retener grano vs costo financiero y Plazo Fijo BCRA</div>
             </div>
           </div>
           <div class="card-body">
             <div class="kpi-grid" id="kpi-tasas"></div>
-            <div id="tasa-comment" style="font-size:.8rem;color:rgba(28,18,8,.6);line-height:1.55;margin-top:.9rem"></div>
+            <div id="tasa-comment" class="cos-tasa-comment"></div>
           </div>
         </div>
       </div>
@@ -3547,20 +3597,22 @@
       <div class="ia-wrap">
         <div class="ia-header">
           <div class="ia-dot"></div>
-          <div class="ia-title">Análisis Agronómico IA — AgroMotor</div>
-          <button class="btn btn-s" style="margin-left:auto;font-size:.75rem;padding:.4rem .9rem" onclick="runIA()">🤖 Analizar</button>
+          <div class="ia-title">Análisis Comercial IA — AgroMotor</div>
+          <button type="button" class="btn btn-s cos-btn-inline" style="margin-left:auto" onclick="runIA()">🤖 Analizar</button>
         </div>
         <div class="ia-body" id="ia-body">
-          <span style="color:rgba(237,224,196,.35);font-style:italic">Presioná "Analizar" para que el motor genere un análisis narrativo de la situación post-cosecha…</span>
+          <span style="color:rgba(237,224,196,.48);font-style:italic">Presioná "Analizar" para generar un informe narrativo de comercialización post-cosecha con IA…</span>
         </div>
       </div>
 
-      <!-- Exportar -->
+      <!-- Acciones y Puentes -->
       <div class="export-row">
-        <button class="btn btn-s" onclick="cosExportPDF()">📄 Exportar PDF</button>
-        <button class="btn btn-s" onclick="guardarLote()" title="Guardar este análisis en el historial">💾 Guardar lote</button>
-        <button class="btn btn-s" onclick="cosShowTab('escenarios');buildEscenarios()">📊 Ver escenarios</button>
-        <button class="btn btn-gold" onclick="calcDecision()">🔄 Recalcular</button>
+        <button type="button" class="btn btn-green" onclick="window.cosRegistrarCosechaReal&&window.cosRegistrarCosechaReal()" title="Guarda rinde, humedad y precio neto como cosecha real del lote">🏁 Registrar como Cosecha Real</button>
+        <button type="button" class="btn btn-s" onclick="window.cosCompartirWA&&window.cosCompartirWA()">📲 WhatsApp</button>
+        <button type="button" class="btn btn-s" onclick="cosExportPDF()">📄 Exportar PDF</button>
+        <button type="button" class="btn btn-s" onclick="guardarLote()" title="Guardar este análisis en el historial">💾 Guardar en Historial</button>
+        <button type="button" class="btn btn-s" onclick="cosShowTab('escenarios');buildEscenarios()">📊 Escenarios</button>
+        <button type="button" class="btn btn-gold" onclick="calcDecision()">🔄 Recalcular</button>
       </div>
 
     </div>
@@ -3572,53 +3624,49 @@
     <div class="card">
       <div class="card-hdr">
         <div>
-          <div class="card-title">📊 Tabla de Escenarios de Precio</div>
-          <div class="card-sub">Sensibilidad del precio neto ante variaciones de mercado y tiempo</div>
+          <div class="card-title">📊 Matriz de Sensibilidad — Precio × Tiempo</div>
+          <div class="card-sub">Precio neto en USD/ton y diferencial vs venta hoy (incluyendo almacenaje y costo financiero USD)</div>
         </div>
-        <button class="btn btn-gold" onclick="buildEscenarios()" style="font-size:.8rem;padding:.55rem 1.1rem">⚡ Generar</button>
+        <button type="button" class="btn btn-gold" onclick="buildEscenarios()" style="font-size:.8rem;padding:.55rem 1.1rem">⚡ Recalcular</button>
       </div>
       <div class="card-body">
 
         <!-- Controles escenarios -->
         <div class="grid-2" style="margin-bottom:1.2rem">
-          <div class="card" style="background:rgba(200,162,85,.05);border-color:rgba(200,162,85,.2);margin-bottom:0">
-            <div class="card-body" style="padding:1rem">
-              <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--grain);margin-bottom:.7rem">Eje X — Variación de Precio</div>
-              <div class="fg">
-                <label class="fl">Rango de variación (%)</label>
-                <div style="display:flex;gap:.5rem;align-items:center">
-                  <input type="number" inputmode="decimal" id="esc-rango-min" value="-20" style="width:70px;text-align:center">
-                  <span style="color:rgba(28,18,8,.4);font-size:.8rem">a</span>
-                  <input type="number" inputmode="decimal" id="esc-rango-max" value="30" style="width:70px;text-align:center">
-                  <span style="color:rgba(28,18,8,.4);font-size:.75rem">%</span>
-                </div>
-              </div>
-              <div class="fg" style="margin-top:.7rem">
-                <label class="fl">Pasos (columnas)</label>
-                <select id="esc-pasos">
-                  <option value="5">Cada 5%</option>
-                  <option value="10" selected>Cada 10%</option>
-                  <option value="15">Cada 15%</option>
-                </select>
+          <div class="cos-subbox">
+            <div class="cos-subbox-title">Eje X — Variación de Precio</div>
+            <div class="fg">
+              <label class="fl">Rango de variación (%)</label>
+              <div style="display:flex;gap:.5rem;align-items:center">
+                <input type="number" inputmode="decimal" id="esc-rango-min" value="-20" style="width:76px;text-align:center" onchange="buildEscenarios()">
+                <span style="color:rgba(237,224,196,.5);font-size:.8rem">a</span>
+                <input type="number" inputmode="decimal" id="esc-rango-max" value="30" style="width:76px;text-align:center" onchange="buildEscenarios()">
+                <span style="color:rgba(237,224,196,.5);font-size:.75rem">%</span>
               </div>
             </div>
+            <div class="fg" style="margin-top:.7rem">
+              <label class="fl">Pasos (columnas)</label>
+              <select id="esc-pasos" onchange="buildEscenarios()">
+                <option value="5">Cada 5%</option>
+                <option value="10" selected>Cada 10%</option>
+                <option value="15">Cada 15%</option>
+              </select>
+            </div>
           </div>
-          <div class="card" style="background:rgba(42,90,140,.05);border-color:rgba(42,90,140,.2);margin-bottom:0">
-            <div class="card-body" style="padding:1rem">
-              <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sky);margin-bottom:.7rem">Eje Y — Período (meses)</div>
-              <div class="fg">
-                <label class="fl">Meses a evaluar</label>
-                <div style="display:flex;gap:.4rem;flex-wrap:wrap" id="esc-meses-wrap"></div>
-              </div>
-              <div class="fg" style="margin-top:.8rem">
-                <label class="fl">Destino de referencia</label>
-                <select id="esc-destino">
-                  <option value="sb">Silo bolsa + venta acopio</option>
-                  <option value="sc">Silo chapa + venta acopio</option>
-                  <option value="ac">Acopio local</option>
-                  <option value="hoy-puerto">Vender HOY a Puerto</option>
-                </select>
-              </div>
+          <div class="cos-subbox">
+            <div class="cos-subbox-title" style="color:#8EC5FC">Eje Y — Período (meses)</div>
+            <div class="fg">
+              <label class="fl">Meses a evaluar</label>
+              <div style="display:flex;gap:.4rem;flex-wrap:wrap" id="esc-meses-wrap"></div>
+            </div>
+            <div class="fg" style="margin-top:.8rem">
+              <label class="fl">Opción evaluada</label>
+              <select id="esc-destino" onchange="buildEscenarios()">
+                <option value="sb">🟡 Silo bolsa + venta futura</option>
+                <option value="sc">🏭 Silo chapa + venta futura</option>
+                <option value="ac">🏢 Acopio local</option>
+                <option value="hoy-puerto">🚢 Vender HOY a Puerto</option>
+              </select>
             </div>
           </div>
         </div>
@@ -3627,15 +3675,15 @@
         <div id="esc-table-wrap">
           <div class="ph-state">
             <span class="ph-icon">📊</span>
-            <p>Configurá los parámetros y presioná <strong>Generar</strong><br>para ver la tabla de sensibilidad.</p>
+            <p>Configurá los parámetros y presioná <strong>Recalcular</strong><br>para ver la matriz de sensibilidad.</p>
           </div>
         </div>
 
         <!-- Leyenda -->
-        <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem;font-size:.72rem;color:rgba(28,18,8,.55)">
-          <div style="display:flex;align-items:center;gap:.4rem"><div style="width:14px;height:14px;border-radius:3px;background:rgba(42,122,74,.25);border:1px solid rgba(42,122,74,.5)"></div> Supera venta hoy</div>
-          <div style="display:flex;align-items:center;gap:.4rem"><div style="width:14px;height:14px;border-radius:3px;background:rgba(184,122,32,.2);border:1px solid rgba(184,122,32,.4)"></div> Margen estrecho (±5%)</div>
-          <div style="display:flex;align-items:center;gap:.4rem"><div style="width:14px;height:14px;border-radius:3px;background:rgba(212,82,42,.15);border:1px solid rgba(212,82,42,.35)"></div> Inferior a venta hoy</div>
+        <div class="cos-esc-legend">
+          <div><span class="cos-leg-dot is-win"></span> Supera venta hoy</div>
+          <div><span class="cos-leg-dot is-mid"></span> Margen estrecho (±3%)</div>
+          <div><span class="cos-leg-dot is-lose"></span> Inferior a venta hoy</div>
         </div>
 
       </div>
@@ -3644,8 +3692,10 @@
     <!-- Análisis de devaluación -->
     <div class="card card-gold">
       <div class="card-hdr">
-        <div class="card-title">💱 Escenario de Devaluación</div>
-        <div style="font-size:.73rem;color:rgba(237,224,196,.45);margin-top:.1rem">Impacto de una suba del tipo de cambio sobre el neto en pesos</div>
+        <div>
+          <div class="card-title">💱 Escenario de Devaluación (Neto en ARS/ton)</div>
+          <div class="card-sub">Impacto de la evolución del tipo de cambio oficial sobre el grano embolsado</div>
+        </div>
       </div>
       <div class="card-body">
         <div class="grid-2" style="margin-bottom:1rem">
@@ -3669,7 +3719,7 @@
         <div id="deval-table-wrap"></div>
         <div class="info-box" style="margin-top:.9rem">
           <div class="info-box-icon">💡</div>
-          <div>Si el grano está valuado en USD y el TC sube, el productor que almacena "captura" la devaluación en pesos. Este cuadro muestra el neto en ARS/ton para cada escenario de TC.</div>
+          <div>Como el grano está valuado en USD, almacenar captura el movimiento del tipo de cambio oficial además de cualquier pase estacional del precio.</div>
         </div>
       </div>
     </div>
@@ -3682,19 +3732,19 @@
     <div class="card">
       <div class="card-hdr">
         <div>
-          <div class="card-title">🗂️ Historial de Lotes</div>
-          <div class="card-sub">Análisis guardados de la campaña — almacenamiento local</div>
+          <div class="card-title">🗂️ Historial de Análisis de Cosecha</div>
+          <div class="card-sub">Decisiones guardadas de la campaña — almacenamiento local sincronizado</div>
         </div>
-        <div style="display:flex;gap:.6rem">
-          <button class="btn btn-s" style="font-size:.78rem;padding:.45rem .9rem" onclick="exportHistorialCSV()">📥 CSV</button>
-          <button class="btn btn-s" style="font-size:.78rem;padding:.45rem .9rem;color:var(--warn)" onclick="cosLimpiarHistorial()">🗑️ Limpiar</button>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-s cos-btn-inline" onclick="exportHistorialCSV()">📥 CSV</button>
+          <button type="button" class="btn btn-s cos-btn-inline cos-btn-danger" onclick="cosLimpiarHistorial()">🗑️ Limpiar</button>
         </div>
       </div>
       <div class="card-body" style="padding:0">
         <div id="historial-container">
           <div class="ph-state" style="padding:3rem 1rem">
             <span class="ph-icon">📋</span>
-            <p>Todavía no guardaste ningún lote.<br>Completá un análisis y presioná <strong>"💾 Guardar lote"</strong> en el panel Decisión.</p>
+            <p>Todavía no guardaste ningún análisis.<br>Completá una simulación y presioná <strong>"💾 Guardar en Historial"</strong> en el panel Decisión.</p>
           </div>
         </div>
       </div>
@@ -3703,10 +3753,8 @@
     <!-- Resumen de campaña -->
     <div class="card card-dark" id="resumen-campaña-card" style="display:none">
       <div class="card-hdr">
-        <div class="card-title">🌾 Resumen de Campaña</div>
-        <button onclick="pdfInformeCierre()" class="btn btn-s"
-          style="font-size:.75rem;padding:.3rem .7rem;background:rgba(200,162,85,.2);
-                 border:1px solid rgba(200,162,85,.5);color:rgba(237,224,196,.85)">
+        <div class="card-title">🌾 Resumen Acumulado de Campaña</div>
+        <button type="button" onclick="pdfInformeCierre()" class="btn btn-s cos-btn-inline">
           📄 PDF informe
         </button>
       </div>
@@ -5769,7 +5817,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=280"></script>
+<script src="js/config.js?v=281"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
