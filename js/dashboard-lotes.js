@@ -1306,7 +1306,10 @@
         return rPl > 0 ? { txt: '⚠️ ' + rPl + ' alerta' + (rPl > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Seguimiento activo', tone: 'ok' };
       }
       if (modKey === 'alerta-sanitaria') {
-        if (_esPreMon) return { txt: '⏳ Pre-siembra', tone: 'info' };
+        var monSn = _dSec.sanidadMonitoreo && typeof _dSec.sanidadMonitoreo === 'object' ? Object.values(_dSec.sanidadMonitoreo) : [];
+        var nSnHigh = monSn.filter(function (x) { return x && x.estado === 'high'; }).length;
+        if (nSnHigh > 0) return { txt: '🔴 ' + nSnHigh + ' supera umbral', tone: 'bad' };
+        if (_esPreMon) return { txt: '🛡️ Semilla y rastrojo', tone: 'info' };
         var rSn = _dSec.riesgoSanitario && Array.isArray(_dSec.riesgoSanitario.altas) ? _dSec.riesgoSanitario.altas.length : 0;
         return rSn > 0 ? { txt: '⚠️ ' + rSn + ' alerta' + (rSn > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Sin alerta crítica', tone: 'ok' };
       }

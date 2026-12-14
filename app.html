@@ -4203,35 +4203,36 @@
 
 <!-- ══ MÓDULO ALERTA SANITARIA ══════════════════════════ -->
 <div id="mod-alerta-sanitaria" class="module-panel">
-  <div class="module-title">Alerta <em>Sanitaria</em></div>
-  <div class="module-subtitle">Riesgo de enfermedades en tiempo real · 14 patógenos · Soja / Maíz / Trigo / Girasol · Condiciones actuales + pronóstico 7 días</div>
+  <div class="module-title">🍄 Alerta <em>Sanitaria</em> y Enfermedades</div>
+  <div class="module-subtitle">27 patógenos · 6 cultivos · Guardia de semilla/rastrojo · Mojadura foliar · Umbrales INTA · Rotación FRAC</div>
 
   <div class="as-wrap">
-    <!-- Input bar -->
+    <!-- Input bar (visible solo si falta fecha/coords en lote) -->
     <div class="as-input-bar" id="as-input-card">
       <div class="as-fg">
-        <label>Latitud</label>
-        <input type="number" inputmode="decimal" id="as-lat" placeholder="-33.0000" step="0.0001">
+        <label class="form-lbl" for="as-lat">Latitud</label>
+        <input type="number" inputmode="decimal" class="form-inp" id="as-lat" placeholder="-33.0000" step="0.0001">
       </div>
       <div class="as-fg">
-        <label>Longitud</label>
-        <input type="number" inputmode="decimal" id="as-lon" placeholder="-63.0000" step="0.0001">
+        <label class="form-lbl" for="as-lon">Longitud</label>
+        <input type="number" inputmode="decimal" class="form-inp" id="as-lon" placeholder="-63.0000" step="0.0001">
       </div>
       <div class="as-fg">
-        <label>Cultivo</label>
-        <select id="as-cultivo">
+        <label class="form-lbl" for="as-cultivo">Cultivo</label>
+        <select id="as-cultivo" class="form-inp">
           <option value="soja">Soja</option>
           <option value="maiz">Maíz</option>
           <option value="trigo">Trigo</option>
+          <option value="cebada">Cebada</option>
           <option value="girasol">Girasol</option>
           <option value="sorgo">Sorgo granífero</option>
         </select>
       </div>
       <div class="as-fg">
-        <label>Fecha de siembra</label>
-        <input type="date" id="as-siembra">
+        <label class="form-lbl" for="as-siembra">Fecha de siembra</label>
+        <input type="date" class="form-inp" id="as-siembra">
       </div>
-      <button class="as-btn-analizar" id="as-btn-analizar" onclick="asAnalizar()">🔍 Analizar</button>
+      <button class="btn btn-p as-btn-analizar" id="as-btn-analizar" onclick="asAnalizar()">🔍 Analizar</button>
     </div>
 
     <div id="as-contexto-lote"></div>
@@ -4239,8 +4240,8 @@
     <!-- Contenido dinámico -->
     <div id="as-main-content">
       <div class="as-placeholder">
-        <div class="as-ph-icon">🌿</div>
-        <div class="as-ph-text">Los campos se completan automáticamente desde el módulo de Siembra.<br>Revisá los datos y hacé clic en <strong>Analizar</strong> para ver el riesgo sanitario.</div>
+        <div class="as-ph-icon">🍄</div>
+        <div class="as-ph-text">Cargando análisis fitopatológico y mojadura foliar del lote activo...</div>
       </div>
     </div>
   </div>
@@ -5715,7 +5716,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=278"></script>
+<script src="js/config.js?v=279"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -7373,3 +7373,332 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   #mod-plagas .plg-top-grid { grid-template-columns: 1fr; }
   #mod-plagas .plg-wstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Micro-polish oscuro en #mod-plagas + #mod-alerta-sanitaria (botones secundarios, inputs y badges) */
+#mod-plagas .btn.btn-s,
+#mod-alerta-sanitaria .btn.btn-s {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid rgba(237, 224, 196, .24) !important;
+  color: #F5F0E6 !important;
+}
+#mod-plagas .btn.btn-s:hover,
+#mod-alerta-sanitaria .btn.btn-s:hover {
+  background: rgba(255, 255, 255, .14) !important;
+  border-color: rgba(109, 191, 130, .5) !important;
+}
+#mod-plagas .form-inp,
+#mod-alerta-sanitaria .form-inp {
+  background: rgba(5, 14, 9, .92) !important;
+  border: 1px solid rgba(237, 224, 196, .22) !important;
+  color: #F5F0E6 !important;
+  color-scheme: dark;
+}
+#mod-plagas .form-inp:focus,
+#mod-alerta-sanitaria .form-inp:focus {
+  border-color: #6DBF82 !important;
+  outline: none;
+}
+#mod-plagas .plg-ctx-pill.is-green { text-transform: capitalize; }
+#mod-plagas .plg-irac-pill,
+#mod-alerta-sanitaria .as-frac-pill { white-space: nowrap; flex-shrink: 0; }
+
+/* ═══════════════════════════════════════════════════════════
+   MÓDULO ALERTA SANITARIA / ENFERMEDADES v2 (Dark Executive)
+   ═══════════════════════════════════════════════════════════ */
+#mod-alerta-sanitaria .as-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: .95rem;
+  margin-top: .9rem;
+}
+#mod-alerta-sanitaria .as-input-bar {
+  background: rgba(11, 27, 17, .88) !important;
+  border: 1px solid rgba(237, 224, 196, .14) !important;
+  border-radius: 13px;
+  padding: .9rem 1.05rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: flex-end;
+}
+#mod-alerta-sanitaria .as-fg {
+  flex: 1;
+  min-width: 140px;
+}
+#mod-alerta-sanitaria .as-ctx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .72rem .95rem;
+  border-radius: 12px;
+  background: rgba(12, 31, 20, .88);
+  border: 1px solid rgba(237, 224, 196, .13);
+}
+#mod-alerta-sanitaria .as-ctx-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+}
+#mod-alerta-sanitaria .as-ctx-pill {
+  font-size: .72rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .82);
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(237, 224, 196, .16);
+  padding: .22rem .62rem;
+  border-radius: 999px;
+}
+#mod-alerta-sanitaria .as-ctx-pill.is-strong { color: #F5F0E6; background: rgba(255, 255, 255, .1); }
+#mod-alerta-sanitaria .as-ctx-pill.is-green  { color: #8EE8A8; background: rgba(78, 201, 126, .18); border-color: rgba(109, 191, 130, .45); }
+#mod-alerta-sanitaria .as-ctx-pill.is-cult   { text-transform: capitalize; }
+#mod-alerta-sanitaria .as-ctx-pill.is-amber  { color: #F7D888; background: rgba(232, 184, 75, .18); border-color: rgba(232, 184, 75, .48); }
+
+/* Recorrida sanitaria en Bitácora */
+#mod-alerta-sanitaria .as-field-card {
+  margin-top: .8rem;
+  padding: .9rem 1.05rem;
+  border-radius: 13px;
+  background: rgba(11, 27, 17, .9);
+  border: 1px solid rgba(237, 224, 196, .14);
+}
+#mod-alerta-sanitaria .as-field-card.is-high { border-color: rgba(239, 120, 98, .55); }
+#mod-alerta-sanitaria .as-field-card.is-med  { border-color: rgba(232, 184, 75, .45); }
+#mod-alerta-sanitaria .as-field-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; margin-bottom: .5rem; }
+#mod-alerta-sanitaria .as-field-kicker { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #8EE8A8; }
+#mod-alerta-sanitaria .as-field-title { font-size: .92rem; font-weight: 800; color: #F5F0E6; margin-top: .12rem; }
+#mod-alerta-sanitaria .as-field-grid { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .74rem; color: rgba(237, 224, 196, .74); margin-bottom: .45rem; }
+#mod-alerta-sanitaria .as-field-grid strong { color: #F5F0E6; }
+#mod-alerta-sanitaria .as-field-rec { font-size: .75rem; color: rgba(237, 224, 196, .82); margin-bottom: .65rem; }
+#mod-alerta-sanitaria .as-field-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+
+#mod-alerta-sanitaria #as-main-content {
+  display: flex;
+  flex-direction: column;
+  gap: .95rem;
+}
+#mod-alerta-sanitaria .as-placeholder,
+#mod-alerta-sanitaria .as-loading {
+  text-align: center;
+  padding: 2.4rem 1.2rem;
+  border-radius: 14px;
+  background: rgba(11, 27, 17, .84);
+  border: 1px solid rgba(237, 224, 196, .12);
+  color: rgba(237, 224, 196, .74);
+  font-size: .84rem;
+}
+#mod-alerta-sanitaria .as-loading span,
+#mod-alerta-sanitaria .as-ph-icon { display: block; font-size: 2rem; margin-bottom: .5rem; }
+#mod-alerta-sanitaria .as-error-box {
+  padding: .9rem 1.1rem;
+  border-radius: 12px;
+  background: rgba(224, 90, 66, .18) !important;
+  border: 1px solid rgba(239, 120, 98, .5) !important;
+  color: #FFA896 !important;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+/* Weather strip */
+#mod-alerta-sanitaria .as-wstrip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .65rem;
+}
+#mod-alerta-sanitaria .as-witem {
+  background: rgba(11, 27, 17, .88);
+  border: 1px solid rgba(237, 224, 196, .12);
+  border-radius: 12px;
+  padding: .72rem .8rem;
+  text-align: center;
+}
+#mod-alerta-sanitaria .as-wval { display: block; font-family: 'DM Mono', monospace; font-size: 1.25rem; font-weight: 700; color: #F5F0E6; }
+#mod-alerta-sanitaria .as-wlbl { display: block; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: rgba(237, 224, 196, .54); margin-top: .18rem; }
+
+/* Pre-siembra banner */
+#mod-alerta-sanitaria .as-pre-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .9rem;
+  padding: 1rem 1.15rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(44, 34, 16, .74), rgba(13, 32, 21, .92));
+  border: 1px solid rgba(232, 184, 75, .44);
+}
+#mod-alerta-sanitaria .as-pre-left { flex: 1; min-width: 260px; }
+#mod-alerta-sanitaria .as-pre-kicker { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #F7D888; }
+#mod-alerta-sanitaria .as-pre-ttl { font-family: 'DM Serif Display', serif; font-size: 1.25rem; color: #F5F0E6; margin-top: .18rem; }
+#mod-alerta-sanitaria .as-pre-sub { font-size: .77rem; color: rgba(237, 224, 196, .78); margin-top: .28rem; line-height: 1.45; }
+
+/* Fenología + Resumen post-siembra */
+#mod-alerta-sanitaria .as-top-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: .85rem; }
+#mod-alerta-sanitaria .as-feno-card {
+  display: flex; gap: .9rem; align-items: center; padding: .95rem 1.1rem;
+  border-radius: 14px; background: rgba(11, 27, 17, .9) !important; border: 1px solid rgba(109, 191, 130, .3) !important;
+}
+#mod-alerta-sanitaria .as-feno-ico { font-size: 2.1rem; }
+#mod-alerta-sanitaria .as-feno-info { flex: 1; }
+#mod-alerta-sanitaria .as-feno-k { font-size: .65rem; font-weight: 800; letter-spacing: .07em; color: #8EE8A8; }
+#mod-alerta-sanitaria .as-feno-st { font-family: 'DM Serif Display', serif; font-size: 1.18rem; color: #F5F0E6; margin-top: .1rem; }
+#mod-alerta-sanitaria .as-feno-gdd { font-size: .72rem; color: rgba(237, 224, 196, .64); margin: .2rem 0 .45rem; }
+
+#mod-alerta-sanitaria .as-sum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+#mod-alerta-sanitaria .as-sum-kpi {
+  background: rgba(11, 27, 17, .9); border: 1px solid rgba(237, 224, 196, .13); border-radius: 13px;
+  padding: .75rem .5rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+#mod-alerta-sanitaria .as-sum-kpi strong { font-family: 'DM Mono', monospace; font-size: 1.7rem; line-height: 1; }
+#mod-alerta-sanitaria .as-sum-kpi span { font-size: .66rem; font-weight: 700; text-transform: uppercase; color: rgba(237, 224, 196, .62); margin-top: .3rem; }
+#mod-alerta-sanitaria .as-sum-kpi.is-high { border-color: rgba(239, 120, 98, .45); }
+#mod-alerta-sanitaria .as-sum-kpi.is-high strong { color: #FFA896; }
+#mod-alerta-sanitaria .as-sum-kpi.is-med { border-color: rgba(232, 184, 75, .42); }
+#mod-alerta-sanitaria .as-sum-kpi.is-med strong { color: #F7D888; }
+#mod-alerta-sanitaria .as-sum-kpi.is-ok { border-color: rgba(109, 191, 130, .38); }
+#mod-alerta-sanitaria .as-sum-kpi.is-ok strong { color: #8EE8A8; }
+
+/* Sections & Grids */
+#mod-alerta-sanitaria .as-sec-ttl {
+  font-size: .73rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #8EE8A8;
+  padding-bottom: .4rem; border-bottom: 1px solid rgba(237, 224, 196, .12); margin-top: .25rem;
+}
+#mod-alerta-sanitaria .as-guard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+#mod-alerta-sanitaria .as-grid       { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+
+#mod-alerta-sanitaria .as-card {
+  background: rgba(11, 27, 17, .9);
+  border: 1px solid rgba(237, 224, 196, .13);
+  border-radius: 14px;
+  padding: .95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: .58rem;
+}
+#mod-alerta-sanitaria .as-card.is-high { border-color: rgba(239, 120, 98, .55); box-shadow: inset 3px 0 0 #EF6256; }
+#mod-alerta-sanitaria .as-card.is-med  { border-color: rgba(232, 184, 75, .46); box-shadow: inset 3px 0 0 #E8B84B; }
+#mod-alerta-sanitaria .as-card.is-low  { border-color: rgba(109, 191, 130, .34); }
+#mod-alerta-sanitaria .as-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+#mod-alerta-sanitaria .as-name { font-size: .95rem; font-weight: 800; color: #F5F0E6; }
+#mod-alerta-sanitaria .as-sci  { font-size: .71rem; font-style: italic; color: rgba(237, 224, 196, .54); margin-top: .1rem; }
+
+#mod-alerta-sanitaria .as-badge {
+  font-size: .64rem; font-weight: 800; letter-spacing: .04em; padding: .2rem .56rem;
+  border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+}
+#mod-alerta-sanitaria .as-badge.is-high { background: rgba(224, 90, 66, .24); color: #FFA896; border: 1px solid rgba(239, 120, 98, .55); }
+#mod-alerta-sanitaria .as-badge.is-med  { background: rgba(232, 184, 75, .2);  color: #F7D888; border: 1px solid rgba(232, 184, 75, .48); }
+#mod-alerta-sanitaria .as-badge.is-low  { background: rgba(78, 201, 126, .16); color: #8EE8A8; border: 1px solid rgba(109, 191, 130, .4); }
+#mod-alerta-sanitaria .as-badge.is-none { background: rgba(255, 255, 255, .06); color: rgba(237, 224, 196, .62); border: 1px solid rgba(237, 224, 196, .16); }
+
+#mod-alerta-sanitaria .as-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+#mod-alerta-sanitaria .as-bar-fill { height: 100%; border-radius: 999px; background: #6DBF82; }
+#mod-alerta-sanitaria .as-bar-fill.is-high { background: #EF6256; }
+#mod-alerta-sanitaria .as-bar-fill.is-med  { background: #E8B84B; }
+#mod-alerta-sanitaria .as-bar-fill.is-ok,
+#mod-alerta-sanitaria .as-bar-fill.is-low  { background: #6DBF82; }
+
+#mod-alerta-sanitaria .as-reason { font-size: .76rem; color: rgba(237, 224, 196, .84); line-height: 1.45; }
+#mod-alerta-sanitaria .as-moj-note { font-size: .7rem; color: #9FD6FF; margin-top: .22rem; font-weight: 700; }
+#mod-alerta-sanitaria .as-feno-note { font-size: .7rem; color: rgba(237, 224, 196, .54); margin-top: .2rem; }
+#mod-alerta-sanitaria .as-rec-line {
+  font-size: .74rem; color: rgba(237, 224, 196, .82); background: rgba(255, 255, 255, .03);
+  border-left: 3px solid rgba(109, 191, 130, .55); padding: .38rem .6rem; border-radius: 0 7px 7px 0;
+}
+
+/* UDE & Receta FRAC */
+#mod-alerta-sanitaria .as-ude-box {
+  background: rgba(6, 17, 11, .76); border: 1px solid rgba(237, 224, 196, .12);
+  border-radius: 10px; padding: .58rem .7rem; display: flex; flex-direction: column; gap: .3rem;
+}
+#mod-alerta-sanitaria .as-ude-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+#mod-alerta-sanitaria .as-ude-lbl { font-size: .7rem; font-weight: 700; color: #EDE0C4; }
+#mod-alerta-sanitaria .as-ude-inp { width: 76px !important; padding: .24rem .5rem !important; font-family: 'DM Mono', monospace; font-size: .82rem !important; text-align: center; }
+#mod-alerta-sanitaria .as-ude-metodo { font-size: .67rem; color: rgba(237, 224, 196, .52); line-height: 1.35; }
+#mod-alerta-sanitaria .as-ude-verdict { font-size: .71rem; font-weight: 800; color: rgba(237, 224, 196, .62); }
+#mod-alerta-sanitaria .as-ude-verdict.is-ok   { color: #8EE8A8; }
+#mod-alerta-sanitaria .as-ude-verdict.is-med  { color: #F7D888; }
+#mod-alerta-sanitaria .as-ude-verdict.is-high { color: #FFA896; }
+
+#mod-alerta-sanitaria .as-receta-box {
+  background: rgba(78, 201, 126, .08); border: 1px solid rgba(109, 191, 130, .28); border-radius: 10px; padding: .55rem .7rem;
+}
+#mod-alerta-sanitaria .as-receta-top {
+  display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+  font-size: .66rem; font-weight: 800; text-transform: uppercase; color: #8EE8A8; margin-bottom: .18rem;
+}
+#mod-alerta-sanitaria .as-frac-pill {
+  font-family: 'DM Mono', monospace; font-size: .64rem; font-weight: 800; color: #9FD6FF;
+  background: rgba(58, 122, 184, .22); border: 1px solid rgba(99, 179, 237, .38); padding: .1rem .45rem; border-radius: 6px;
+}
+#mod-alerta-sanitaria .as-receta-main { font-size: .76rem; color: #F5F0E6; }
+#mod-alerta-sanitaria .as-receta-nota { font-size: .7rem; color: rgba(237, 224, 196, .68); margin-top: .16rem; line-height: 1.38; }
+#mod-alerta-sanitaria .as-card-foot {
+  margin-top: auto; padding-top: .5rem; border-top: 1px solid rgba(237, 224, 196, .09);
+  display: flex; justify-content: flex-end; gap: .45rem;
+}
+
+/* Heatmap 7d */
+#mod-alerta-sanitaria .as-fwrap {
+  background: rgba(11, 27, 17, .9); border: 1px solid rgba(237, 224, 196, .13); border-radius: 13px; overflow-x: auto;
+}
+#mod-alerta-sanitaria .as-fhead,
+#mod-alerta-sanitaria .as-frow {
+  display: grid; grid-template-columns: minmax(175px, 1.8fr) repeat(7, minmax(46px, 1fr));
+  align-items: center; padding: .55rem .85rem; border-bottom: 1px solid rgba(237, 224, 196, .08);
+}
+#mod-alerta-sanitaria .as-fhead { background: rgba(255, 255, 255, .03); }
+#mod-alerta-sanitaria .as-frow:last-child { border-bottom: none; }
+#mod-alerta-sanitaria .as-flbl { font-size: .68rem; font-weight: 800; text-transform: uppercase; color: rgba(237, 224, 196, .56); }
+#mod-alerta-sanitaria .as-fday { text-align: center; font-size: .68rem; color: #EDE0C4; }
+#mod-alerta-sanitaria .as-fday span { display: block; font-family: 'DM Mono', monospace; font-size: .62rem; color: rgba(237, 224, 196, .5); }
+#mod-alerta-sanitaria .as-fdis strong { display: block; font-size: .78rem; color: #F5F0E6; }
+#mod-alerta-sanitaria .as-fdis span { display: block; font-size: .65rem; font-style: italic; color: rgba(237, 224, 196, .5); }
+#mod-alerta-sanitaria .as-fcell { display: flex; justify-content: center; }
+#mod-alerta-sanitaria .as-fdot {
+  width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: .75rem; font-weight: 800;
+}
+#mod-alerta-sanitaria .as-fdot.is-high { background: rgba(224, 90, 66, .28); color: #FFA896; border: 1px solid rgba(239, 120, 98, .55); }
+#mod-alerta-sanitaria .as-fdot.is-med  { background: rgba(232, 184, 75, .22); color: #F7D888; border: 1px solid rgba(232, 184, 75, .48); }
+#mod-alerta-sanitaria .as-fdot.is-low  { background: rgba(78, 201, 126, .16); color: #8EE8A8; border: 1px solid rgba(109, 191, 130, .4); }
+#mod-alerta-sanitaria .as-fdot.is-none { background: rgba(255, 255, 255, .04); color: rgba(237, 224, 196, .34); border: 1px solid rgba(237, 224, 196, .08); }
+
+#mod-alerta-sanitaria .as-legend { display: flex; flex-wrap: wrap; gap: .9rem; font-size: .69rem; color: rgba(237, 224, 196, .62); }
+#mod-alerta-sanitaria .as-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+#mod-alerta-sanitaria .as-ldot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+#mod-alerta-sanitaria .as-ldot.is-high { background: #EF6256; }
+#mod-alerta-sanitaria .as-ldot.is-med  { background: #E8B84B; }
+#mod-alerta-sanitaria .as-ldot.is-low  { background: #6DBF82; }
+#mod-alerta-sanitaria .as-ldot.is-none { background: rgba(237, 224, 196, .2); }
+
+/* Radar FRAC */
+#mod-alerta-sanitaria .as-frac-card {
+  background: rgba(11, 27, 17, .9); border: 1px solid rgba(99, 179, 237, .24); border-radius: 14px; padding: .95rem 1.05rem;
+}
+#mod-alerta-sanitaria .as-frac-ttl { font-family: 'DM Serif Display', serif; font-size: 1.02rem; color: #F5F0E6; }
+#mod-alerta-sanitaria .as-frac-sub { font-size: .73rem; color: rgba(237, 224, 196, .62); margin: .14rem 0 .75rem; }
+#mod-alerta-sanitaria .as-frac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .55rem; }
+#mod-alerta-sanitaria .as-frac-item {
+  background: rgba(255, 255, 255, .035); border: 1px solid color-mix(in srgb, var(--fcol, #9FD6FF) 35%, transparent);
+  border-radius: 10px; padding: .55rem .7rem;
+}
+#mod-alerta-sanitaria .as-frac-item.is-use { background: rgba(232, 184, 75, .11); border-color: rgba(232, 184, 75, .5); }
+#mod-alerta-sanitaria .as-frac-item.is-rep { background: rgba(224, 90, 66, .16); border-color: rgba(239, 120, 98, .6); }
+#mod-alerta-sanitaria .as-frac-top { display: flex; justify-content: space-between; align-items: center; gap: .4rem; font-size: .72rem; }
+#mod-alerta-sanitaria .as-frac-top strong { font-family: 'DM Mono', monospace; color: var(--fcol, #F5F0E6); }
+#mod-alerta-sanitaria .as-frac-top span { font-size: .63rem; font-weight: 800; color: #8EE8A8; }
+#mod-alerta-sanitaria .as-frac-item.is-use .as-frac-top span { color: #F7D888; }
+#mod-alerta-sanitaria .as-frac-item.is-rep .as-frac-top span { color: #FFA896; }
+#mod-alerta-sanitaria .as-frac-ej { font-size: .68rem; color: rgba(237, 224, 196, .66); margin-top: .2rem; }
+
+@media (max-width: 1050px) {
+  #mod-alerta-sanitaria .as-guard-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  #mod-alerta-sanitaria .as-grid,
+  #mod-alerta-sanitaria .as-top-grid { grid-template-columns: 1fr; }
+  #mod-alerta-sanitaria .as-wstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
