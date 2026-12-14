@@ -3152,3 +3152,51 @@ test('Margen Bruto Real v2 (v284): Plan vs Ejecutado, identidad exacta del Water
   const navSrc = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
   assert.ok(dlSrc.includes("AM_ECO_MODO_INICIAL") && navSrc.includes("window.ecSetModo"));
 });
+
+
+test('Huella de Carbono v2 (v285): herencia real de Nutricion/Rinde/Flete, IPCC 2019 Urea vs NBPT, Bruto vs Neto c/COS y aptitud ISCC', () => {
+  const hcCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    document: { getElementById: () => null },
+    window: null
+  };
+  hcCtx.window = hcCtx;
+  vm.createContext(hcCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/huella-carbono.js'), 'utf8'), hcCtx);
+
+  const lote = {
+    id: 'el-coco',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      planificacionSiembra: { verano: { cultivo: 'Maíz', rendimientoObjetivo: 8.2 } },
+      nutricionPlan: {
+        cultivo: 'Maíz',
+        resultados: {
+          N: { dosisRec: 95, fertNombre: 'Urea granulada' },
+          P: { dosisRec: 20, fertNombre: 'MAP' },
+          S: { dosisRec: 12, fertNombre: 'Yeso' }
+        }
+      },
+      economiaPlan: { kmCorto: 25, kmLargo: 200 },
+      antecesor: 'Cultivo de servicio (Vicia)'
+    }
+  };
+
+  const h = hcCtx.hcHeredarDesdeLote(lote);
+  assert.equal(h.cultKey, 'maiz');
+  assert.equal(h.n, 95, 'Debe heredar dosis real de N del Plan Nutricion');
+  assert.equal(h.p2o5, Math.round(20 * 2.29), 'Debe convertir P elemental a P2O5');
+  assert.equal(h.rend, 8.2, 'Debe heredar rinde real de Planificacion (no 8.5 default)');
+  assert.equal(h.kmFlete, 225, 'Debe heredar km total de flete Scope 3');
+  assert.equal(h.cultivoServicio, true, 'Debe detectar cultivo de servicio del antecesor');
+
+  const resUrea = hcCtx.hcCalcularModelo(h);
+  const resNbpt = hcCtx.hcCalcularModelo(Object.assign({}, h, { fuenteN: 'urea_nbpt' }));
+  assert.ok(resNbpt.brutaTon < resUrea.brutaTon, 'Urea + NBPT debe emitir menos CO2-eq/t que Urea comun');
+  assert.ok(resUrea.netaTon < resUrea.brutaTon, 'Balance Neto con SD + Cultivo de Servicio debe ser menor que Huella Bruta');
+  assert.equal(resUrea.aptoIscc, true, 'Maiz eficiente en SD debe resultar apto ISCC/2BSvs');
+  assert.ok(resUrea.bonoLoteUSD > 0 && resUrea.secuestroLoteT > 0, 'Debe calcular secuestro total del lote y potencial de bonos');
+});

@@ -1354,6 +1354,13 @@
         return nBit > 0 ? { txt: '📓 ' + nBit + ' registro' + (nBit > 1 ? 's' : ''), tone: 'ok' } : null;
       }
       if (modKey === 'huella-carbono') {
+        var hcObj = _dSec.huellaCarbono;
+        if (hcObj && isFinite(Number(hcObj.brutaTon)) && Number(hcObj.brutaTon) > 0) {
+          return {
+            txt: '🌍 ' + Math.round(hcObj.brutaTon) + ' kg/t' + (hcObj.aptoIscc ? ' · ISCC ✓' : ''),
+            tone: hcObj.aptoIscc ? 'ok' : 'warn'
+          };
+        }
         var co2M = parseFloat(_ckSec['am_hc_ultimo_por_ton']) || 0;
         return co2M > 0 ? { txt: '🌍 ' + Math.round(co2M) + ' kg CO₂/t', tone: 'ok' } : null;
       }
