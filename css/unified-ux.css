@@ -8914,3 +8914,310 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 @media (max-width: 720px) {
   #mod-cosecha .dest-grid { grid-template-columns: 1fr !important; }
 }
+
+
+/* ════════════════════════════════════════════════════════
+   Margen Bruto Real v2 — Control Plan vs Real (v284)
+   ════════════════════════════════════════════════════════ */
+#mod-economia .ec-mode-tabs {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: .38rem;
+  border-radius: 14px;
+  background: rgba(8, 20, 13, .72);
+  border: 1px solid rgba(109, 191, 130, .2);
+}
+#mod-economia .ec-mode-tab {
+  flex: 1 1 220px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .62rem 1rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(237, 224, 196, .68);
+  font-size: .83rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .16s ease;
+}
+#mod-economia .ec-mode-tab:hover {
+  color: #F5F0E6;
+  background: rgba(255, 255, 255, .04);
+}
+#mod-economia .ec-mode-tab.is-active {
+  background: rgba(109, 191, 130, .18);
+  border-color: rgba(109, 191, 130, .48);
+  color: #F5F0E6;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+}
+#mod-economia .ec-mode-badge {
+  padding: .14rem .48rem;
+  border-radius: 999px;
+  font-family: 'DM Mono', monospace;
+  font-size: .68rem;
+  font-weight: 700;
+  background: rgba(232, 184, 75, .18);
+  border: 1px solid rgba(232, 184, 75, .38);
+  color: #F7D888;
+}
+
+#mod-economia .ec-real-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
+  flex-wrap: wrap;
+  padding: .85rem 1.05rem;
+  border-radius: 12px;
+  margin-bottom: .9rem;
+}
+#mod-economia .ec-real-banner.is-ok {
+  background: rgba(42, 122, 74, .18);
+  border: 1px solid rgba(109, 191, 130, .38);
+}
+#mod-economia .ec-real-banner.is-warn {
+  background: rgba(232, 184, 75, .13);
+  border: 1px solid rgba(232, 184, 75, .42);
+}
+#mod-economia .ec-real-banner strong {
+  display: block;
+  font-size: .84rem;
+  color: #F5F0E6;
+}
+#mod-economia .ec-real-banner span {
+  display: block;
+  font-size: .74rem;
+  color: rgba(237, 224, 196, .76);
+  margin-top: .16rem;
+}
+
+#mod-economia .ec-real-livebar {
+  padding: .9rem 1.05rem !important;
+  margin-bottom: .9rem;
+}
+#mod-economia .ec-real-livebar-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: .85rem;
+  align-items: end;
+}
+#mod-economia .ec-real-livebar-actions {
+  display: flex;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+
+#mod-economia .ec-real-kpi4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+}
+#mod-economia .ec-rk-card {
+  background: linear-gradient(150deg, rgba(12, 27, 18, .94), rgba(7, 17, 11, .97));
+  border: 1px solid rgba(109, 191, 130, .22);
+  border-radius: 13px;
+  padding: .9rem 1rem;
+  min-width: 0;
+}
+#mod-economia .ec-rk-card.is-ok { border-color: rgba(109, 191, 130, .42); }
+#mod-economia .ec-rk-card.is-bad { border-color: rgba(212, 82, 42, .45); }
+#mod-economia .ec-rk-card.is-gold { border-color: rgba(232, 184, 75, .38); }
+#mod-economia .ec-rk-lbl {
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: rgba(237, 224, 196, .64);
+  margin-bottom: .3rem;
+}
+#mod-economia .ec-rk-val {
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(1.1rem, 1.9vw, 1.45rem);
+  font-weight: 700;
+  color: #F5F0E6;
+  line-height: 1.1;
+}
+#mod-economia .ec-rk-val.is-pos { color: #7FE09E; }
+#mod-economia .ec-rk-val.is-neg { color: #F29D72; }
+#mod-economia .ec-rk-sub {
+  font-size: .7rem;
+  color: rgba(237, 224, 196, .58);
+  margin-top: .26rem;
+}
+
+/* Waterfall Descomposición del Desvío */
+#mod-economia .ec-wf-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.25fr) 1.4fr minmax(105px, auto);
+  gap: .75rem;
+  align-items: center;
+  padding: .52rem 0;
+  border-bottom: 1px solid rgba(237, 224, 196, .08);
+}
+#mod-economia .ec-wf-info strong {
+  display: block;
+  font-size: .8rem;
+  color: #F5F0E6;
+}
+#mod-economia .ec-wf-info small {
+  display: block;
+  font-size: .7rem;
+  color: rgba(237, 224, 196, .6);
+}
+#mod-economia .ec-wf-bar-wrap {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  overflow: hidden;
+}
+#mod-economia .ec-wf-bar {
+  height: 100%;
+  border-radius: 999px;
+  transition: width .35s ease;
+}
+#mod-economia .ec-wf-bar.is-pos { background: linear-gradient(90deg, #2D8A52, #7FE09E); }
+#mod-economia .ec-wf-bar.is-neg { background: linear-gradient(90deg, #B84222, #F29D72); }
+#mod-economia .ec-wf-bar.is-neu { background: rgba(237, 224, 196, .35); }
+#mod-economia .ec-wf-val {
+  font-family: 'DM Mono', monospace;
+  font-size: .84rem;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+#mod-economia .ec-wf-val.is-pos { color: #7FE09E; }
+#mod-economia .ec-wf-val.is-neg { color: #F29D72; }
+#mod-economia .ec-wf-val.is-neu { color: rgba(237, 224, 196, .65); }
+#mod-economia .ec-wf-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+  padding-top: .72rem;
+  margin-top: .25rem;
+  font-size: .82rem;
+  color: rgba(237, 224, 196, .82);
+}
+#mod-economia .ec-wf-total strong {
+  font-family: 'DM Mono', monospace;
+  font-size: .92rem;
+}
+#mod-economia .ec-wf-total strong.is-pos { color: #7FE09E; }
+#mod-economia .ec-wf-total strong.is-neg { color: #F29D72; }
+
+/* Grid 2 columnas Tabla + Ledger */
+#mod-economia .ec-real-grid {
+  display: grid;
+  grid-template-columns: 1.15fr .85fr;
+  gap: .9rem;
+  margin-top: .9rem;
+  align-items: start;
+}
+#mod-economia .ec-rbar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  margin-top: .3rem;
+  overflow: hidden;
+  max-width: 150px;
+}
+#mod-economia .ec-rbar-fill { height: 100%; border-radius: 999px; }
+#mod-economia .ec-rbar-fill.is-ok { background: #6DBF82; }
+#mod-economia .ec-rbar-fill.is-warn { background: #E8B84B; }
+#mod-economia .ec-rbar-fill.is-bad { background: #E87454; }
+#mod-economia .ec-rbar-fill.is-pend { background: rgba(237, 224, 196, .2); }
+#mod-economia .ec-pos { color: #7FE09E; font-weight: 700; }
+#mod-economia .ec-neg { color: #F29D72; font-weight: 700; }
+
+/* Sugeridos & Ledger */
+#mod-economia .ec-sug-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding: .55rem .65rem;
+  border-radius: 9px;
+  background: rgba(109, 191, 130, .08);
+  border: 1px solid rgba(109, 191, 130, .24);
+  margin-bottom: .45rem;
+}
+#mod-economia .ec-sug-row:last-child { margin-bottom: 0; }
+#mod-economia .ec-sug-row strong { display: block; font-size: .77rem; color: #F5F0E6; }
+#mod-economia .ec-sug-row small { display: block; font-size: .68rem; color: rgba(237, 224, 196, .64); }
+#mod-economia .ec-sug-btn {
+  padding: .34rem .66rem;
+  border-radius: 8px;
+  border: 1px solid rgba(109, 191, 130, .55);
+  background: rgba(42, 122, 74, .28);
+  color: #B4F4C8;
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#mod-economia .ec-sug-btn:hover { background: rgba(42, 122, 74, .48); }
+
+#mod-economia .ec-real-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  margin-top: .5rem;
+  max-height: 310px;
+  overflow-y: auto;
+}
+#mod-economia .ec-led-item {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .55rem .7rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(237, 224, 196, .11);
+}
+#mod-economia .ec-led-main { flex: 1; min-width: 0; }
+#mod-economia .ec-led-ttl { font-size: .78rem; font-weight: 700; color: #F5F0E6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mod-economia .ec-led-meta { font-size: .68rem; color: rgba(237, 224, 196, .58); margin-top: .1rem; }
+#mod-economia .ec-led-amt { text-align: right; white-space: nowrap; }
+#mod-economia .ec-led-amt strong { display: block; font-family: 'DM Mono', monospace; font-size: .8rem; color: #F7D888; }
+#mod-economia .ec-led-amt small { display: block; font-size: .66rem; color: rgba(237, 224, 196, .52); }
+#mod-economia .ec-led-del {
+  background: transparent;
+  border: 1px solid rgba(212, 82, 42, .35);
+  color: #F29D72;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: .7rem;
+  flex-shrink: 0;
+}
+#mod-economia .ec-led-del:hover { background: rgba(212, 82, 42, .22); }
+
+/* Fix micro-wrapping del recuadro Punto de Equilibrio */
+#mod-economia #ec-breakeven .alert {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: .65rem !important;
+}
+#mod-economia #ec-breakeven .alert .ac {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  line-height: 1.5 !important;
+  white-space: normal !important;
+}
+
+@media (max-width: 980px) {
+  #mod-economia .ec-real-kpi4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mod-economia .ec-real-grid { grid-template-columns: 1fr; }
+  #mod-economia .ec-real-livebar-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  #mod-economia .ec-wf-row { grid-template-columns: 1fr auto; }
+  #mod-economia .ec-wf-bar-wrap { grid-column: 1 / -1; }
+}

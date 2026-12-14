@@ -3086,3 +3086,69 @@ test('Economia de Cosecha v2 (v282): sin contaminacion de cultivo en ultimaCosec
   assert.equal(lote.data.ultimaCosecha.cultivo, 'Maíz');
   assert.equal(lote.data.ultimaCosecha.rindeQqHa, 80);
 });
+
+
+test('Margen Bruto Real v2 (v284): Plan vs Ejecutado, identidad exacta del Waterfall, proyeccion al cierre sin inflar margen y auto-sugeridos', () => {
+  const ecCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    EC_COSTOS_BASE: {
+      'Maíz': { semilla: 225, fertil: 120, agroquim: 110, siembra: 55, pulv: 26, cosecha: 92, otros: 28, secadoTon: 0 }
+    },
+    EC_COSECHA_INFO: { 'Maíz': { mes: 'Julio', prefijo: 'MAI/JUL', spreadHist: -8 } },
+    EC_REND_BASE: { 'Maíz': 8.2 },
+    amGetPrecioGranoSync: () => ({ disponible: 215, fob: 245 }),
+    $: () => null,
+    gv: () => '',
+    gi: () => 0,
+    document: { getElementById: () => null },
+    window: null
+  };
+  ecCtx.window = ecCtx;
+  vm.createContext(ecCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/economia.js'), 'utf8'), ecCtx);
+
+  const lote = {
+    id: 'el-coco',
+    nombre: 'El Coco',
+    data: {
+      cultivo: 'Maíz',
+      superficie: 11.1,
+      economiaPlan: {
+        cult: 'Maíz',
+        sup: 11.1,
+        rendDisp: 8.2,
+        pDisp: 205,
+        fleteTotalTon: 35,
+        comPct: 2.5,
+        secadoTon: 0,
+        rubrosPlan: { semilla: 225, fertil: 120, agroquim: 110, siembra: 55, pulv: 26, cosecha: 92, arriendo: 0, otros: 28 }
+      },
+      rendimientoProyectado: { p50: 7.6 },
+      nutricionPlan: { cultivo: 'Maíz', costoTotal: 120 },
+      pulverizacionHistorial: [{ id: 'p1', producto: 'Lambda + Clorantraniliprol', fecha: '2026-12-10' }],
+      gastosReales: [
+        // Sobrecosto en fitosanitarios: USD 145/ha vs 110 plan (+35 USD/ha)
+        { id: 'g1', cultivo: 'Maíz', rubro: 'agroquim', desc: 'Extra cogollero', monto: 145, modo: 'ha', fecha: '2026-12-11' }
+      ]
+    }
+  };
+
+  const res = ecCtx.ecCalcularMargenReal(lote);
+  assert.equal(res.planEsGuardado, true);
+  assert.equal(res.rindeReal, 7.6, 'Debe heredar proyeccion hidrica viva 7.6 t/ha');
+  assert.equal(res.precioReal, 215, 'Debe tomar precio disponible vigente 215 USD/t');
+  assert.equal(res.gastadoHoyHa, 145, 'Debe sumar solo lo realmente ejecutado hoy');
+  assert.equal(res.costoSinComProy, res.costoSinComPlan + 35, 'Rubros sin ejecutar mantienen plan y sobrecosto +35 impacta proyeccion al cierre');
+  assert.equal(res.efectoCostos, -35);
+  assert.ok(res.efectoRinde < 0, 'Menor rinde (7.6 vs 8.2) genera efecto rinde negativo');
+  assert.ok(res.efectoPrecio > 0, 'Mayor precio (215 vs 205) genera efecto precio positivo');
+  // Identidad exacta del waterfall (tolerancia ±2 por redondeo individual)
+  assert.ok(Math.abs((res.efectoRinde + res.efectoPrecio + res.efectoCostos) - res.deltaMargenHa) <= 2, 'Waterfall debe cerrar con deltaMargenHa');
+  assert.ok(res.sugeridos.length >= 2, 'Debe detectar gastos pendientes de Nutricion y Pulverizacion');
+
+  // Validar ruteo automatico Monitoreo -> modo real
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
+  assert.ok(dlSrc.includes("AM_ECO_MODO_INICIAL") && navSrc.includes("window.ecSetModo"));
+});

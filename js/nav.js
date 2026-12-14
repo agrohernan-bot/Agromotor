@@ -442,6 +442,10 @@ function _activarModulo(mod) {
     }
     if (typeof ecRenderDolar === 'function') ecRenderDolar();
     if (typeof ecActualizarCultivo === 'function') ecActualizarCultivo();
+    if (typeof window.ecSetModo === 'function') {
+      window.ecSetModo(window.AM_ECO_MODO_INICIAL || 'presupuesto');
+      window.AM_ECO_MODO_INICIAL = null;
+    }
   }
   if (mod === 'maquinaria') {
     if (typeof loadMaq === 'function') {

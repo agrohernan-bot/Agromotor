@@ -1229,13 +1229,22 @@
         return fS ? { txt: '📅 Siembra ' + String(fS).slice(0, 10).split('-').reverse().join('/'), tone: 'info' } : null;
       }
       if (modKey === 'economia') {
+        if (secKey === 'monitoreo' && _dSec.margenRealResumen && isFinite(Number(_dSec.margenRealResumen.margenRealHa))) {
+          var mr = _dSec.margenRealResumen;
+          var dTxt = mr.deltaHa ? (' · Δ ' + (mr.deltaHa > 0 ? '+' : '') + mr.deltaHa) : '';
+          var ejTxt = mr.pctEjecutado > 0 ? (' · ' + mr.pctEjecutado + '% ejec.') : '';
+          return {
+            txt: (mr.margenRealHa >= 0 ? '+USD ' : 'USD ') + Math.round(mr.margenRealHa) + '/ha' + (dTxt || ejTxt),
+            tone: mr.margenRealHa >= 0 && (mr.deltaHa == null || mr.deltaHa >= -40) ? 'ok' : 'warn'
+          };
+        }
         if (_dSec.economiaPlan && isFinite(Number(_dSec.economiaPlan.resNetoDisp))) {
           var ep = _dSec.economiaPlan;
           return { txt: (ep.resNetoDisp >= 0 ? '+USD ' : 'USD ') + Math.round(ep.resNetoDisp) + '/ha · PE ' + ep.peDisp + ' t', tone: ep.resNetoDisp >= 0 ? 'ok' : 'warn' };
         }
         var mb = parseFloat(_ckSec['am_eco_margen_bruto']);
         if (Number.isFinite(mb)) return { txt: (mb >= 0 ? '+USD ' : 'USD ') + Math.round(mb) + '/ha', tone: mb >= 0 ? 'ok' : 'warn' };
-        return null;
+        return secKey === 'monitoreo' ? { txt: '📊 Plan vs Real', tone: 'info' } : null;
       }
       if (modKey === 'siembra') {
         var diagS = _dSec.ultimoDiagSiembra;
@@ -3467,6 +3476,9 @@
       }
     }
     _modContext = { loteId: loteId, secKey: _seccionAbierta, mod: mod, grupo: window.AM_CAMPANIA_GRUPO_ACTIVO || '' };
+    if (mod === 'economia') {
+      window.AM_ECO_MODO_INICIAL = (_seccionAbierta === 'monitoreo') ? 'real' : 'presupuesto';
+    }
     if (typeof switchMod === 'function') switchMod(mod);
     if (mod === 'pulverizacion') {
       setTimeout(function() {
@@ -3545,7 +3557,7 @@
     var cultivo = (planG && planG.cultivo) || d.cultivo || '';
     var grupoTag = grupo === 'verano' ? 'Gruesa' : grupo === 'invierno' ? 'Fina' : '';
     var tituloVolver = ctx.secKey && lote ? tituloSeccion(lote, ctx.secKey) : (lote ? lote.nombre : 'Mis Lotes');
-    var modLabel = _MOD_LABELS[mod] || mod;
+    var modLabel = (mod === 'economia' && ctx.secKey === 'monitoreo') ? 'Margen Bruto Real' : (_MOD_LABELS[mod] || mod);
     var sup = d.superficie ? (Math.round(parseFloat(d.superficie) * 10) / 10 + ' ha') : '';
 
     var _MODS_CON_PDF = {

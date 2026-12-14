@@ -543,6 +543,18 @@
       ingTotalDisp: Math.round(ingTotalDisp),
       tenencia, arrDetalle,
       kmCorto, kmLargo,
+      comPct: Math.round(comisionPct * 1000) / 10,
+      secadoTon,
+      rubrosPlan: {
+        semilla: Math.round(cSemilla),
+        fertil: Math.round(cFertil),
+        agroquim: Math.round(cAgroquim),
+        siembra: Math.round(cSiembra),
+        pulv: Math.round(cPulv),
+        cosecha: Math.round(cCosecha),
+        arriendo: Math.round(arrUSD_Disp),
+        otros: Math.round(cOtros + estructuraHa + costoFinHa)
+      },
       puerto: (window._ecPuertoActivo && window._ecPuertoActivo.nombre) || 'Rosario / Up-River'
     };
 
@@ -726,6 +738,7 @@
     if (typeof window.amToast === 'function') {
       window.amToast('💾 Presupuesto guardado en ' + (lote.nombre || 'el lote') + ' y registrado en Bitácora', 'ok');
     }
+    if (window._ecModoActivo === 'real') ecRenderReal(false);
     return true;
   }
 
@@ -782,6 +795,626 @@
     doc.save('presupuesto_' + clean((lote && lote.nombre) || 'lote').replace(/\s+/g, '_') + '_' + r.cult + '.pdf');
     if (typeof window.amToast === 'function') window.amToast('📄 PDF Presupuesto Económico descargado', 'ok');
   }
+
+  // ════════════════════════════════════════════════════════════════════
+  // MARGEN BRUTO REAL — CONTROL DE GESTIÓN (PLAN VS EJECUTADO EN VIVO)
+  // ════════════════════════════════════════════════════════════════════
+  const EC_RUBROS_DEF = [
+    { key: 'semilla',  label: '🌱 Semilla' },
+    { key: 'fertil',   label: '🧪 Fertilizantes' },
+    { key: 'agroquim', label: '🧴 Fitosanitarios' },
+    { key: 'siembra',  label: '🚜 Siembra (labor)' },
+    { key: 'pulv',     label: '💧 Pulverizaciones' },
+    { key: 'cosecha',  label: '🌾 Cosecha (labor)' },
+    { key: 'arriendo', label: '🏞️ Tierra / Arrendamiento' },
+    { key: 'otros',    label: '🛡️ Seguro / Estructura / Otros' }
+  ];
+
+  let _ecSugCache = [];
+  let _ecLastReal = null;
+
+  function _ecEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _ecGetRubrosPlan(plan) {
+    if (plan && plan.rubrosPlan) return Object.assign({}, plan.rubrosPlan);
+    const live = _ecLastResult && _ecLastResult.rubrosPlan ? _ecLastResult.rubrosPlan : null;
+    if (live) return Object.assign({}, live);
+    return {
+      semilla: gi('ec-semilla') || 0,
+      fertil: gi('ec-fertil') || 0,
+      agroquim: gi('ec-agroquim') || 0,
+      siembra: gi('ec-siembra') || 0,
+      pulv: gi('ec-pulv') || 0,
+      cosecha: gi('ec-cosecha') || 0,
+      arriendo: Math.round((plan && plan.arrUSD_Disp) || 0),
+      otros: Math.round((gi('ec-otros') || 0) + ((plan && plan.estructuraHa) || 0) + ((plan && plan.costoFinHa) || 0))
+    };
+  }
+
+  function _ecDetectarGastosSugeridos(lote, plan, gastosActuales) {
+    const d = (lote && lote.data) || {};
+    const cultNorm = _ecNormCult((plan && plan.cult) || d.cultivo || '');
+    const rubros = _ecGetRubrosPlan(plan);
+    const usados = new Set((gastosActuales || []).map(g => g && g.autoKey).filter(Boolean));
+    const rubrosConGasto = new Set((gastosActuales || []).map(g => g && g.rubro).filter(Boolean));
+    const sugs = [];
+
+    // 1. Siembra realizada (semilla + labor)
+    const grp = /^(trigo|cebada|colza)$/.test(cultNorm) ? 'invierno' : 'verano';
+    const sr = d.siembraRealizada && d.siembraRealizada[grp];
+    if (sr && sr.fecha) {
+      if (!usados.has('auto_siembra_semilla') && !rubrosConGasto.has('semilla') && rubros.semilla > 0) {
+        sugs.push({
+          autoKey: 'auto_siembra_semilla',
+          rubro: 'semilla',
+          desc: 'Semilla implantada (' + (sr.cultivo || plan.cult) + ' · siembra ' + String(sr.fecha).slice(0, 10) + ')',
+          montoHa: rubros.semilla,
+          fecha: String(sr.fecha).slice(0, 10)
+        });
+      }
+      if (!usados.has('auto_siembra_labor') && !rubrosConGasto.has('siembra') && rubros.siembra > 0) {
+        sugs.push({
+          autoKey: 'auto_siembra_labor',
+          rubro: 'siembra',
+          desc: 'Labor de siembra ejecutada (' + String(sr.fecha).slice(0, 10) + ')',
+          montoHa: rubros.siembra,
+          fecha: String(sr.fecha).slice(0, 10)
+        });
+      }
+    }
+
+    // 2. Plan Nutrición del mismo cultivo
+    const np = d.nutricionPlan;
+    if (np && (!np.cultivo || _ecNormCult(np.cultivo) === cultNorm) && Number(np.costoTotal) > 0) {
+      if (!usados.has('auto_nutricion') && !rubrosConGasto.has('fertil')) {
+        sugs.push({
+          autoKey: 'auto_nutricion',
+          rubro: 'fertil',
+          desc: 'Fertilización plan nutricional (' + (np.cultivo || plan.cult) + ')',
+          montoHa: Math.round(Number(np.costoTotal)),
+          fecha: new Date().toISOString().slice(0, 10)
+        });
+      }
+    }
+
+    // 3. Aplicaciones de pulverización registradas en el lote
+    const pulvs = Array.isArray(d.pulverizacionHistorial) ? d.pulverizacionHistorial : [];
+    pulvs.slice(0, 4).forEach((p, idx) => {
+      if (!p) return;
+      const key = 'auto_pulv_' + (p.id || p.fecha || idx);
+      if (usados.has(key)) return;
+      const prodTxt = p.producto || p.productos || p.resumen || 'Aplicación registrada';
+      sugs.push({
+        autoKey: key,
+        rubro: 'pulv',
+        desc: 'Pulverización: ' + String(prodTxt).slice(0, 52),
+        montoHa: 12,
+        fecha: String(p.fecha || new Date().toISOString()).slice(0, 10)
+      });
+    });
+
+    // 4. Cosecha real registrada del mismo cultivo
+    const uc = d.ultimaCosecha;
+    if (uc && _ecNormCult(uc.cultivo) === cultNorm && !usados.has('auto_cosecha') && !rubrosConGasto.has('cosecha') && rubros.cosecha > 0) {
+      sugs.push({
+        autoKey: 'auto_cosecha',
+        rubro: 'cosecha',
+        desc: 'Labor de cosecha (' + uc.cultivo + ' · ' + (uc.rindeTha || '') + ' t/ha)',
+        montoHa: rubros.cosecha,
+        fecha: String(uc.fecha || new Date().toISOString()).slice(0, 10)
+      });
+    }
+
+    return sugs;
+  }
+
+  function ecCalcularMargenReal(lote, overrides) {
+    if (!_ecLastResult) ecCalc();
+    const d = (lote && lote.data) || {};
+    const live = _ecLastResult || {
+      cult: 'Soja', sup: 100, rendDisp: 3.5, pDisp: 295,
+      fleteTotalTon: 28, comPct: 2.5, secadoTon: 2,
+      gasComDisp: 120, costoDir: 350, arrUSD_Disp: 0, costoFinHa: 0, estructuraHa: 0,
+      resNetoDisp: 350
+    };
+    const ep = d.economiaPlan;
+    const cultActivoLote = (d.cultivo || (live && live.cult) || 'Soja');
+    const planEsGuardado = !!(ep && _ecNormCult(ep.cult) === _ecNormCult(cultActivoLote) && Number(ep.rendDisp) > 0);
+    const plan = planEsGuardado ? ep : live;
+    const cultNorm = _ecNormCult(plan.cult || live.cult);
+    const sup = Math.max(0.1, Number(d.superficie) || Number(plan.sup) || Number(live.sup) || 1);
+
+    // Rinde vivo automático (Cosecha real > Proyección hídrica > Plan)
+    const uc = d.ultimaCosecha;
+    const ucMatch = !!(uc && _ecNormCult(uc.cultivo) === cultNorm);
+    let rindeAuto = Number(plan.rendDisp) || Number(live.rendDisp) || 3.5;
+    let fuenteRinde = 'Objetivo planificado';
+    if (ucMatch && Number(uc.rindeTha) > 0) {
+      rindeAuto = Number(uc.rindeTha);
+      fuenteRinde = 'Cosecha real';
+    } else if (d.rendimientoProyectado) {
+      const rpRaw = parseFloat(d.rendimientoProyectado.p50 || d.rendimientoProyectado.rendProyectado || 0);
+      if (isFinite(rpRaw) && rpRaw > 0) {
+        rindeAuto = rpRaw > 18 ? Math.round((rpRaw / 10) * 100) / 100 : Math.round(rpRaw * 100) / 100;
+        fuenteRinde = 'Proyección hídrica viva';
+      }
+    }
+
+    // Precio vivo automático (Cosecha real > Disponible Rosario vigente > Plan)
+    const fobSync = typeof window.amGetPrecioGranoSync === 'function' ? window.amGetPrecioGranoSync(plan.cult) : null;
+    let precioAuto = (ucMatch && Number(uc.precioUsdTon) > 50)
+      ? Math.round(Number(uc.precioUsdTon))
+      : ((fobSync && fobSync.disponible > 50) ? Math.round(fobSync.disponible) : Number(plan.pDisp) || 205);
+
+    const rindeReal = (overrides && isFinite(overrides.rinde) && overrides.rinde > 0) ? overrides.rinde : rindeAuto;
+    const precioReal = (overrides && isFinite(overrides.precio) && overrides.precio > 0) ? overrides.precio : precioAuto;
+    if (overrides && overrides.manualRinde) fuenteRinde = 'Simulado manual';
+
+    // Gastos reales del lote (filtrados por campaña/cultivo si tiene tag, o todos del lote actual)
+    const todosGastos = Array.isArray(d.gastosReales) ? d.gastosReales : [];
+    const gastos = todosGastos.filter(g => g && (!g.cultivo || _ecNormCult(g.cultivo) === cultNorm));
+
+    const rubrosPlan = _ecGetRubrosPlan(plan);
+    const ejecutadoPorRubro = {};
+    EC_RUBROS_DEF.forEach(r => { ejecutadoPorRubro[r.key] = 0; });
+    gastos.forEach(g => {
+      const k = ejecutadoPorRubro[g.rubro] != null ? g.rubro : 'otros';
+      const haVal = g.modo === 'total' ? (Number(g.monto) || 0) / sup : (Number(g.monto) || 0);
+      ejecutadoPorRubro[k] += Math.max(0, haVal);
+    });
+
+    const filasRubro = EC_RUBROS_DEF.map(r => {
+      const planHa = Math.round((Number(rubrosPlan[r.key]) || 0) * 10) / 10;
+      const realHa = Math.round((ejecutadoPorRubro[r.key] || 0) * 10) / 10;
+      const proyCierreHa = realHa > 0 ? realHa : planHa;
+      const desvioHa = Math.round((proyCierreHa - planHa) * 10) / 10;
+      const pctEjec = planHa > 0 ? Math.round((realHa / planHa) * 100) : (realHa > 0 ? 100 : 0);
+      return { key: r.key, label: r.label, planHa, realHa, proyCierreHa, desvioHa, pctEjec };
+    });
+
+    const costoSinComPlan = filasRubro.reduce((s, r) => s + r.planHa, 0);
+    const gastadoHoyHa = filasRubro.reduce((s, r) => s + r.realHa, 0);
+    const costoSinComProy = filasRubro.reduce((s, r) => s + r.proyCierreHa, 0);
+    const pctEjecTotal = costoSinComPlan > 0 ? Math.round((gastadoHoyHa / costoSinComPlan) * 100) : 0;
+
+    // Comercialización + flete (escala con rinde y precio)
+    const fleteTon = Number(plan.fleteTotalTon != null ? plan.fleteTotalTon : live.fleteTotalTon) || 0;
+    const secadoTon = Number(plan.secadoTon != null ? plan.secadoTon : live.secadoTon) || 0;
+    const comPct = Number(plan.comPct != null ? plan.comPct : (live.comPct != null ? live.comPct : 2.5));
+
+    const comUnitPlan = fleteTon + secadoTon + (Number(plan.pDisp) || precioReal) * (comPct / 100);
+    const comUnitReal = fleteTon + secadoTon + precioReal * (comPct / 100);
+    const chacraPlan = Math.max(0, (Number(plan.pDisp) || precioReal) - comUnitPlan);
+    const chacraReal = Math.max(0, precioReal - comUnitReal);
+
+    const rindePlan = Number(plan.rendDisp) || rindeReal;
+    const ingChacraPlan = rindePlan * chacraPlan;
+    const ingChacraReal = rindeReal * chacraReal;
+
+    const margenPlanHa = ingChacraPlan - costoSinComPlan;
+    const margenRealHa = ingChacraReal - costoSinComProy;
+    const deltaMargenHa = margenRealHa - margenPlanHa;
+
+    // Identidad exacta del Waterfall: efectoRinde + efectoPrecio + efectoCostos === deltaMargenHa
+    const efectoRinde = (rindeReal - rindePlan) * chacraPlan;
+    const efectoPrecio = rindeReal * (chacraReal - chacraPlan);
+    const efectoCostos = costoSinComPlan - costoSinComProy;
+
+    return {
+      cult: plan.cult || live.cult,
+      sup,
+      planEsGuardado,
+      planTs: plan.ts || null,
+      rindePlan,
+      rindeReal,
+      rindeAuto,
+      fuenteRinde,
+      precioPlan: Number(plan.pDisp) || precioReal,
+      precioReal,
+      precioAuto,
+      chacraPlan: Math.round(chacraPlan),
+      chacraReal: Math.round(chacraReal),
+      costoSinComPlan: Math.round(costoSinComPlan),
+      gastadoHoyHa: Math.round(gastadoHoyHa),
+      costoSinComProy: Math.round(costoSinComProy),
+      pctEjecTotal,
+      margenPlanHa: Math.round(margenPlanHa),
+      margenRealHa: Math.round(margenRealHa),
+      deltaMargenHa: Math.round(deltaMargenHa),
+      margenPlanTotal: Math.round(margenPlanHa * sup),
+      margenRealTotal: Math.round(margenRealHa * sup),
+      deltaTotal: Math.round(deltaMargenHa * sup),
+      efectoRinde: Math.round(efectoRinde),
+      efectoPrecio: Math.round(efectoPrecio),
+      efectoCostos: Math.round(efectoCostos),
+      filasRubro,
+      gastos,
+      sugeridos: _ecDetectarGastosSugeridos(lote, plan, gastos)
+    };
+  }
+  window.ecCalcularMargenReal = ecCalcularMargenReal;
+
+  function ecSetModo(modo) {
+    const next = modo === 'real' ? 'real' : 'presupuesto';
+    window._ecModoActivo = next;
+    const vPres = $('ec-view-presupuesto');
+    const vReal = $('ec-view-real');
+    const tPres = $('ec-tab-presupuesto');
+    const tReal = $('ec-tab-real');
+    if (vPres) vPres.classList.toggle('hidden', next !== 'presupuesto');
+    if (vReal) vReal.classList.toggle('hidden', next !== 'real');
+    if (tPres) tPres.classList.toggle('is-active', next === 'presupuesto');
+    if (tReal) tReal.classList.toggle('is-active', next === 'real');
+
+    if ($('ec-main-title')) {
+      $('ec-main-title').innerHTML = next === 'real'
+        ? 'Margen Bruto <em>Real</em> <span id="mod-lote-badge-economia" class="am-lote-badge" style="display:none"></span>'
+        : 'Economía de <em>Campaña</em> <span id="mod-lote-badge-economia" class="am-lote-badge" style="display:none"></span>';
+    }
+    if ($('ec-main-subtitle')) {
+      $('ec-main-subtitle').textContent = next === 'real'
+        ? 'Control de gestión en tiempo real · Presupuesto Base vs Ejecutado · Desvío por Rinde, Precio y Costos'
+        : 'Margen bruto y neto · Precio en tranquera · Flete CATAC al puerto · Alquiler de indiferencia · Control Plan vs Real';
+    }
+    if (next === 'real') {
+      if ($('ec-gasto-fecha') && !$('ec-gasto-fecha').value) {
+        $('ec-gasto-fecha').value = new Date().toISOString().slice(0, 10);
+      }
+      ecRenderReal(false);
+    }
+  }
+  window.ecSetModo = ecSetModo;
+
+  function ecResetRealLive() {
+    if ($('ec-real-rinde')) { delete $('ec-real-rinde').dataset.userEdited; $('ec-real-rinde').value = ''; }
+    if ($('ec-real-precio')) { delete $('ec-real-precio').dataset.userEdited; $('ec-real-precio').value = ''; }
+    ecRenderReal(false);
+  }
+  window.ecResetRealLive = ecResetRealLive;
+
+  function ecRenderReal(fromInput) {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote) return;
+    if (!_ecLastResult) ecCalc();
+
+    const inpR = $('ec-real-rinde');
+    const inpP = $('ec-real-precio');
+    if (fromInput && inpR) inpR.dataset.userEdited = '1';
+    if (fromInput && inpP) inpP.dataset.userEdited = '1';
+
+    const overrides = {};
+    if (inpR && inpR.dataset.userEdited === '1' && parseFloat(inpR.value) > 0) {
+      overrides.rinde = parseFloat(inpR.value);
+      overrides.manualRinde = true;
+    }
+    if (inpP && inpP.dataset.userEdited === '1' && parseFloat(inpP.value) > 0) {
+      overrides.precio = parseFloat(inpP.value);
+    }
+
+    const r = ecCalcularMargenReal(lote, overrides);
+    _ecLastReal = r;
+    _ecSugCache = r.sugeridos || [];
+
+    if (inpR && !inpR.dataset.userEdited) inpR.value = r.rindeReal.toFixed(2);
+    if (inpP && !inpP.dataset.userEdited) inpP.value = Math.round(r.precioReal);
+    if ($('ec-real-rinde-badge')) $('ec-real-rinde-badge').textContent = r.fuenteRinde;
+    if ($('ec-tab-real-badge')) {
+      $('ec-tab-real-badge').textContent = (r.deltaMargenHa >= 0 ? '+USD ' : 'USD ') + r.deltaMargenHa + '/ha';
+    }
+
+    // Persistir resumen compacto en lote para pill vivo de Monitoreo
+    try {
+      lote.data = lote.data || {};
+      lote.data.margenRealResumen = {
+        cult: r.cult,
+        margenPlanHa: r.margenPlanHa,
+        margenRealHa: r.margenRealHa,
+        deltaHa: r.deltaMargenHa,
+        pctEjecutado: r.pctEjecTotal,
+        gastadoHa: r.gastadoHoyHa,
+        rindeReal: r.rindeReal,
+        fuenteRinde: r.fuenteRinde,
+        ts: new Date().toISOString()
+      };
+    } catch (_) {}
+
+    // 1. Banner de Línea Base
+    const banner = $('ec-real-banner');
+    if (banner) {
+      if (r.planEsGuardado) {
+        const fTxt = r.planTs ? new Date(r.planTs).toLocaleDateString('es-AR') : 'guardado';
+        banner.className = 'ec-real-banner is-ok';
+        banner.innerHTML =
+          '<div><strong>📌 Presupuesto Base congelado (' + _ecEsc(r.cult) + ' · ' + fTxt + ')</strong>' +
+          '<span>Plan: ' + r.rindePlan.toFixed(2) + ' t/ha a USD ' + r.precioPlan + '/t → Margen USD ' + r.margenPlanHa + '/ha</span></div>' +
+          '<button type="button" class="dc-btn-ghost" onclick="window.ecSetModo(\'presupuesto\')">📐 Ajustar Plan</button>';
+      } else {
+        banner.className = 'ec-real-banner is-warn';
+        banner.innerHTML =
+          '<div><strong>⚠️ Todavía no congelaste tu Presupuesto Base en este lote</strong>' +
+          '<span>Estamos comparando contra el cálculo actual de Planificación. Fijalo ahora para medir desvíos reales durante la campaña.</span></div>' +
+          '<button type="button" class="dc-btn-wa" onclick="window.ecGuardarPresupuesto()">📌 Fijar Presupuesto Base</button>';
+      }
+    }
+
+    // 2. 4 KPIs
+    const kpisEl = $('ec-real-kpis');
+    if (kpisEl) {
+      const signD = r.deltaMargenHa >= 0 ? '+' : '';
+      const clsD = r.deltaMargenHa >= 0 ? 'is-pos' : 'is-neg';
+      kpisEl.innerHTML =
+        `<div class="ec-rk-card">
+          <div class="ec-rk-lbl">Margen Presupuestado</div>
+          <div class="ec-rk-val">USD ${r.margenPlanHa.toLocaleString('es-AR')}</div>
+          <div class="ec-rk-sub">por ha · Total USD ${r.margenPlanTotal.toLocaleString('es-AR')}</div>
+        </div>` +
+        `<div class="ec-rk-card ${r.margenRealHa >= 0 ? 'is-ok' : 'is-bad'}">
+          <div class="ec-rk-lbl">Margen Real / Proy. Cierre</div>
+          <div class="ec-rk-val">USD ${r.margenRealHa.toLocaleString('es-AR')}</div>
+          <div class="ec-rk-sub">por ha · Total USD ${r.margenRealTotal.toLocaleString('es-AR')}</div>
+        </div>` +
+        `<div class="ec-rk-card ${r.deltaMargenHa >= 0 ? 'is-ok' : 'is-bad'}">
+          <div class="ec-rk-lbl">Desvío Neto (Real vs Plan)</div>
+          <div class="ec-rk-val ${clsD}">${signD}USD ${r.deltaMargenHa.toLocaleString('es-AR')}</div>
+          <div class="ec-rk-sub">por ha · Total ${signD}USD ${r.deltaTotal.toLocaleString('es-AR')}</div>
+        </div>` +
+        `<div class="ec-rk-card is-gold">
+          <div class="ec-rk-lbl">Avance de Inversión</div>
+          <div class="ec-rk-val">${r.pctEjecTotal}%</div>
+          <div class="ec-rk-sub">USD ${r.gastadoHoyHa}/ha de USD ${r.costoSinComPlan}/ha</div>
+        </div>`;
+    }
+
+    // 3. Waterfall de causas raíz
+    const wfEl = $('ec-real-waterfall');
+    if (wfEl) {
+      const maxAbs = Math.max(40, Math.abs(r.efectoRinde), Math.abs(r.efectoPrecio), Math.abs(r.efectoCostos), Math.abs(r.deltaMargenHa));
+      const rowWf = (icon, lbl, det, val) => {
+        const pct = Math.min(100, Math.max(6, Math.round((Math.abs(val) / maxAbs) * 100)));
+        const cls = val > 0 ? 'is-pos' : val < 0 ? 'is-neg' : 'is-neu';
+        return `<div class="ec-wf-row">
+          <div class="ec-wf-info"><strong>${icon} ${lbl}</strong><small>${det}</small></div>
+          <div class="ec-wf-bar-wrap"><div class="ec-wf-bar ${cls}" style="width:${pct}%"></div></div>
+          <div class="ec-wf-val ${cls}">${val > 0 ? '+' : ''}USD ${val}/ha</div>
+        </div>`;
+      };
+      wfEl.innerHTML =
+        rowWf('🌾', 'Efecto Rinde', `${r.rindePlan.toFixed(2)} → ${r.rindeReal.toFixed(2)} t/ha (${r.fuenteRinde})`, r.efectoRinde) +
+        rowWf('📈', 'Efecto Precio en Chacra', `USD ${r.chacraPlan}/t → USD ${r.chacraReal}/t`, r.efectoPrecio) +
+        rowWf('💸', 'Efecto Costos Directos', `Plan USD ${r.costoSinComPlan}/ha vs Cierre USD ${r.costoSinComProy}/ha`, r.efectoCostos) +
+        `<div class="ec-wf-total"><span>Desvío neto consolidado (Rinde + Precio + Costos)</span><strong class="${r.deltaMargenHa >= 0 ? 'is-pos' : 'is-neg'}">${r.deltaMargenHa >= 0 ? '+' : ''}USD ${r.deltaMargenHa}/ha (${r.deltaTotal >= 0 ? '+' : ''}USD ${r.deltaTotal.toLocaleString('es-AR')} en ${r.sup} ha)</strong></div>`;
+    }
+
+    // 4. Tabla rubro por rubro
+    const tbody = $('ec-real-rubros-body');
+    if (tbody) {
+      tbody.innerHTML = r.filasRubro.map(f => {
+        const barPct = Math.min(100, f.pctEjec);
+        const barCls = f.desvioHa > f.planHa * 0.10 ? 'is-bad' : f.desvioHa > 0 ? 'is-warn' : f.realHa > 0 ? 'is-ok' : 'is-pend';
+        const dTxt = f.realHa === 0 ? '<span style="opacity:.45">pend.</span>'
+          : `<span class="${f.desvioHa > 0 ? 'ec-neg' : 'ec-pos'}">${f.desvioHa > 0 ? '+' : ''}${f.desvioHa.toFixed(0)}</span>`;
+        return `<tr>
+          <td>
+            <div style="font-weight:600">${f.label}</div>
+            <div class="ec-rbar-track"><div class="ec-rbar-fill ${barCls}" style="width:${barPct}%"></div></div>
+          </td>
+          <td class="mn">${f.planHa.toFixed(0)}</td>
+          <td class="mn" style="font-weight:700;color:${f.realHa > 0 ? '#F5F0E6' : 'rgba(237,224,196,.4)'}">${f.realHa.toFixed(0)}</td>
+          <td class="mn">${f.proyCierreHa.toFixed(0)}</td>
+          <td class="mn">${dTxt}</td>
+        </tr>`;
+      }).join('') +
+      `<tr class="tot">
+        <td><strong>TOTAL COSTOS DIRECTOS + TIERRA</strong></td>
+        <td class="mn"><strong>${r.costoSinComPlan}</strong></td>
+        <td class="mn"><strong>${r.gastadoHoyHa}</strong></td>
+        <td class="mn"><strong>${r.costoSinComProy}</strong></td>
+        <td class="mn"><strong class="${r.efectoCostos >= 0 ? 'ec-pos' : 'ec-neg'}">${(r.costoSinComProy - r.costoSinComPlan) > 0 ? '+' : ''}${r.costoSinComProy - r.costoSinComPlan}</strong></td>
+      </tr>`;
+    }
+
+    // 5. Auto-sugeridos del lote
+    const sugCard = $('ec-real-sug-card');
+    const sugEl = $('ec-real-sugerencias');
+    if (sugEl && sugCard) {
+      if (!_ecSugCache.length) {
+        sugEl.innerHTML = '<div style="font-size:.76rem;color:rgba(237,224,196,.58)">✅ Sin gastos pendientes de importar desde Siembra, Nutrición, Pulverización o Cosecha.</div>';
+      } else {
+        sugEl.innerHTML = _ecSugCache.map((s, idx) =>
+          `<div class="ec-sug-row">
+            <div>
+              <strong>${_ecEsc(s.desc)}</strong>
+              <small>${s.fecha} · Est. USD ${s.montoHa}/ha</small>
+            </div>
+            <button type="button" class="ec-sug-btn" onclick="window.ecImputarSugerido&&window.ecImputarSugerido(${idx})">+ Imputar</button>
+          </div>`
+        ).join('');
+      }
+    }
+
+    // 6. Libro de gastos cargados
+    const ledEl = $('ec-real-ledger');
+    if ($('ec-real-ledger-tot')) {
+      $('ec-real-ledger-tot').textContent = `USD ${r.gastadoHoyHa}/ha · Total USD ${Math.round(r.gastadoHoyHa * r.sup).toLocaleString('es-AR')}`;
+    }
+    if (ledEl) {
+      if (!r.gastos.length) {
+        ledEl.innerHTML = '<div style="font-size:.76rem;color:rgba(237,224,196,.52);padding:.6rem 0">Todavía no imputaste gastos reales en este lote. Usá los sugeridos arriba o cargá tu primer comprobante.</div>';
+      } else {
+        const lblMap = {};
+        EC_RUBROS_DEF.forEach(x => { lblMap[x.key] = x.label; });
+        ledEl.innerHTML = r.gastos.map(g => {
+          const usdHa = g.modo === 'total' ? (Number(g.monto) || 0) / r.sup : (Number(g.monto) || 0);
+          const usdTot = usdHa * r.sup;
+          return `<div class="ec-led-item">
+            <div class="ec-led-main">
+              <div class="ec-led-ttl">${_ecEsc(g.desc || lblMap[g.rubro] || g.rubro)}</div>
+              <div class="ec-led-meta">${_ecEsc(lblMap[g.rubro] || g.rubro)} · ${_ecEsc(g.fecha || '')}</div>
+            </div>
+            <div class="ec-led-amt">
+              <strong>USD ${usdHa.toFixed(1)}/ha</strong>
+              <small>USD ${Math.round(usdTot).toLocaleString('es-AR')} tot.</small>
+            </div>
+            <button type="button" class="ec-led-del" onclick="window.ecEliminarGastoReal&&window.ecEliminarGastoReal('${_ecEsc(g.id)}')" title="Eliminar gasto">✕</button>
+          </div>`;
+        }).join('');
+      }
+    }
+  }
+  window.ecRenderReal = ecRenderReal;
+
+  function ecAgregarGastoReal(customItem) {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote) return false;
+    const cult = (_ecLastReal && _ecLastReal.cult) || (_ecLastResult && _ecLastResult.cult) || (lote.data && lote.data.cultivo) || 'Soja';
+    let item;
+    if (customItem) {
+      item = Object.assign({
+        id: 'gr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        cultivo: cult,
+        modo: 'ha',
+        fecha: new Date().toISOString().slice(0, 10)
+      }, customItem);
+    } else {
+      const rubro = ($('ec-gasto-rubro') && $('ec-gasto-rubro').value) || 'otros';
+      const desc = ($('ec-gasto-desc') && $('ec-gasto-desc').value.trim()) || '';
+      const monto = parseFloat($('ec-gasto-monto') && $('ec-gasto-monto').value);
+      const modo = ($('ec-gasto-modo') && $('ec-gasto-modo').value) || 'ha';
+      const fecha = ($('ec-gasto-fecha') && $('ec-gasto-fecha').value) || new Date().toISOString().slice(0, 10);
+      if (!isFinite(monto) || monto <= 0) {
+        if (typeof window.amToast === 'function') window.amToast('Ingresá un monto mayor a 0 USD.', 'warn');
+        return false;
+      }
+      item = {
+        id: 'gr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        cultivo: cult,
+        rubro,
+        desc: desc || ('Gasto ' + rubro),
+        monto,
+        modo,
+        fecha
+      };
+      if ($('ec-gasto-desc')) $('ec-gasto-desc').value = '';
+      if ($('ec-gasto-monto')) $('ec-gasto-monto').value = '';
+    }
+
+    lote.data = lote.data || {};
+    lote.data.gastosReales = Array.isArray(lote.data.gastosReales) ? lote.data.gastosReales : [];
+    lote.data.gastosReales.unshift(item);
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    if (typeof window.amBitacoraAgregar === 'function') {
+      window.amBitacoraAgregar({
+        tipo: 'economia',
+        titulo: 'Gasto real · ' + item.rubro,
+        nota: item.desc + ' — USD ' + item.monto + (item.modo === 'total' ? ' total lote' : '/ha')
+      });
+    }
+    ecRenderReal(false);
+    if (typeof window.amToast === 'function') window.amToast('🧾 Gasto real imputado y guardado en el lote', 'ok');
+    return true;
+  }
+  window.ecAgregarGastoReal = ecAgregarGastoReal;
+
+  function ecImputarSugerido(idx) {
+    const s = _ecSugCache[idx];
+    if (!s) return;
+    ecAgregarGastoReal({
+      autoKey: s.autoKey,
+      rubro: s.rubro,
+      desc: s.desc,
+      monto: s.montoHa,
+      modo: 'ha',
+      fecha: s.fecha
+    });
+  }
+  window.ecImputarSugerido = ecImputarSugerido;
+
+  function ecEliminarGastoReal(id) {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    if (!lote || !lote.data || !Array.isArray(lote.data.gastosReales)) return;
+    lote.data.gastosReales = lote.data.gastosReales.filter(g => String(g && g.id) !== String(id));
+    if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
+    ecRenderReal(false);
+  }
+  window.ecEliminarGastoReal = ecEliminarGastoReal;
+
+  function ecCompartirRealWA() {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const r = _ecLastReal || (lote && ecCalcularMargenReal(lote));
+    if (!r) return;
+    const sgn = r.deltaMargenHa >= 0 ? '+' : '';
+    const txt = [
+      `📊 *AgroMotor — Margen Bruto Real vs Presupuesto*`,
+      `📍 Lote: *${(lote && lote.nombre) || 'Lote'}* · ${r.cult} (${r.sup} ha)`,
+      `🌾 Rinde: ${r.rindePlan.toFixed(2)} plan → *${r.rindeReal.toFixed(2)} t/ha* (${r.fuenteRinde})`,
+      `💰 Precio: USD ${r.precioPlan}/t plan → *USD ${r.precioReal}/t* vigente`,
+      `📌 Margen Plan: USD ${r.margenPlanHa}/ha | *Real / Cierre: USD ${r.margenRealHa}/ha*`,
+      `⚖️ Desvío neto: *${sgn}USD ${r.deltaMargenHa}/ha* (${sgn}USD ${r.deltaTotal.toLocaleString('es-AR')} total)`,
+      `🔎 Causas: Rinde ${r.efectoRinde >= 0 ? '+' : ''}USD ${r.efectoRinde} · Precio ${r.efectoPrecio >= 0 ? '+' : ''}USD ${r.efectoPrecio} · Costos ${r.efectoCostos >= 0 ? '+' : ''}USD ${r.efectoCostos}/ha`,
+      `🧾 Ejecutado al día: *${r.pctEjecTotal}%* (USD ${r.gastadoHoyHa}/ha)`
+    ].join('\n');
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  }
+  window.ecCompartirRealWA = ecCompartirRealWA;
+
+  function ecExportarPDFReal() {
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const r = _ecLastReal || (lote && ecCalcularMargenReal(lote));
+    if (!r) return;
+    const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+    if (!jsPDFCtor) {
+      if (typeof window.amToast === 'function') window.amToast('Cargando motor PDF — probá en 2 segundos', 'warn');
+      return;
+    }
+    const clean = s => String(s == null ? '' : s).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, '').replace(/[·•]/g, '-').replace(/—|–/g, '-').trim();
+    const doc = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    doc.setFillColor(12, 26, 17);
+    doc.rect(0, 0, 210, 30, 'F');
+    doc.setTextColor(245, 240, 230);
+    doc.setFontSize(15);
+    doc.text('AgroMotor - Control de Gestion (Plan vs Real)', 14, 13);
+    doc.setFontSize(9.5);
+    doc.setTextColor(180, 224, 192);
+    doc.text(clean('Lote: ' + ((lote && lote.nombre) || 'Lote') + ' | Cultivo: ' + r.cult + ' | ' + r.sup + ' ha | ' + new Date().toISOString().slice(0, 10)), 14, 22);
+
+    let y = 40;
+    doc.setTextColor(25, 35, 28);
+    doc.setFontSize(11);
+    doc.text('1. Resumen Plan vs Real (USD/ha)', 14, y); y += 7;
+    doc.setFontSize(9.5);
+    [
+      'Rinde Plan: ' + r.rindePlan.toFixed(2) + ' t/ha  |  Rinde Actual: ' + r.rindeReal.toFixed(2) + ' t/ha (' + r.fuenteRinde + ')',
+      'Precio Plan: USD ' + r.precioPlan + '/t  |  Precio Vigente: USD ' + r.precioReal + '/t',
+      'Margen Presupuestado: USD ' + r.margenPlanHa + '/ha (Total USD ' + r.margenPlanTotal.toLocaleString('es-AR') + ')',
+      'Margen Real / Proy. Cierre: USD ' + r.margenRealHa + '/ha (Total USD ' + r.margenRealTotal.toLocaleString('es-AR') + ')',
+      'Desvio Neto: ' + (r.deltaMargenHa >= 0 ? '+' : '') + 'USD ' + r.deltaMargenHa + '/ha (' + (r.deltaTotal >= 0 ? '+' : '') + 'USD ' + r.deltaTotal.toLocaleString('es-AR') + ')',
+      'Descomposicion -> Rinde: ' + (r.efectoRinde >= 0 ? '+' : '') + 'USD ' + r.efectoRinde + ' | Precio: ' + (r.efectoPrecio >= 0 ? '+' : '') + 'USD ' + r.efectoPrecio + ' | Costos: ' + (r.efectoCostos >= 0 ? '+' : '') + 'USD ' + r.efectoCostos,
+      'Avance de inversion ejecutada: ' + r.pctEjecTotal + '% (USD ' + r.gastadoHoyHa + '/ha de USD ' + r.costoSinComPlan + '/ha)'
+    ].forEach(l => { doc.text(clean(l), 14, y); y += 6; });
+
+    y += 4;
+    doc.setFontSize(11);
+    doc.text('2. Detalle por Rubro (USD/ha)', 14, y); y += 7;
+    doc.setFontSize(9);
+    r.filasRubro.forEach(f => {
+      doc.text(clean(f.label), 14, y);
+      doc.text('Plan: ' + f.planHa.toFixed(0), 82, y);
+      doc.text('Ejec: ' + f.realHa.toFixed(0), 114, y);
+      doc.text('Cierre: ' + f.proyCierreHa.toFixed(0), 144, y);
+      doc.text('Delta: ' + (f.desvioHa > 0 ? '+' : '') + f.desvioHa.toFixed(0), 174, y);
+      y += 5.5;
+    });
+
+    doc.setFontSize(8.5);
+    doc.setTextColor(110, 120, 112);
+    doc.text('AgroMotor (agromotor.com.ar) - Control de Gestion Agronomico Plan vs Real.', 14, 286);
+    doc.save('margen_real_' + clean((lote && lote.nombre) || 'lote').replace(/\s+/g, '_') + '_' + r.cult + '.pdf');
+    if (typeof window.amToast === 'function') window.amToast('📄 PDF Plan vs Real descargado', 'ok');
+  }
+  window.ecExportarPDFReal = ecExportarPDFReal;
 
   // Sincronización con Store Global
   if (typeof AM !== 'undefined' && AM.store) {

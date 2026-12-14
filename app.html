@@ -955,10 +955,10 @@
 <div id="mod-economia" class="module-panel">
   <div class="ec-header-top">
     <div>
-      <div class="module-title">Economía de <em>Campaña</em>
+      <div class="module-title" id="ec-main-title">Economía de <em>Campaña</em>
         <span id="mod-lote-badge-economia" class="am-lote-badge" style="display:none"></span>
       </div>
-      <div class="module-subtitle">Margen bruto y neto · Precio en tranquera · Flete CATAC al puerto · Alquiler de indiferencia · Matriz de sensibilidad 5×5</div>
+      <div class="module-subtitle" id="ec-main-subtitle">Margen bruto y neto · Precio en tranquera · Flete CATAC al puerto · Alquiler de indiferencia · Control Plan vs Real</div>
     </div>
     <div class="ec-header-btns">
       <button type="button" class="dc-btn-ghost" onclick="ecActualizarDolar()">💱 Actualizar dólar</button>
@@ -967,7 +967,132 @@
     </div>
   </div>
 
-  <div class="ec-main-grid">
+  <!-- SELECTOR DE MODO: PRESUPUESTO VS MARGEN BRUTO REAL -->
+  <div class="ec-mode-tabs" role="tablist">
+    <button type="button" class="ec-mode-tab is-active" id="ec-tab-presupuesto" onclick="window.ecSetModo&&window.ecSetModo('presupuesto')">
+      📐 Presupuesto de Campaña
+    </button>
+    <button type="button" class="ec-mode-tab" id="ec-tab-real" onclick="window.ecSetModo&&window.ecSetModo('real')">
+      📊 Margen Real vs Presupuesto <span id="ec-tab-real-badge" class="ec-mode-badge">En vivo</span>
+    </button>
+  </div>
+
+  <!-- VISTA 2: MARGEN BRUTO REAL (CONTROL DE GESTIÓN PLAN VS REAL) -->
+  <div id="ec-view-real" class="ec-view-real hidden">
+    <div id="ec-real-banner" class="ec-real-banner"></div>
+
+    <!-- Controles vivos de Rinde y Precio actual -->
+    <div class="card ec-real-livebar">
+      <div class="ec-real-livebar-grid">
+        <div class="fg" style="margin:0">
+          <label>Rinde real / proyectado actual (t/ha) <span id="ec-real-rinde-badge" class="ec-src-badge">Vivo</span></label>
+          <input type="number" inputmode="decimal" id="ec-real-rinde" step="0.1" min="0.2" max="22" oninput="window.ecRenderReal&&window.ecRenderReal(true)">
+        </div>
+        <div class="fg" style="margin:0">
+          <label>Precio vigente hoy (USD/t Rosario)</label>
+          <input type="number" inputmode="decimal" id="ec-real-precio" step="1" min="50" max="1200" oninput="window.ecRenderReal&&window.ecRenderReal(true)">
+        </div>
+        <div class="ec-real-livebar-actions">
+          <button type="button" class="dc-btn-ghost" onclick="window.ecResetRealLive&&window.ecResetRealLive()" title="Volver a valores automáticos del lote">↺ Auto lote</button>
+          <button type="button" class="dc-btn-ghost" onclick="window.ecExportarPDFReal&&window.ecExportarPDFReal()">📄 PDF Plan vs Real</button>
+          <button type="button" class="dc-btn-wa" onclick="window.ecCompartirRealWA&&window.ecCompartirRealWA()">📲 WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 KPIs de Control de Gestión -->
+    <div id="ec-real-kpis" class="ec-real-kpi4"></div>
+
+    <!-- Descomposición del Desvío (Efecto Rinde / Precio / Costos) -->
+    <div class="card" style="margin-top:.9rem">
+      <div class="card-title">🔎 Descomposición del Desvío (¿Dónde se ganó o perdió margen?)</div>
+      <div id="ec-real-waterfall"></div>
+    </div>
+
+    <!-- Tabla rubro por rubro + Libro de gastos ejecutados -->
+    <div class="ec-real-grid">
+      <div class="card">
+        <div class="card-title">📋 Presupuesto vs Ejecutado por Rubro (USD/ha)</div>
+        <div style="font-size:.72rem;color:rgba(237,224,196,.62);margin-bottom:.75rem">
+          Los rubros aún sin ejecutar mantienen su monto presupuestado en la proyección al cierre para no inflar falsamente el margen.
+        </div>
+        <div style="overflow-x:auto">
+          <table class="dt ec-real-tbl">
+            <thead>
+              <tr>
+                <th>Rubro</th>
+                <th class="mn">Plan</th>
+                <th class="mn">Ejecutado</th>
+                <th class="mn">Proy. Cierre</th>
+                <th class="mn">Δ Desvío</th>
+              </tr>
+            </thead>
+            <tbody id="ec-real-rubros-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <!-- Auto-detección de labores/costos del lote -->
+        <div class="card" id="ec-real-sug-card">
+          <div class="card-title">⚡ Detectados en el Lote (Imputación en 1 clic)</div>
+          <div id="ec-real-sugerencias"></div>
+        </div>
+
+        <!-- Carga rápida de gasto real -->
+        <div class="card" style="margin-top:.9rem">
+          <div class="card-title">🧾 Registrar Gasto Real Ejecutado</div>
+          <div class="grid-2">
+            <div class="fg">
+              <label>Rubro</label>
+              <select id="ec-gasto-rubro">
+                <option value="semilla">🌱 Semilla</option>
+                <option value="fertil">🧪 Fertilizantes</option>
+                <option value="agroquim">🧴 Fitosanitarios</option>
+                <option value="siembra">🚜 Siembra (labor)</option>
+                <option value="pulv">💧 Pulverizaciones</option>
+                <option value="cosecha">🌾 Cosecha (labor)</option>
+                <option value="arriendo">🏞️ Arrendamiento</option>
+                <option value="otros">🛡️ Seguro / Otros</option>
+              </select>
+            </div>
+            <div class="fg">
+              <label>Fecha</label>
+              <input type="date" id="ec-gasto-fecha">
+            </div>
+          </div>
+          <div class="fg">
+            <label>Descripción / Comprobante</label>
+            <input type="text" id="ec-gasto-desc" placeholder="Ej: Aplicación cogollero + coadyuvante · Remito #412">
+          </div>
+          <div class="grid-2">
+            <div class="fg">
+              <label>Monto en USD</label>
+              <input type="number" inputmode="decimal" id="ec-gasto-monto" min="0" step="0.5" placeholder="Ej: 45">
+            </div>
+            <div class="fg">
+              <label>Base del monto</label>
+              <select id="ec-gasto-modo">
+                <option value="ha">USD / hectárea</option>
+                <option value="total">USD total del lote</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-p" style="width:100%" onclick="window.ecAgregarGastoReal&&window.ecAgregarGastoReal()">➕ Imputar gasto real al lote</button>
+
+          <div class="divider"></div>
+          <div class="sl" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Libro de gastos cargados</span>
+            <span id="ec-real-ledger-tot" style="color:#F7D888;font-family:'DM Mono',monospace;font-size:.75rem"></span>
+          </div>
+          <div id="ec-real-ledger" class="ec-real-ledger"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA 1: PRESUPUESTO DE CAMPAÑA -->
+  <div id="ec-view-presupuesto" class="ec-main-grid">
     <!-- COLUMNA IZQUIERDA: INPUTS HEREDADOS Y EDITABLES -->
     <div class="ec-col-inputs">
 
@@ -5817,7 +5942,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=282"></script>
+<script src="js/config.js?v=283"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
