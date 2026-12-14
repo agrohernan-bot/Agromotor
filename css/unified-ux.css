@@ -9604,3 +9604,482 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   #mod-huella-carbono .hc-bar-row { grid-template-columns: 1fr auto; }
   #mod-huella-carbono .hc-bar-track { grid-column: 1 / -1; }
 }
+
+
+/* ════════════════════════════════════════════════════════
+   Bitácora de Campo y Labores v2 (v287) — Dark Executive
+   ════════════════════════════════════════════════════════ */
+#mod-bitacora .bt-v2-shell {
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+}
+#mod-bitacora .bt-v2-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .85rem;
+  flex-wrap: wrap;
+  margin-bottom: .9rem;
+}
+#mod-bitacora .bt-hdr-actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+#mod-bitacora .bt-v2-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, .88fr) minmax(420px, 1.12fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Override legacy card & form controls */
+#mod-bitacora .card {
+  background: linear-gradient(155deg, rgba(13, 28, 19, .95), rgba(8, 19, 13, .97)) !important;
+  border: 1px solid rgba(109, 191, 130, .22) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28) !important;
+  color: #F5F0E6 !important;
+  padding: 1.1rem 1.2rem !important;
+  margin-bottom: .9rem;
+}
+#mod-bitacora .card-title {
+  color: #F5F0E6 !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+#mod-bitacora .fg label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(237, 224, 196, .78) !important;
+}
+#mod-bitacora .bt-char-hint {
+  font-weight: 500;
+  font-size: .66rem;
+  text-transform: none;
+  color: rgba(237, 224, 196, .52);
+}
+#mod-bitacora input[type="date"],
+#mod-bitacora input[type="search"],
+#mod-bitacora input[type="text"],
+#mod-bitacora select,
+#mod-bitacora textarea {
+  background: rgba(6, 15, 10, .78) !important;
+  border: 1px solid rgba(109, 191, 130, .28) !important;
+  color: #F5F0E6 !important;
+  color-scheme: dark;
+}
+#mod-bitacora select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23EDE0C4' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+}
+#mod-bitacora select option { background: #0B1911; color: #F5F0E6; }
+#mod-bitacora input:focus,
+#mod-bitacora select:focus,
+#mod-bitacora textarea:focus {
+  border-color: #6DBF82 !important;
+  box-shadow: 0 0 0 3px rgba(109, 191, 130, .18) !important;
+}
+
+/* Switch Actividad / Recorrida */
+#mod-bitacora .bt-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .4rem;
+  padding: .3rem;
+  border-radius: 11px;
+  background: rgba(5, 13, 8, .75);
+  border: 1px solid rgba(109, 191, 130, .18);
+  margin-bottom: .85rem;
+}
+#mod-bitacora .bt-mode-btn {
+  padding: .55rem .7rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(237, 224, 196, .68);
+  font-size: .79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+#mod-bitacora .bt-mode-btn.is-active {
+  background: rgba(109, 191, 130, .2);
+  border-color: rgba(109, 191, 130, .48);
+  color: #F5F0E6;
+}
+
+/* Contexto auto-capturado */
+#mod-bitacora .bt-auto-strip {
+  padding: .62rem .75rem;
+  border-radius: 10px;
+  background: rgba(109, 191, 130, .08);
+  border: 1px solid rgba(109, 191, 130, .22);
+  margin-bottom: .85rem;
+}
+#mod-bitacora .bt-auto-lbl {
+  font-size: .64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: rgba(237, 224, 196, .58);
+  margin-bottom: .38rem;
+}
+#mod-bitacora .bt-auto-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .32rem;
+}
+#mod-bitacora .bt-ctx-pill {
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  font-size: .69rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(237, 224, 196, .14);
+  color: #EDE0C4;
+}
+#mod-bitacora .bt-ctx-pill.is-gold { background: rgba(232, 184, 75, .15); border-color: rgba(232, 184, 75, .36); color: #F7D888; }
+#mod-bitacora .bt-ctx-pill.is-green { background: rgba(42, 122, 74, .24); border-color: rgba(109, 191, 130, .4); color: #A6F2BF; }
+#mod-bitacora .bt-ctx-pill.is-bad { background: rgba(212, 82, 42, .2); border-color: rgba(212, 82, 42, .42); color: #F6A68E; }
+
+#mod-bitacora .bt-form-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .65rem .75rem;
+  align-items: end;
+}
+#mod-bitacora .bt-attach-row {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-bottom: .75rem;
+}
+#mod-bitacora .bt-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .42rem .75rem;
+  border-radius: 9px;
+  border: 1px solid rgba(237, 224, 196, .22);
+  background: rgba(255, 255, 255, .05);
+  color: #EDE0C4;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mod-bitacora .bt-attach-btn:hover { background: rgba(255, 255, 255, .11); }
+#mod-bitacora .bt-attach-btn.is-ok {
+  background: rgba(42, 122, 74, .24);
+  border-color: #6DBF82;
+  color: #A6F2BF;
+}
+#mod-bitacora .bt-foto-prev {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .75rem;
+  padding: .45rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(109, 191, 130, .24);
+}
+#mod-bitacora .bt-foto-prev img {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+#mod-bitacora .bt-foto-prev button {
+  background: transparent;
+  border: 1px solid rgba(212, 82, 42, .45);
+  color: #F29D72;
+  border-radius: 7px;
+  padding: .28rem .58rem;
+  font-size: .71rem;
+  cursor: pointer;
+}
+#mod-bitacora .bt-btn-submit {
+  width: 100%;
+  padding: .7rem 1.1rem;
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+/* KPIs 4 */
+#mod-bitacora .bt-kpi4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+  margin-bottom: .9rem;
+}
+#mod-bitacora .bt-kpi {
+  background: linear-gradient(150deg, rgba(12, 27, 18, .94), rgba(7, 17, 11, .97));
+  border: 1px solid rgba(109, 191, 130, .22);
+  border-radius: 12px;
+  padding: .7rem .85rem;
+}
+#mod-bitacora .bt-kpi.is-warn { border-color: rgba(232, 184, 75, .45); }
+#mod-bitacora .bt-kpi.is-ok { border-color: rgba(109, 191, 130, .42); }
+#mod-bitacora .bt-kpi span {
+  display: block;
+  font-size: .62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: rgba(237, 224, 196, .62);
+}
+#mod-bitacora .bt-kpi strong {
+  display: block;
+  font-family: 'DM Mono', monospace;
+  font-size: 1.3rem;
+  color: #F5F0E6;
+  margin-top: .15rem;
+}
+#mod-bitacora .bt-kpi.is-warn strong { color: #F7D888; }
+#mod-bitacora .bt-kpi.is-ok strong { color: #7FE09E; }
+
+/* OTs del Lote */
+#mod-bitacora .bt-ot-count {
+  font-size: .7rem;
+  font-weight: 700;
+  padding: .16rem .55rem;
+  border-radius: 999px;
+  background: rgba(232, 184, 75, .16);
+  color: #F7D888;
+}
+#mod-bitacora .bt-ot-list { display: flex; flex-direction: column; gap: .5rem; }
+#mod-bitacora .bt-ot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .62rem .75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(232, 184, 75, .32);
+}
+#mod-bitacora .bt-ot-item.is-done {
+  border-color: rgba(109, 191, 130, .24);
+  opacity: .78;
+}
+#mod-bitacora .bt-ot-top {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  font-size: .79rem;
+  color: #F5F0E6;
+}
+#mod-bitacora .bt-ot-badge {
+  font-size: .65rem;
+  font-weight: 700;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  background: rgba(232, 184, 75, .18);
+  color: #F7D888;
+}
+#mod-bitacora .bt-ot-item.is-done .bt-ot-badge {
+  background: rgba(42, 122, 74, .28);
+  color: #9CF2B7;
+}
+#mod-bitacora .bt-ot-desc { font-size: .74rem; color: rgba(237, 224, 196, .78); margin-top: .16rem; }
+#mod-bitacora .bt-ot-meta { font-size: .66rem; color: rgba(237, 224, 196, .52); margin-top: .12rem; }
+#mod-bitacora .bt-ot-btn {
+  padding: .38rem .72rem;
+  border-radius: 8px;
+  border: 1px solid #6DBF82;
+  background: rgba(42, 122, 74, .32);
+  color: #C2F7D3;
+  font-size: .73rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#mod-bitacora .bt-ot-btn:hover { background: rgba(42, 122, 74, .55); }
+
+/* Filtros & Timeline */
+#mod-bitacora .bt-scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+  margin-bottom: .65rem;
+}
+#mod-bitacora .bt-scope-btns { display: flex; gap: .38rem; flex-wrap: wrap; }
+#mod-bitacora .bt-scope-btn {
+  padding: .35rem .72rem;
+  border-radius: 8px;
+  border: 1px solid rgba(237, 224, 196, .2);
+  background: rgba(255, 255, 255, .04);
+  color: rgba(237, 224, 196, .76);
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mod-bitacora .bt-scope-btn.is-active {
+  background: rgba(109, 191, 130, .22);
+  border-color: #6DBF82;
+  color: #F5F0E6;
+}
+#mod-bitacora .bt-search-inp {
+  flex: 1 1 200px;
+  max-width: 280px;
+  padding: .4rem .72rem !important;
+  font-size: .76rem !important;
+  border-radius: 8px !important;
+}
+#mod-bitacora .bt-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .36rem;
+  padding-bottom: .75rem;
+  margin-bottom: .75rem;
+  border-bottom: 1px solid rgba(237, 224, 196, .1);
+}
+#mod-bitacora .bt-cat-chip {
+  padding: .26rem .62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 224, 196, .16);
+  background: rgba(255, 255, 255, .04);
+  color: rgba(237, 224, 196, .74);
+  font-size: .71rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#mod-bitacora .bt-cat-chip.is-active {
+  background: rgba(232, 184, 75, .2);
+  border-color: rgba(232, 184, 75, .52);
+  color: #FFF4D2;
+}
+#mod-bitacora .bt-count-lbl {
+  margin-left: auto;
+  font-size: .7rem;
+  font-family: 'DM Mono', monospace;
+  color: rgba(237, 224, 196, .54);
+}
+
+#mod-bitacora .bt-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+#mod-bitacora .bt-fecha-sep {
+  font-size: .67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: #F5C469;
+  padding: .4rem 0 .2rem;
+  border-bottom: 1px solid rgba(232, 184, 75, .18);
+}
+#mod-bitacora .bt-entry {
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(237, 224, 196, .12);
+  border-left: 3px solid #6DBF82;
+  border-radius: 11px;
+  padding: .75rem .9rem;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+#mod-bitacora .bt-entry.cat-sanidad { border-left-color: #E07052; }
+#mod-bitacora .bt-entry.cat-economia { border-left-color: #E8B84B; }
+#mod-bitacora .bt-entry.cat-satelital { border-left-color: #63B3ED; }
+#mod-bitacora .bt-entry-hdr {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+}
+#mod-bitacora .bt-entry-ico { font-size: 1.25rem; line-height: 1.1; }
+#mod-bitacora .bt-entry-title-wrap { flex: 1; min-width: 0; }
+#mod-bitacora .bt-entry-title { font-size: .86rem; font-weight: 700; color: #F5F0E6; }
+#mod-bitacora .bt-entry-sub { font-size: .7rem; color: rgba(237, 224, 196, .58); margin-top: .1rem; }
+#mod-bitacora .bt-gps-link {
+  color: #8EC5FC !important;
+  text-decoration: none;
+  margin-left: .4rem;
+  font-family: 'DM Mono', monospace;
+}
+#mod-bitacora .bt-gps-link:hover { text-decoration: underline; }
+#mod-bitacora .bt-del-btn {
+  background: transparent;
+  border: 1px solid rgba(237, 224, 196, .14);
+  color: rgba(237, 224, 196, .48);
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: .72rem;
+}
+#mod-bitacora .bt-del-btn:hover { border-color: #E07052; color: #F6A68E; }
+#mod-bitacora .bt-entry-meta {
+  font-size: .7rem;
+  color: rgba(237, 224, 196, .66);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .45rem;
+}
+#mod-bitacora .bt-entry-nota {
+  font-size: .8rem;
+  color: rgba(245, 240, 230, .9);
+  background: rgba(6, 15, 10, .6);
+  border-radius: 8px;
+  padding: .5rem .7rem;
+  line-height: 1.48;
+}
+#mod-bitacora .bt-entry-foto img {
+  max-width: 240px;
+  max-height: 150px;
+  border-radius: 8px;
+  border: 1px solid rgba(109, 191, 130, .3);
+  cursor: pointer;
+}
+#mod-bitacora .bt-snap-box {
+  background: rgba(42, 122, 74, .14);
+  border: 1px solid rgba(109, 191, 130, .28);
+  border-radius: 8px;
+  padding: .55rem .68rem;
+}
+#mod-bitacora .bt-snap-ttl {
+  font-size: .66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #9CF2B7;
+  margin-bottom: .35rem;
+}
+#mod-bitacora .bt-snap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .38rem;
+}
+#mod-bitacora .bt-snap-grid > div {
+  background: rgba(6, 15, 10, .55);
+  border-radius: 6px;
+  padding: .34rem .48rem;
+}
+#mod-bitacora .bt-snap-grid span { display: block; font-size: .6rem; color: rgba(237, 224, 196, .56); text-transform: uppercase; }
+#mod-bitacora .bt-snap-grid strong { font-size: .76rem; color: #F5F0E6; }
+#mod-bitacora .bt-empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: rgba(237, 224, 196, .62);
+}
+#mod-bitacora .bt-empty strong { display: block; color: #F5F0E6; font-size: .92rem; margin-bottom: .25rem; }
+#mod-bitacora .bt-empty span { font-size: .78rem; }
+
+@media (max-width: 980px) {
+  #mod-bitacora .bt-v2-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  #mod-bitacora .bt-kpi4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mod-bitacora .bt-form-grid2 { grid-template-columns: 1fr; }
+}

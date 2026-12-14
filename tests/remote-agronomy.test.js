@@ -3200,3 +3200,61 @@ test('Huella de Carbono v2 (v285): herencia real de Nutricion/Rinde/Flete, IPCC 
   assert.equal(resUrea.aptoIscc, true, 'Maiz eficiente en SD debe resultar apto ISCC/2BSvs');
   assert.ok(resUrea.bonoLoteUSD > 0 && resUrea.secuestroLoteT > 0, 'Debe calcular secuestro total del lote y potencial de bonos');
 });
+
+
+test('Bitacora de Campo v2 (v287): clasificacion inteligente sin caer en Otro, preserva titulo, fusiona nube y confirma OTs', () => {
+  const ls = makeStorage();
+  let guardados = 0;
+  const lote = {
+    id: 'el-coco',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 48 },
+    data: {
+      cultivo: 'Maíz',
+      bitacora: [
+        { id: 'cloud-1', fecha: '2026-12-09', hora: '10:15', tipo: 'otro', nota: 'Cultivar elegido (Gruesa): P2089 VYHR' }
+      ],
+      ordenesTrabajo: [
+        { id: 'OT-701', tipo: 'Pulverización', estado: 'enviada', notas: 'Barbecho pre-siembra' }
+      ]
+    }
+  };
+  const btCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    AM_LOTES: [lote],
+    amGetLoteActivo: () => lote,
+    amGuardarLotesEstado: () => { guardados++; },
+    document: {
+      getElementById: () => null,
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    window: null
+  };
+  btCtx.window = btCtx;
+  vm.createContext(btCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/bitacora.js'), 'utf8'), btCtx);
+
+  // Clasificacion inteligente de entradas legacy "otro"
+  const mCult = btCtx.amBitacoraResolverMeta({ tipo: 'otro', nota: 'Cultivar elegido (Gruesa): P2089' });
+  assert.equal(mCult.id, 'cultivar');
+  assert.equal(mCult.label, 'Elección de Cultivar');
+  const mHid = btCtx.amBitacoraResolverMeta({ tipo: 'otro', nota: 'Rendimiento objetivo ajustado desde Balance Hídrico' });
+  assert.equal(mHid.id, 'hidrico');
+  const mCie = btCtx.amBitacoraResolverMeta({ tipo: 'otro', nota: 'Campaña cerrada (Soja · cosecha)' });
+  assert.equal(mCie.id, 'cosecha');
+
+  // Preserva titulo y captura humedad viva _hidricoLive
+  const nueva = btCtx.amBitacoraAgregar({ tipo: 'economia', titulo: 'Gasto real · agroquim', nota: 'Extra cogollero USD 35/ha' });
+  assert.equal(nueva.titulo, 'Gasto real · agroquim');
+  assert.equal(nueva.hidroPct, 48);
+  assert.ok(lote.data.bitacora.some((x) => x.titulo === 'Gasto real · agroquim'));
+
+  // Confirmar OT desde Bitacora actualiza estado y registra confirmacion
+  btCtx.btMarcarOTHecha('OT-701');
+  assert.equal(lote.data.ordenesTrabajo[0].estado, 'confirmada');
+  assert.ok(lote.data.bitacora.some((x) => x.tipo === 'ot' && String(x.titulo).includes('OT-701')));
+  assert.ok(guardados >= 2);
+});
