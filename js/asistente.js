@@ -350,10 +350,16 @@ function iaGuardarEnBitacora(texto) {
   if (typeof window.amBitacoraAgregar === 'function') {
     const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
     const cult = (lote && lote.data && lote.data.cultivo) || '';
+    const limpio = String(texto || '')
+      .replace(/^#{1,4}\s+/gm, '')
+      .replace(/^[-*_]{3,}\s*$/gm, '')
+      .replace(/\*\*/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
     window.amBitacoraAgregar({
       tipo: 'recorrida',
       titulo: 'Diagnóstico Asistente IA' + (cult ? ' · ' + cult : ''),
-      nota: String(texto || '').replace(/\*\*/g, '').slice(0, 520)
+      nota: limpio.slice(0, 520)
     });
     if (typeof window.amToast === 'function') window.amToast('📓 Recomendación IA guardada en Bitácora', 'ok');
   }
@@ -362,7 +368,13 @@ function iaGuardarEnBitacora(texto) {
 function iaCompartirRespuestaWA(texto) {
   const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
   const header = '🤖 *AgroMotor IA — ' + ((lote && lote.nombre) || 'Recomendación técnica') + '*\n\n';
-  const body = String(texto || '').replace(/\*\*/g, '*').slice(0, 1200);
+  const body = String(texto || '')
+    .replace(/^#{1,4}\s+(.*)$/gm, '*$1*')
+    .replace(/^[-*_]{3,}\s*$/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '*$1*')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 1200);
   window.open('https://wa.me/?text=' + encodeURIComponent(header + body), '_blank', 'noopener');
 }
 
@@ -476,27 +488,96 @@ async function iaEnviar() {
 }
 
 // ── HELPERS DE CHAT ───────────────────────────────────
+function iaRenderMarkdown(texto) {
+  // 1. Escapar HTML antes de cualquier transformación (anti-XSS)
+  const escaped = String(texto || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, '<code class="ia-code">$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+  const lines = escaped.split('\n');
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  let pBuf = [];
+
+  const flushP = () => {
+    if (pBuf.length) {
+      out.push('<p>' + pBuf.map(inline).join('<br>') + '</p>');
+      pBuf = [];
+    }
+  };
+  const closeLists = () => {
+    if (inUl) { out.push('</ul>'); inUl = false; }
+    if (inOl) { out.push('</ol>'); inOl = false; }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const tr = raw.trim();
+    if (!tr) {
+      flushP();
+      closeLists();
+      continue;
+    }
+    if (/^([-*_]){3,}$/.test(tr)) {
+      flushP();
+      closeLists();
+      out.push('<hr class="ia-md-hr">');
+      continue;
+    }
+    const h3 = tr.match(/^###\s+(.+)$/);
+    if (h3) {
+      flushP();
+      closeLists();
+      out.push('<h4 class="ia-md-h3">' + inline(h3[1]) + '</h4>');
+      continue;
+    }
+    const h2 = tr.match(/^#{1,2}\s+(.+)$/);
+    if (h2) {
+      flushP();
+      closeLists();
+      out.push('<h3 class="ia-md-h2">' + inline(h2[1]) + '</h3>');
+      continue;
+    }
+    const ul = tr.match(/^[-•*]\s+(.+)$/);
+    if (ul) {
+      flushP();
+      if (inOl) { out.push('</ol>'); inOl = false; }
+      if (!inUl) { out.push('<ul class="ia-md-ul">'); inUl = true; }
+      out.push('<li>' + inline(ul[1]) + '</li>');
+      continue;
+    }
+    const ol = tr.match(/^\d+\.\s+(.+)$/);
+    if (ol) {
+      flushP();
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (!inOl) { out.push('<ol class="ia-md-ol">'); inOl = true; }
+      out.push('<li>' + inline(ol[1]) + '</li>');
+      continue;
+    }
+    closeLists();
+    pBuf.push(raw);
+  }
+  flushP();
+  closeLists();
+  return out.join('') || '<p></p>';
+}
+
 function iaAgregarMensaje(role, texto) {
   const chat = $('ia-chat');
   if (!chat) return;
 
   const isUser = role === 'user';
   const isError = role === 'error';
-
-  // Escapar HTML antes de aplicar markdown para evitar XSS
-  const escaped = texto
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-  // Convertir markdown básico a HTML (sobre texto ya escapado)
-  const html = escaped
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`(.*?)`/g, '<code class="ia-code">$1</code>')
-    .replace(/\n\n/g, '</p><p>')
-    .replace(/\n/g, '<br>');
+  const html = iaRenderMarkdown(texto);
 
   const div = document.createElement('div');
   div.className = 'ia-msg-row' + (isUser ? ' is-user' : isError ? ' is-error' : ' is-ai');
@@ -516,7 +597,7 @@ function iaAgregarMensaje(role, texto) {
     : (!isUser ? `<div class="ia-bubble-meta">AgroMotor IA · ${hora}</div>` : '');
 
   const bubble = `<div class="ia-bubble ${isUser ? 'is-user' : isError ? 'is-error' : 'is-ai'}">
-    <div class="ia-bubble-body"><p>${html}</p></div>
+    <div class="ia-bubble-body">${html}</div>
     ${actionsBar}
   </div>`;
 

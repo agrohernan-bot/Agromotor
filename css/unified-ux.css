@@ -10205,6 +10205,38 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 }
 #mod-asistente .ia-bubble-body p { margin: 0 0 .5rem; }
 #mod-asistente .ia-bubble-body p:last-child { margin-bottom: 0; }
+#mod-asistente .ia-md-h2 {
+  margin: .15rem 0 .45rem;
+  font-size: .96rem;
+  font-weight: 800;
+  color: #F7D888;
+  letter-spacing: -.01em;
+  line-height: 1.3;
+}
+#mod-asistente .ia-md-h3 {
+  margin: .65rem 0 .32rem;
+  font-size: .86rem;
+  font-weight: 700;
+  color: #A6F2BF;
+  line-height: 1.35;
+}
+#mod-asistente .ia-md-hr {
+  border: 0;
+  border-top: 1px solid rgba(232, 184, 75, .22);
+  margin: .55rem 0;
+}
+#mod-asistente .ia-md-ul,
+#mod-asistente .ia-md-ol {
+  margin: .2rem 0 .55rem;
+  padding-left: 1.15rem;
+}
+#mod-asistente .ia-md-ul li,
+#mod-asistente .ia-md-ol li {
+  margin: .2rem 0;
+  line-height: 1.48;
+}
+#mod-asistente .ia-md-ul li::marker { color: #E8B84B; }
+#mod-asistente .ia-md-ol li::marker { color: #8DE0AA; font-weight: 700; }
 #mod-asistente .ia-code {
   background: rgba(255, 255, 255, .09);
   padding: .1em .35em;

@@ -3413,7 +3413,7 @@ test('Asistente IA (v290): iaEnviar ejecuta flujo completo sin ReferenceError (I
         ok: true,
         status: 200,
         json: async () => ({
-          content: [{ text: 'Priorizá monitorear cogollero y ventana de pulverización mañana.' }],
+          content: [{ text: '## Acción urgente\n---\n### 🔴 Prioridad 1\n- Priorizá monitorear cogollero y ventana de pulverización mañana.' }],
           ia_remaining: 29,
           ia_total: 30
         })
@@ -3441,6 +3441,11 @@ test('Asistente IA (v290): iaEnviar ejecuta flujo completo sin ReferenceError (I
   assert.equal(els['ia-counter'].textContent, '29 de 30 consultas disponibles este mes');
   assert.equal(chatChildren.length, 2, 'debe dejar 2 burbujas (usuario + asistente) sin el typing');
   assert.ok(chatChildren[1].innerHTML.includes('Priorizá monitorear cogollero'));
+  assert.ok(chatChildren[1].innerHTML.includes('<h3 class="ia-md-h2">Acción urgente</h3>'));
+  assert.ok(chatChildren[1].innerHTML.includes('<hr class="ia-md-hr">'));
+  assert.ok(chatChildren[1].innerHTML.includes('<h4 class="ia-md-h3">🔴 Prioridad 1</h4>'));
+  assert.ok(chatChildren[1].innerHTML.includes('<ul class="ia-md-ul"><li>'));
+  assert.ok(!chatChildren[1].innerHTML.includes('## Acción'));
 
   // Verificar que un segundo envío también funciona (IA_PENSANDO reseteado a false)
   els['ia-input'].value = 'Segunda consulta de seguimiento';
