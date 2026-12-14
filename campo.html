@@ -48,9 +48,13 @@
     .btn-sec { background: rgba(255,255,255,.1); color: #fff; margin-top: .45rem; }
     label { display: block; font-size: .74rem; font-weight: 700; color: rgba(245,240,230,.8); margin-top: .65rem; }
     select, input, textarea {
-      width: 100%; margin-top: .25rem; padding: .58rem .7rem; border-radius: 9px;
-      border: 1px solid rgba(255,255,255,.2); background: #0C1A11; color: #fff; font-size: .88rem;
+      width: 100%; margin-top: .25rem; padding: .6rem .72rem; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,.22); background: #0C1A11; color: #fff; font-size: 16px;
+      color-scheme: dark;
     }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .45rem; }
+    .bpa-box { margin-top: .75rem; padding: .65rem .75rem; border-radius: 10px; background: rgba(109,191,130,.08); border: 1px solid rgba(109,191,130,.24); }
+    .bpa-ttl { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #8DD8A0; }
     .pill { display: inline-block; padding: .2rem .55rem; border-radius: 99px; font-size: .7rem; font-weight: 800; background: rgba(109,191,130,.18); color: #8DD8A0; }
     .grid .kv:last-child:nth-child(odd) { grid-column: 1 / -1; }
   </style>
@@ -131,7 +135,19 @@
             '<option value="Postergada por clima">🌧️ Postergada por clima (viento/lluvia)</option>' +
             '<option value="Verificación enviada">📸 Verificación / recorrida enviada</option>' +
           '</select></label>' +
-          '<label>Lluvia medida en pluviómetro local (mm — opcional)<input id="cf-lluvia" type="number" step="0.5" min="0" placeholder="Ej: 18"></label>' +
+          '<label>Lluvia medida en pluviómetro local (mm — opcional)<input id="cf-lluvia" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Ej: 18"></label>' +
+          '<div class="bpa-box">' +
+            '<div class="bpa-ttl">🌬️ Condiciones reales al aplicar (BPA / Receta — opcional)</div>' +
+            '<div class="grid" style="margin-top:.35rem">' +
+              '<label style="margin-top:0">Hora inicio<input id="cf-hora-ini" type="time"></label>' +
+              '<label style="margin-top:0">Hora fin<input id="cf-hora-fin" type="time"></label>' +
+            '</div>' +
+            '<div class="grid-3">' +
+              '<label style="margin-top:0">Viento (km/h)<input id="cf-viento" type="number" inputmode="decimal" min="0" max="120" step="1" placeholder="Ej: 9"></label>' +
+              '<label style="margin-top:0">Temp (°C)<input id="cf-temp" type="number" inputmode="decimal" min="-10" max="55" step="0.5" placeholder="Ej: 21"></label>' +
+              '<label style="margin-top:0">HR (%)<input id="cf-hr" type="number" inputmode="decimal" min="5" max="100" step="1" placeholder="Ej: 62"></label>' +
+            '</div>' +
+          '</div>' +
           '<label>Observaciones de campo (viento, suelo, malezas, etc.)<textarea id="cf-nota" rows="3" placeholder="Ej: Aplicado de 06:30 a 10:15 con viento suave del NE."></textarea></label>' +
           '<button type="button" id="cf-gps-btn" class="btn btn-sec">📍 Adjuntar mi ubicación GPS actual</button>' +
           '<button type="button" id="cf-send-btn" class="btn btn-wa" style="margin-top:.65rem">📲 Enviar confirmación al Ingeniero (WhatsApp)</button>' +
@@ -162,13 +178,25 @@
       function buildConfirmMsg() {
         var estado = document.getElementById('cf-estado').value;
         var lluvia = document.getElementById('cf-lluvia').value;
+        var hIni = (document.getElementById('cf-hora-ini') || {}).value || '';
+        var hFin = (document.getElementById('cf-hora-fin') || {}).value || '';
+        var viento = (document.getElementById('cf-viento') || {}).value || '';
+        var temp = (document.getElementById('cf-temp') || {}).value || '';
+        var hr = (document.getElementById('cf-hr') || {}).value || '';
         var nota = document.getElementById('cf-nota').value.trim();
         var totalP = (ot.prods || []).length;
         var cargados = Object.keys(chkState).filter(function (k) { return chkState[k]; }).length;
+        var horario = (hIni || hFin) ? ((hIni || '--') + ' a ' + (hFin || '--') + ' hs') : '';
+        var conds = [];
+        if (viento) conds.push('Viento ' + viento + ' km/h');
+        if (temp) conds.push('T° ' + temp + '°C');
+        if (hr) conds.push('HR ' + hr + '%');
         return [
           '✅ *CONFIRMACIÓN DE CAMPO — ' + ot.id + '*',
           '📍 *Lote:* ' + ot.lote,
           '📌 *Estado:* ' + estado,
+          horario ? ('⏱️ *Horario labor:* ' + horario) : '',
+          conds.length ? ('🌬️ *Condiciones BPA:* ' + conds.join(' · ')) : '',
           (totalP > 0 && cargados > 0) ? ('🧪 *Checklist carga:* ' + cargados + '/' + totalP + ' productos cargados') : '',
           lluvia ? ('🌧️ *Pluviómetro local:* ' + lluvia + ' mm') : '',
           nota ? ('📝 *Nota:* ' + nota) : '',

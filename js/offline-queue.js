@@ -86,20 +86,56 @@
 
   function _actualizarIndicador() {
     var n = _leerCola().length;
+    var offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (typeof document === 'undefined') return;
+
     var badge = document.getElementById('am-offline-pending-badge');
     if (badge) {
       badge.style.display = n > 0 ? 'inline-flex' : 'none';
       badge.textContent = '⏳ ' + n + ' pendiente' + (n === 1 ? '' : 's') + ' de sincronizar';
     }
+
+    var bar = document.getElementById('am-offline-banner');
+    if (!offline && n === 0) {
+      if (bar) bar.style.display = 'none';
+      return;
+    }
+    if (!bar && document.body) {
+      bar = document.createElement('div');
+      bar.id = 'am-offline-banner';
+      bar.className = 'am-offline-banner';
+      document.body.appendChild(bar);
+    }
+    if (bar) {
+      bar.style.display = 'flex';
+      bar.classList.toggle('is-offline', offline);
+      if (offline) {
+        bar.innerHTML =
+          '<span>📡 <strong>Modo sin señal (campo)</strong> · Tus recorridas y datos se guardan localmente' +
+          (n > 0 ? ' (' + n + ' en cola)' : '') + '.</span>';
+      } else {
+        bar.innerHTML =
+          '<span>☁️ <strong>' + n + ' cambio' + (n === 1 ? '' : 's') + ' offline pendiente' + (n === 1 ? '' : 's') + '</strong> de subir a la nube.</span>' +
+          '<button type="button" class="am-offline-sync-btn" onclick="window.amOfflineProcesar&&window.amOfflineProcesar()">🔄 Sincronizar</button>';
+      }
+    }
   }
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('online', function () {
+      _actualizarIndicador();
       setTimeout(function () { procesarCola(); }, 800);
     });
+    window.addEventListener('offline', function () {
+      _actualizarIndicador();
+    });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', _actualizarIndicador);
+    }
   }
 
   window.amOfflineEncolar = encolar;
   window.amOfflineProcesar = procesarCola;
   window.amOfflinePendientes = function () { return _leerCola(); };
+  window.amOfflineActualizarIndicador = _actualizarIndicador;
 })();

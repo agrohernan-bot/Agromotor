@@ -3306,3 +3306,62 @@ test('Asistente IA v2 (v288): inyecta memoria completa v2 (Margen Real, Carbono,
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
   assert.ok(htmlSrc.includes('class="ia-v2-grid"') && !htmlSrc.includes('grid-template-columns:1fr 320px'));
 });
+
+
+test('Fase 2 Clientes v2 (v289): auto-reconstruccion desde lotes en nube, KPIs de margen y carbono en resumen multi-lote', () => {
+  const ls = makeStorage();
+  const loteCli = {
+    id: 'l-cloud',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 46 },
+    data: {
+      clienteId: 'cli-nube-1',
+      clienteNombre: 'Estancia El Roble',
+      cultivo: 'Maíz',
+      superficie: 50,
+      margenRealResumen: { margenRealHa: 540, deltaHa: -30 },
+      huellaCarbono: { brutaTon: 207, aptoIscc: true },
+      malezasLote: [{ nombre: 'Rama negra' }],
+      ordenesTrabajo: [{ id: 'OT-9', estado: 'enviada' }]
+    }
+  };
+  const cCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    AM_LOTES: [loteCli],
+    AM_SESION: { id: 'u-mobile' },
+    amRadarEvaluarLote: () => ({ nivel: 'remoto', motivo: '1 OT pendiente', accion: { label: 'Confirmar' } }),
+    document: { getElementById: () => null },
+    window: null
+  };
+  cCtx.window = cCtx;
+  vm.createContext(cCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/clientes.js'), 'utf8'), cCtx);
+
+  // Sin clientes en localStorage del celular, reconstruye automaticamente desde AM_LOTES
+  const clientes = cCtx.amClientesCargar();
+  assert.equal(clientes.length, 1);
+  assert.equal(clientes[0].nombre, 'Estancia El Roble');
+
+  const res = cCtx.amClienteConstruirResumen('cli-nube-1');
+  assert.equal(res.totalHa, 50);
+  assert.equal(res.margenTotalUsd, 27000, 'Debe consolidar Margen Total USD de la cartera (50 ha x 540)');
+  assert.equal(res.totalOtsPendientes, 1);
+  assert.equal(res.filas[0].huellaTon, 207);
+  assert.equal(res.filas[0].aptoIscc, true);
+  assert.equal(res.filas[0].malezasN, 1);
+});
+
+test('Fase 3 Campo Movil + BPA + Offline-First (v289): campo.html incluye horario y condiciones BPA, offline banner y 16px iOS guard', () => {
+  const campoHtml = fs.readFileSync(path.join(ROOT, 'campo.html'), 'utf8');
+  assert.ok(campoHtml.includes('id="cf-hora-ini"') && campoHtml.includes('id="cf-hora-fin"'), 'campo.html debe incluir hora inicio y fin');
+  assert.ok(campoHtml.includes('id="cf-viento"') && campoHtml.includes('id="cf-temp"') && campoHtml.includes('id="cf-hr"'), 'campo.html debe registrar viento, temperatura y HR para BPA');
+  assert.ok(campoHtml.includes('Condiciones BPA:'), 'Confirmacion WA/offline debe incluir linea de condiciones BPA');
+
+  const offSrc = fs.readFileSync(path.join(ROOT, 'js/offline-queue.js'), 'utf8');
+  assert.ok(offSrc.includes('am-offline-banner') && offSrc.includes('Modo sin señal'));
+
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'css/unified-ux.css'), 'utf8');
+  assert.ok(cssSrc.includes('font-size: 16px !important') && cssSrc.includes('.am-offline-banner'));
+});
