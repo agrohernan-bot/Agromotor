@@ -848,6 +848,15 @@ async function analyzeNdvi(geometry, options = {}) {
       throw Object.assign(new Error(options.includeSpatial ? 'No hay una escena espacial real apta para prescripción' : ('No hay una escena real con bandas ' + indexType.toUpperCase())), { attempts });
     }
   }
+  if (options.preferMultispectral && !options.includeSpatial && indexType === 'ndvi') {
+    try {
+      const result = await analyzeEarthSearch(geometry, 'ndvi');
+      result.intentos = attempts;
+      return result;
+    } catch (error) {
+      attempts.push({ proveedor: 'Earth Search · AWS Open Data', error: error instanceof Error ? error.message : String(error) });
+    }
+  }
   try {
     const result = await analyzeAgromonitoring(geometry);
     result.intentos = attempts;
@@ -886,7 +895,11 @@ module.exports = async function handler(req, res) {
   try {
     const body = req.body || {};
     const geometry = geometryFromBody(body);
-    const result = await analyzeNdvi(geometry, { includeSpatial: body.includeSpatial === true, indice: body.indice || 'ndvi' });
+    const result = await analyzeNdvi(geometry, {
+      includeSpatial: body.includeSpatial === true,
+      preferMultispectral: body.preferMultispectral === true,
+      indice: body.indice || 'ndvi',
+    });
     res.setHeader('Cache-Control', result.ok ? 's-maxage=1800, stale-while-revalidate=7200' : 'no-store');
     return res.status(result.ok ? 200 : 503).json(result);
   } catch (error) {

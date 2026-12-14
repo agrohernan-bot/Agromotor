@@ -7702,3 +7702,520 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   #mod-alerta-sanitaria .as-top-grid { grid-template-columns: 1fr; }
   #mod-alerta-sanitaria .as-wstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   MÓDULO MAPA / CENTRO SATELITAL MULTIESPECTRAL v2 (Dark Executive)
+   ═══════════════════════════════════════════════════════════ */
+#mod-mapa .btn.btn-s {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid rgba(237, 224, 196, .24) !important;
+  color: #F5F0E6 !important;
+}
+#mod-mapa .btn.btn-s:hover {
+  background: rgba(255, 255, 255, .14) !important;
+  border-color: rgba(109, 191, 130, .5) !important;
+}
+#mod-mapa .form-inp {
+  background: rgba(5, 14, 9, .92) !important;
+  border: 1px solid rgba(237, 224, 196, .22) !important;
+  color: #F5F0E6 !important;
+  color-scheme: dark;
+}
+
+#mod-mapa .sat-hdr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .8rem;
+  margin-bottom: 1rem;
+}
+#mod-mapa .sat-hdr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  align-items: center;
+}
+
+#mod-mapa .sat-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(350px, .92fr) minmax(460px, 1.38fr);
+  gap: 1.05rem;
+  align-items: start;
+}
+#mod-mapa .sat-panel-col {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+}
+#mod-mapa .sat-card {
+  background: rgba(11, 27, 17, .9) !important;
+  border: 1px solid rgba(237, 224, 196, .13) !important;
+  border-radius: 14px;
+  padding: .92rem 1rem;
+  color: #F5F0E6;
+}
+#mod-mapa .sat-card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .65rem;
+}
+#mod-mapa .sat-card-ttl {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1rem;
+  color: #F5F0E6;
+}
+#mod-mapa .sat-scene-pill {
+  font-family: 'DM Mono', monospace;
+  font-size: .66rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .8);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(237, 224, 196, .18);
+  padding: .18rem .55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+#mod-mapa .sat-scene-pill.is-green {
+  color: #8EE8A8;
+  background: rgba(78, 201, 126, .18);
+  border-color: rgba(109, 191, 130, .45);
+}
+
+/* Chips heredados desde mapa.js — override legacy light styles */
+#mod-mapa .sat-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: .65rem;
+}
+#mod-mapa .sat-chips-row > span {
+  background: rgba(255, 255, 255, .06) !important;
+  border: 1px solid rgba(237, 224, 196, .16) !important;
+  color: rgba(237, 224, 196, .86) !important;
+  border-radius: 999px !important;
+  padding: .2rem .58rem !important;
+  font-size: .71rem !important;
+  font-weight: 700 !important;
+}
+
+/* Contexto agronómico */
+#mod-mapa .sat-agro-box {
+  padding: .72rem .82rem;
+  border-radius: 11px;
+  background: rgba(78, 201, 126, .09);
+  border: 1px solid rgba(109, 191, 130, .28);
+}
+#mod-mapa .sat-agro-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+#mod-mapa .sat-agro-info { flex: 1; min-width: 180px; }
+#mod-mapa .sat-agro-ttl { font-size: .84rem; font-weight: 800; color: #8EE8A8; }
+#mod-mapa .sat-agro-sub { font-size: .72rem; color: rgba(237, 224, 196, .78); margin-top: .18rem; line-height: 1.42; }
+#mod-mapa .sat-agro-ctrl { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+#mod-mapa .sat-agro-sel { width: auto !important; padding: .34rem .55rem !important; font-size: .73rem !important; }
+
+/* 6 KPIs Multiespectrales */
+#mod-mapa .sat-kpis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+}
+#mod-mapa .sat-kpi {
+  background: rgba(6, 17, 11, .72) !important;
+  border: 1px solid rgba(237, 224, 196, .12) !important;
+  border-radius: 10px;
+  padding: .58rem .65rem;
+}
+#mod-mapa .sat-kpi-label {
+  font-size: .61rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: rgba(237, 224, 196, .54);
+}
+#mod-mapa .sat-kpi-value {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #F5F0E6;
+  margin-top: .14rem;
+}
+#mod-mapa .sat-kpi.is-ok .sat-kpi-value   { color: #8EE8A8; }
+#mod-mapa .sat-kpi.is-med .sat-kpi-value  { color: #F7D888; }
+#mod-mapa .sat-kpi.is-high .sat-kpi-value { color: #FFA896; }
+#mod-mapa .sat-kpi-note {
+  font-size: .65rem;
+  color: rgba(237, 224, 196, .58);
+  margin-top: .12rem;
+}
+
+/* Distribución real de ambientes */
+#mod-mapa .sat-zonas-box { margin-top: .75rem; }
+#mod-mapa .sat-zonas-hdr {
+  font-size: .67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: rgba(237, 224, 196, .62);
+  margin-bottom: .38rem;
+}
+#mod-mapa .sat-zonas-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .08);
+  margin-bottom: .45rem;
+}
+#mod-mapa .sat-zb.is-baja  { background: #EF6256; }
+#mod-mapa .sat-zb.is-media { background: #E8B84B; }
+#mod-mapa .sat-zb.is-alta  { background: #6DBF82; }
+#mod-mapa .sat-zonas-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+  margin-bottom: .5rem;
+}
+#mod-mapa .sat-zl {
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(237, 224, 196, .1);
+  border-radius: 8px;
+  padding: .35rem .45rem;
+}
+#mod-mapa .sat-zl span { display: block; font-size: .62rem; color: rgba(237, 224, 196, .64); }
+#mod-mapa .sat-zl strong { display: block; font-family: 'DM Mono', monospace; font-size: .74rem; color: #F5F0E6; margin-top: .08rem; }
+#mod-mapa .sat-quartiles {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: .42rem .58rem;
+  border-radius: 8px;
+  background: rgba(6, 17, 11, .65);
+  border: 1px solid rgba(237, 224, 196, .1);
+  font-size: .68rem;
+  color: rgba(237, 224, 196, .62);
+}
+#mod-mapa .sat-quartiles strong { font-family: 'DM Mono', monospace; color: #F5F0E6; margin-left: .18rem; }
+
+/* Alertas, Focos GPS y Puentes */
+#mod-mapa .sat-alerts-stack { display: flex; flex-direction: column; gap: .5rem; }
+#mod-mapa .sat-alert {
+  border-radius: 10px;
+  padding: .68rem .8rem;
+  border: 1px solid rgba(237, 224, 196, .14);
+  background: rgba(255, 255, 255, .04);
+}
+#mod-mapa .sat-alert.is-ok   { background: rgba(78, 201, 126, .1);  border-color: rgba(109, 191, 130, .35); }
+#mod-mapa .sat-alert.is-med  { background: rgba(232, 184, 75, .11); border-color: rgba(232, 184, 75, .4); }
+#mod-mapa .sat-alert.is-high { background: rgba(224, 90, 66, .15);  border-color: rgba(239, 120, 98, .5); }
+#mod-mapa .sat-alert-ttl { font-size: .8rem; font-weight: 800; color: #F5F0E6; }
+#mod-mapa .sat-alert.is-ok .sat-alert-ttl   { color: #8EE8A8; }
+#mod-mapa .sat-alert.is-med .sat-alert-ttl  { color: #F7D888; }
+#mod-mapa .sat-alert.is-high .sat-alert-ttl { color: #FFA896; }
+#mod-mapa .sat-alert-txt { font-size: .73rem; color: rgba(237, 224, 196, .82); margin-top: .18rem; line-height: 1.44; }
+
+#mod-mapa .sat-focos-stack { display: flex; flex-direction: column; gap: .42rem; margin-top: .65rem; }
+#mod-mapa .sat-focos-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem;
+  font-size: .72rem;
+  font-weight: 800;
+  color: #FFA896;
+}
+#mod-mapa .sat-focos-hdr-btns { display: flex; gap: .38rem; }
+#mod-mapa .sat-foco-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .48rem .65rem;
+  border-radius: 9px;
+  background: rgba(6, 17, 11, .7);
+  border: 1px solid rgba(239, 120, 98, .28);
+}
+#mod-mapa .sat-foco-info strong { display: block; font-size: .75rem; color: #F5F0E6; }
+#mod-mapa .sat-foco-info span { display: block; font-family: 'DM Mono', monospace; font-size: .66rem; color: rgba(237, 224, 196, .58); margin-top: .08rem; }
+
+#mod-mapa .sat-bridges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .42rem;
+  margin-top: .7rem;
+  padding-top: .65rem;
+  border-top: 1px solid rgba(237, 224, 196, .1);
+}
+
+/* Comparador y Chart */
+#mod-mapa .sat-comp-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .4rem;
+  margin-bottom: .65rem;
+}
+#mod-mapa .sat-comp-item {
+  background: rgba(6, 17, 11, .65);
+  border: 1px solid rgba(237, 224, 196, .1);
+  border-radius: 8px;
+  padding: .38rem .45rem;
+  text-align: center;
+}
+#mod-mapa .sat-comp-item span { display: block; font-size: .6rem; color: rgba(237, 224, 196, .54); }
+#mod-mapa .sat-comp-item strong { display: block; font-family: 'DM Mono', monospace; font-size: .82rem; color: #F5F0E6; margin-top: .1rem; }
+#mod-mapa .sat-comp-item.is-ok strong  { color: #8EE8A8; }
+#mod-mapa .sat-comp-item.is-bad strong { color: #FFA896; }
+#mod-mapa .sat-chart-wrap { height: 165px; position: relative; }
+#mod-mapa .sat-fuente-note { font-size: .69rem; color: rgba(237, 224, 196, .52); margin-top: .45rem; line-height: 1.4; }
+
+/* Visor Satelital Pro (Columna derecha) */
+#mod-mapa .sat-map-col { position: sticky; top: .75rem; }
+#mod-mapa .sat-map-shell {
+  position: relative;
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid rgba(109, 191, 130, .28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .38);
+  background: #0B1B11;
+}
+#mod-mapa .sat-map-shell.is-fullscreen {
+  position: fixed;
+  inset: 12px;
+  z-index: 9990;
+  border-radius: 16px;
+}
+#mod-mapa .sat-map-shell.is-fullscreen .sat-map-canvas {
+  height: calc(100vh - 24px) !important;
+}
+#mod-mapa .sat-map-canvas {
+  height: 660px;
+  min-height: 70vh;
+  width: 100%;
+}
+
+/* Barra flotante superior del mapa */
+#mod-mapa .sat-map-toolbar {
+  position: absolute;
+  top: 10px;
+  left: 50px;
+  right: 10px;
+  z-index: 520;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#mod-mapa .sat-tb-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28rem;
+  background: rgba(6, 20, 12, .88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(237, 224, 196, .2);
+  border-radius: 10px;
+  padding: .26rem;
+  pointer-events: auto;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .34);
+}
+#mod-mapa .sat-tb-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(237, 224, 196, .84);
+  font-size: .71rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: .3rem .58rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all .14s;
+  white-space: nowrap;
+}
+#mod-mapa .sat-tb-btn:hover { background: rgba(255, 255, 255, .1); color: #F5F0E6; }
+#mod-mapa .sat-tb-btn.is-active,
+#mod-mapa .sat-tb-btn.sat-layer-active {
+  background: rgba(78, 201, 126, .26);
+  border-color: rgba(109, 191, 130, .6);
+  color: #A8E6BB;
+}
+
+#mod-mapa .sat-medir-bar {
+  position: absolute;
+  top: 58px;
+  left: 50px;
+  right: 12px;
+  z-index: 520;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .45rem .75rem;
+  border-radius: 10px;
+  background: rgba(6, 20, 12, .92);
+  border: 1px solid rgba(126, 224, 155, .5);
+  color: #F5F0E6;
+  font-size: .74rem;
+}
+#mod-mapa .sat-medir-clr {
+  background: rgba(224, 90, 66, .24);
+  border: 1px solid rgba(239, 120, 98, .5);
+  color: #FFA896;
+  border-radius: 7px;
+  padding: .18rem .5rem;
+  font-size: .68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mod-mapa .sat-gps-pill {
+  position: absolute;
+  top: 58px;
+  left: 50px;
+  z-index: 515;
+  padding: .36rem .72rem;
+  border-radius: 999px;
+  background: rgba(6, 20, 12, .9);
+  border: 1px solid rgba(99, 179, 237, .45);
+  color: #E3F3FF;
+  font-size: .72rem;
+  font-weight: 700;
+}
+#mod-mapa .sat-gps-pill.is-ok   { border-color: rgba(109, 191, 130, .55); color: #8EE8A8; }
+#mod-mapa .sat-gps-pill.is-warn { border-color: rgba(232, 184, 75, .55);  color: #F7D888; }
+
+/* Leyenda cromática + slider opacidad sobre el mapa */
+#mod-mapa .sat-legend-overlay {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 66px;
+  z-index: 505;
+  background: rgba(6, 20, 12, .88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(237, 224, 196, .18);
+  border-radius: 11px;
+  padding: .48rem .75rem;
+  color: #F5F0E6;
+}
+#mod-mapa .sat-legend-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  font-size: .68rem;
+  font-weight: 800;
+  color: #EDE0C4;
+  margin-bottom: .32rem;
+}
+#mod-mapa .sat-opac-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .66rem;
+  font-weight: 700;
+  color: rgba(237, 224, 196, .78);
+}
+#mod-mapa .sat-opac-lbl input[type="range"] {
+  width: 78px;
+  accent-color: #6DBF82;
+  cursor: pointer;
+}
+#mod-mapa .sat-legend-grad {
+  height: 8px;
+  border-radius: 999px;
+  width: 100%;
+}
+#mod-mapa .sat-legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  color: rgba(237, 224, 196, .66);
+  margin-top: .22rem;
+}
+
+#mod-mapa .sat-map-infobar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 500;
+  background: rgba(6, 20, 12, .9);
+  border: 1px solid rgba(109, 191, 130, .4);
+  border-radius: 11px;
+  padding: .52rem .78rem;
+  color: #F4EBD7;
+  font-size: .74rem;
+  line-height: 1.35;
+}
+#mod-mapa .sat-map-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 530;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  background: rgba(6, 22, 13, .9);
+  color: rgba(237, 224, 196, .8);
+  font-size: .88rem;
+}
+#mod-mapa .sat-map-foot {
+  margin-top: .55rem;
+  font-size: .69rem;
+  color: rgba(237, 224, 196, .52);
+  text-align: center;
+}
+
+/* Popups oscuros del Inspector de Píxel y Focos */
+#mod-mapa .leaflet-popup-content-wrapper,
+#mod-mapa .leaflet-popup-tip {
+  background: rgba(9, 24, 15, .96) !important;
+  color: #F5F0E6 !important;
+  border: 1px solid rgba(109, 191, 130, .45);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .5);
+}
+#mod-mapa .sat-popup { font-size: .76rem; line-height: 1.45; min-width: 195px; }
+#mod-mapa .sat-pop-ttl { font-weight: 800; color: #8EE8A8; font-size: .8rem; margin-bottom: .22rem; }
+#mod-mapa .sat-pop-zone { font-weight: 800; color: #F7D888; margin-bottom: .25rem; }
+#mod-mapa .sat-pop-metrics { display: flex; gap: .55rem; flex-wrap: wrap; font-family: 'DM Mono', monospace; font-size: .74rem; margin-bottom: .25rem; }
+#mod-mapa .sat-pop-coords { font-family: 'DM Mono', monospace; font-size: .66rem; color: rgba(237, 224, 196, .58); margin-top: .18rem; }
+#mod-mapa .sat-pop-btns { display: flex; gap: .38rem; margin-top: .45rem; }
+#mod-mapa .sat-pop-btn {
+  display: inline-block;
+  border: 1px solid rgba(237, 224, 196, .24);
+  background: rgba(255, 255, 255, .08);
+  color: #F5F0E6 !important;
+  border-radius: 7px;
+  padding: .24rem .55rem;
+  font-size: .69rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+#mod-mapa .sat-pop-btn.is-wa {
+  background: #1E6B3A;
+  border-color: #6DBF82;
+}
+
+@media (max-width: 1080px) {
+  #mod-mapa .sat-studio-grid { grid-template-columns: 1fr; }
+  #mod-mapa .sat-map-col { position: static; }
+  #mod-mapa .sat-map-canvas { height: 500px; min-height: 55vh; }
+}
+@media (max-width: 600px) {
+  #mod-mapa .sat-kpis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mod-mapa .sat-comp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mod-mapa .sat-map-toolbar { left: 10px; top: 52px; }
+}

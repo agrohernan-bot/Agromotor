@@ -1913,59 +1913,112 @@
 
 <!-- ══ MÓDULO MAPA / IMÁGENES SATELITALES ══ -->
 <div id="mod-mapa" class="module-panel">
-  <div class="module-title">🛰️ Mapa / <em>Imágenes satelitales</em></div>
-  <div class="module-subtitle">NDVI observado · escenas trazables · contexto agronómico · Sentinel-2</div>
-
-  <div class="grid-2" style="gap:1.2rem">
+  <div class="sat-hdr-top">
     <div>
-      <div class="card" style="padding:.95rem">
-        <div class="card-title">📍 Lote activo</div>
-        <div id="mapa-sat-contexto" style="display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0"></div>
-        <div style="font-size:.78rem;color:rgba(28,18,8,.68);line-height:1.55">
-          El mapa hereda el polígono de Mis Lotes. El NDVI requiere el perímetro completo; las coordenadas solas se usan únicamente para ubicar el lote.
+      <div class="module-title">🛰️ Mapa / <em>Imágenes satelitales</em></div>
+      <div class="module-subtitle">Sentinel-2 L2A real · NDVI Vigor · NDMI Agua foliar · NDRE Nitrógeno · Zonificación y Focos GPS</div>
+    </div>
+    <div class="sat-hdr-actions">
+      <button type="button" onclick="mapaSatAnalizar()" id="mapa-sat-btn-analizar" class="btn btn-p btn-sm">🛰️ Actualizar Sentinel-2</button>
+      <button type="button" onclick="window.satExportarGeoJSON&&window.satExportarGeoJSON()" class="btn btn-s btn-sm" title="Descargar perímetro del lote en GeoJSON">📥 GeoJSON</button>
+      <button type="button" onclick="window.satExportarCSV&&window.satExportarCSV()" class="btn btn-s btn-sm" title="Descargar serie histórica en CSV">📊 CSV</button>
+    </div>
+  </div>
+
+  <div class="sat-studio-grid">
+    <!-- Columna izquierda: Inteligencia agronómica y diagnósticos -->
+    <div class="sat-panel-col">
+      <div class="sat-card">
+        <div class="sat-card-hdr">
+          <div class="sat-card-ttl">📍 Lote y Contexto Agronómico</div>
+          <span id="mapa-sat-escena-pill" class="sat-scene-pill">Sentinel-2 L2A</span>
         </div>
-        <div id="mapa-sat-contexto-agro" style="margin-top:.7rem;padding:.65rem .7rem;border:1px solid rgba(74,140,92,.24);background:rgba(74,140,92,.07);border-radius:10px"></div>
+        <div id="mapa-sat-contexto" class="sat-chips-row"></div>
+        <div id="mapa-sat-contexto-agro" class="sat-agro-box"></div>
       </div>
 
-      <div class="card gap-top" style="padding:.95rem">
-        <div class="card-title">🧭 Visualización</div>
-        <div style="display:grid;gap:.55rem">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
-            <button type="button" data-sat-product="ndvi" aria-pressed="true" onclick="satMostrarProducto('ndvi')" class="sat-layer-button sat-layer-active">NDVI real</button>
-            <button type="button" data-sat-product="base" aria-pressed="false" onclick="satMostrarProducto('base')" class="sat-layer-button">Imagen de referencia</button>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
-            <button type="button" onclick="mapaSatCambiarCapa('sat')" class="sat-base-button">Esri satélite</button>
-            <button type="button" onclick="mapaSatCambiarCapa('osm')" class="sat-base-button">Mapa callejero</button>
-          </div>
-          <button type="button" onclick="mapaSatAnalizar()" id="mapa-sat-btn-analizar" class="sat-analyze-button">Actualizar NDVI real</button>
+      <div class="sat-card">
+        <div class="sat-card-hdr">
+          <div class="sat-card-ttl">📊 Tablero Multiespectral de la Escena</div>
+          <span id="mapa-sat-idx-pill" class="sat-scene-pill is-green">NDVI</span>
         </div>
+        <div id="mapa-sat-kpis" class="sat-kpis-grid"></div>
+        <div id="mapa-sat-zonas" class="sat-zonas-box"></div>
       </div>
 
-      <div class="card gap-top" style="padding:.95rem">
-        <div class="card-title">Tablero de la escena</div>
-        <div id="mapa-sat-kpis" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin-top:.65rem"></div>
-        <div id="mapa-sat-alertas" style="display:grid;gap:.55rem;margin-top:.75rem"></div>
+      <div class="sat-card">
+        <div class="sat-card-hdr">
+          <div class="sat-card-ttl">🎯 Diagnóstico, Focos GPS y Acciones</div>
+        </div>
+        <div id="mapa-sat-alertas" class="sat-alerts-stack"></div>
+        <div id="mapa-sat-focos" class="sat-focos-stack"></div>
+        <div id="mapa-sat-acciones" class="sat-bridges-row"></div>
       </div>
 
-      <div class="card gap-top" style="padding:.95rem">
-        <div class="card-title">Evolución observada</div>
-        <div style="height:140px;max-height:140px;margin-top:.55rem;position:relative">
-          <canvas id="mapa-sat-chart" style="width:100%;height:140px;max-height:140px;display:block"></canvas>
+      <div class="sat-card">
+        <div class="sat-card-hdr">
+          <div class="sat-card-ttl">📈 Evolución observada y comparador</div>
         </div>
-        <div id="mapa-sat-fuente" style="font-size:.7rem;color:rgba(28,18,8,.52);line-height:1.45;margin-top:.45rem"></div>
+        <div id="mapa-sat-comparador" class="sat-comp-strip"></div>
+        <div class="sat-chart-wrap">
+          <canvas id="mapa-sat-chart"></canvas>
+        </div>
+        <div id="mapa-sat-fuente" class="sat-fuente-note"></div>
       </div>
     </div>
 
-    <div>
-      <div style="position:relative;border-radius:14px;overflow:hidden;border:1px solid rgba(237,224,196,.16);box-shadow:0 2px 14px rgba(0,0,0,.22);background:#132318">
-        <div id="mapa-sat-map" style="height:560px;min-height:58vh;width:100%"></div>
-        <div id="mapa-sat-info" style="position:absolute;left:12px;right:12px;bottom:12px;z-index:500;background:rgba(6,22,13,.86);border:1px solid rgba(109,191,130,.45);border-radius:12px;padding:.65rem .8rem;color:#F4EBD7;box-shadow:0 8px 20px rgba(0,0,0,.28);font-size:.76rem;line-height:1.35"></div>
-        <div id="mapa-sat-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:2rem;text-align:center;background:rgba(6,22,13,.86);color:rgba(237,224,196,.76);font-size:.9rem;line-height:1.5">
+    <!-- Columna derecha: Visor Satelital Interactivo Pro -->
+    <div class="sat-map-col">
+      <div class="sat-map-shell" id="mapa-sat-shell">
+        <!-- Barra flotante superior -->
+        <div class="sat-map-toolbar">
+          <div class="sat-tb-group" id="sat-tb-indices">
+            <button type="button" class="sat-tb-btn is-active" data-sat-idx="ndvi" onclick="window.satCambiarIndice&&window.satCambiarIndice('ndvi')">🌿 NDVI</button>
+            <button type="button" class="sat-tb-btn" data-sat-idx="ndmi" onclick="window.satCambiarIndice&&window.satCambiarIndice('ndmi')">💧 NDMI</button>
+            <button type="button" class="sat-tb-btn" data-sat-idx="ndre" onclick="window.satCambiarIndice&&window.satCambiarIndice('ndre')">🧪 NDRE</button>
+          </div>
+          <div class="sat-tb-group">
+            <button type="button" data-sat-product="ndvi" aria-pressed="true" onclick="satMostrarProducto('ndvi')" class="sat-tb-btn sat-layer-active">Capa Índice</button>
+            <button type="button" data-sat-product="base" aria-pressed="false" onclick="satMostrarProducto('base')" class="sat-tb-btn">Satélite puro</button>
+            <button type="button" onclick="mapaSatCambiarCapa('sat')" class="sat-tb-btn sat-base-btn" data-sat-base="sat">Esri</button>
+            <button type="button" onclick="mapaSatCambiarCapa('osm')" class="sat-tb-btn sat-base-btn" data-sat-base="osm">Calles</button>
+          </div>
+          <div class="sat-tb-group sat-tb-tools">
+            <button type="button" id="sat-btn-medir" class="sat-tb-btn" onclick="window.satToggleMedir&&window.satToggleMedir()" title="Medir distancias y área de manchones sobre el lote">📏 Medir</button>
+            <button type="button" id="sat-btn-bitpins" class="sat-tb-btn" onclick="window.satToggleBitacoraPins&&window.satToggleBitacoraPins()" title="Mostrar/ocultar pines de recorridas en Bitácora">📌 Bitácora</button>
+            <button type="button" id="sat-gps-btn" class="sat-tb-btn" onclick="window.satToggleGPS&&window.satToggleGPS()">📍 Mi GPS</button>
+            <button type="button" id="sat-btn-full" class="sat-tb-btn" onclick="window.satToggleFullscreen&&window.satToggleFullscreen()" title="Pantalla completa">⛶</button>
+          </div>
+        </div>
+
+        <!-- Barra de medición activa -->
+        <div id="sat-medir-bar" class="sat-medir-bar" style="display:none">
+          <span id="sat-medir-txt">Hacé clic en el mapa para marcar puntos y medir distancia / área (ha)</span>
+          <button type="button" class="sat-medir-clr" onclick="window.satLimpiarMedicion&&window.satLimpiarMedicion()">✕ Limpiar</button>
+        </div>
+
+        <!-- GPS status -->
+        <div id="sat-gps-status" class="sat-gps-pill" style="display:none"></div>
+
+        <!-- Contenedor Leaflet -->
+        <div id="mapa-sat-map" class="sat-map-canvas"></div>
+
+        <!-- Leyenda cromática dinámica + Opacidad -->
+        <div class="sat-legend-overlay" id="sat-legend-bar">
+          <div class="sat-legend-top">
+            <span id="sat-legend-title">Escala NDVI (Vigor)</span>
+            <label class="sat-opac-lbl">Opacidad <input type="range" id="sat-opacity-range" min="0" max="100" value="82" oninput="window.satSetOpacidad&&window.satSetOpacidad(this.value)"> <span id="sat-opacity-val">82%</span></label>
+          </div>
+          <div class="sat-legend-grad" id="sat-legend-grad"></div>
+          <div class="sat-legend-ticks" id="sat-legend-ticks"></div>
+        </div>
+
+        <div id="mapa-sat-info" class="sat-map-infobar"></div>
+        <div id="mapa-sat-empty" class="sat-map-empty" style="display:none">
           Seleccioná un lote con coordenadas o polígono para visualizarlo en el mapa.
         </div>
       </div>
-      <div style="margin-top:.65rem;font-size:.7rem;color:rgba(237,224,196,.52);text-align:center">NDVI: Agromonitoring / Copernicus Sentinel-2 L2A · Esri: referencia visual sin fecha común con la escena · Leaflet.js</div>
+      <div class="sat-map-foot">💡 Tocá cualquier punto dentro del lote para inspeccionar el valor real de píxel · Sentinel-2 L2A (Earth Search / Agromonitoring / Copernicus) · Leaflet.js</div>
     </div>
   </div>
 </div>
@@ -5716,7 +5769,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=279"></script>
+<script src="js/config.js?v=280"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
