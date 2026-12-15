@@ -207,6 +207,40 @@ function amActualizarUI() {
     if (userInfo) { userInfo.textContent = ''; userInfo.style.display = 'none'; }
   }
 
+  // Banner dinámico de prueba / suscripción (guía clara hacia Mercado Pago al vencer el trial)
+  const promoBanner = $('am-promo-banner');
+  if (promoBanner) {
+    if (!AM_SESION) {
+      promoBanner.style.display = 'block';
+      promoBanner.style.background = 'linear-gradient(90deg,#163823,#2A7A4A)';
+      promoBanner.innerHTML = '🌾 Probá AgroMotor Profesional durante <strong>14 días sin cargo</strong> · 20 lotes · 30 consultas IA/mes (10 en prueba) <button type="button" onclick="amMostrarModal(\'registro\')" style="margin-left:.6rem;background:#E8B84B;color:#0F1F14;border:none;border-radius:99px;padding:.18rem .7rem;font-size:.74rem;font-weight:800;cursor:pointer">Crear cuenta</button>';
+    } else {
+      const ahoraB = new Date();
+      const pagoOk = !!(AM_SESION.planHasta && new Date(AM_SESION.planHasta) > ahoraB);
+      const trialOk = !!(AM_SESION.trialHasta && new Date(AM_SESION.trialHasta) > ahoraB);
+      if (pagoOk || AM_SESION.rol === 'admin') {
+        promoBanner.style.display = 'none';
+      } else if (trialOk) {
+        const diasRest = Math.max(1, Math.ceil((new Date(AM_SESION.trialHasta).getTime() - ahoraB.getTime()) / (24 * 3600 * 1000)));
+        const urgente = diasRest <= 4;
+        promoBanner.style.display = 'block';
+        promoBanner.style.background = urgente
+          ? 'linear-gradient(90deg,#8A3218,#C45824)'
+          : 'linear-gradient(90deg,#153522,#245A38)';
+        promoBanner.innerHTML =
+          (urgente ? '⚠️ ' : '⏳ ') + 'Te ' + (diasRest === 1 ? 'queda <strong>1 día</strong>' : ('quedan <strong>' + diasRest + ' días</strong>')) +
+          ' de prueba gratis · Activá tu Plan Profesional (USD 35/mes o USD 350/año) ' +
+          '<button type="button" onclick="amMostrarModal(\'planes\')" style="margin-left:.6rem;background:#E8B84B;color:#0F1F14;border:none;border-radius:99px;padding:.2rem .78rem;font-size:.74rem;font-weight:800;cursor:pointer">💳 Suscribirme ahora</button>';
+      } else {
+        promoBanner.style.display = 'block';
+        promoBanner.style.background = 'linear-gradient(90deg,#8A2518,#B83A24)';
+        promoBanner.innerHTML =
+          '🔒 Tu prueba gratuita finalizó · Activá tu suscripción para seguir accediendo a todos los módulos ' +
+          '<button type="button" onclick="amMostrarModal(\'planes\')" style="margin-left:.6rem;background:#E8B84B;color:#0F1F14;border:none;border-radius:99px;padding:.2rem .82rem;font-size:.75rem;font-weight:800;cursor:pointer">💳 Activar Plan Profesional</button>';
+      }
+    }
+  }
+
   // Marcar tabs bloqueados visualmente
   document.querySelectorAll('.nav-tab[data-mod]').forEach(tab => {
     tab.classList.toggle('am-locked', !amTieneAcceso(tab.dataset.mod));
@@ -275,6 +309,17 @@ function amCambiarVista(vista) {
     $(id)?.classList.add('hidden');
   });
   const _targetVista = $(`am-vista-${vista}`) || $('am-vista-login'); if (_targetVista) { _targetVista.classList.remove('hidden'); _targetVista.style.display = ''; }
+  if (vista === 'planes') {
+    const ctaM = $('am-cta-mensual');
+    const ctaA = $('am-cta-anual');
+    if (AM_SESION) {
+      if (ctaM) ctaM.textContent = '💳 Suscribirme con Mercado Pago (USD 35/mes)';
+      if (ctaA) ctaA.textContent = '⭐ Suscribirme Plan Anual · USD 350/año (2 meses gratis)';
+    } else {
+      if (ctaM) ctaM.textContent = 'Probar 14 días sin cargo (USD 35/mes)';
+      if (ctaA) ctaA.textContent = '⭐ Plan Anual: USD 350/año (2 meses gratis)';
+    }
+  }
   amResetModalScroll();
 }
 
@@ -494,13 +539,11 @@ async function amRegistrar() {
     return;
   }
 
-  // Persistir matrícula en la tabla profiles (handle_new_user puede no copiar todos los metadata)
-  if (data?.user?.id) {
-    const trialHasta = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
-    const planFinal  = (plan && plan !== 'free') ? plan : 'asesor';
-    const updates = { rol, plan: planFinal, trial_hasta: trialHasta, matricula_declarada_at: new Date().toISOString() };
-    if (rol === 'agronomo') { updates.cpia = cpia; updates.matricula_numero = matricula; }
-    await AM_SB.from('profiles').update(updates).eq('id', data.user.id);
+  // handle_new_user() en Postgres asigna plan, rol y trial_hasta (+14 días) con seguridad.
+  // Solo persistimos datos profesionales no privilegiados si faltaran.
+  if (data?.user?.id && rol === 'agronomo' && (cpia || matricula)) {
+    const safeUpdates = { cpia, matricula_numero: matricula, matricula_declarada_at: new Date().toISOString() };
+    await AM_SB.from('profiles').update(safeUpdates).eq('id', data.user.id).catch(() => {});
   }
 
   if (btn) { btn.disabled = false; btn.textContent = 'Crear cuenta'; }
@@ -619,6 +662,12 @@ function amMostrarPerfil() {
     return b;
   }
 
+  const ahoraPerf = new Date();
+  const pagoVigentePerf = !!(AM_SESION.planHasta && new Date(AM_SESION.planHasta) > ahoraPerf);
+  if (!pagoVigentePerf && AM_SESION.rol !== 'admin') {
+    btns.appendChild(mkBtn('💳 Suscribirme · USD 35/mes (MP)', '#1E6B3A', function() { amSuscribir('asesor', 'mensual'); }));
+    btns.appendChild(mkBtn('⭐ Plan Anual · USD 350/año (2 meses gratis)', '#9A721E', function() { amSuscribir('asesor', 'anual'); }));
+  }
   btns.appendChild(mkBtn('🚪 Cerrar sesión', '#C94A2A', function() { amCerrarSesion(); }));
   if (typeof amOnbStart === 'function') {
     btns.appendChild(mkBtn('🎯 Ver tour de bienvenida', '#2A5A8C', function() { amOnbStart(); }));

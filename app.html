@@ -4198,7 +4198,7 @@
 
           <!-- CTA -->
           <div style="padding:.9rem 1.4rem 1.1rem;display:flex;flex-direction:column;gap:.5rem">
-            <button onclick="amRegistrarPlan('asesor','mensual')" style="
+            <button id="am-cta-mensual" onclick="amRegistrarPlan('asesor','mensual')" style="
               width:100%;padding:.7rem;border-radius:10px;border:none;
               background:linear-gradient(135deg,#1b5e35,#3A7A4A);color:white;
               font-weight:700;font-size:.88rem;cursor:pointer;font-family:inherit;
@@ -4207,7 +4207,7 @@
               onmouseleave="this.style.transform='translateY(0)'">
               Probar 14 días sin cargo (USD 35/mes)
             </button>
-            <button onclick="amRegistrarPlan('asesor','anual')" style="
+            <button id="am-cta-anual" onclick="amRegistrarPlan('asesor','anual')" style="
               width:100%;padding:.56rem;border-radius:10px;border:1.5px solid rgba(200,162,85,.65);
               background:rgba(200,162,85,.12);color:#7a5812;
               font-weight:700;font-size:.8rem;cursor:pointer;font-family:inherit">
@@ -6069,7 +6069,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=300"></script>
+<script src="js/config.js?v=301"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

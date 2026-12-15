@@ -82,3 +82,14 @@ test('CI ejecuta la suite completa', () => {
   const workflow = read('.github/workflows/regression-tests.yml');
   assert.match(workflow, /node --test tests\/\*\.test\.js/);
 });
+
+test('conversion trial->pago expone CTA Mercado Pago en perfil, banner dinamico y no intenta sobreescribir trial_hasta desde el cliente', () => {
+  const login = read('js/login.js');
+  const app = read('app.html');
+  assert.match(login, /Suscribirme · USD 35\/mes \(MP\)/);
+  assert.match(login, /Plan Anual · USD 350\/año/);
+  assert.match(login, /Tu prueba gratuita finalizó/);
+  assert.doesNotMatch(login, /trial_hasta:\s*trialHasta/);
+  assert.match(app, /id="am-cta-mensual"/);
+  assert.match(app, /id="am-cta-anual"/);
+});
