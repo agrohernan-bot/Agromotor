@@ -3479,3 +3479,77 @@ test('Clientes v2.1 (v291): WA abre chat normalizado a 549 aunque el cliente ten
   const loginSrc = fs.readFileSync(path.join(ROOT, 'js/login.js'), 'utf8');
   assert.ok(loginSrc.includes('z-index:20000'), 'amToast debe renderizar sobre modales');
 });
+
+test('Informe Integral PDF v2 (v294): recolecta memoria completa v2 y genera A4 WinAnsi limpio con todas las secciones', async () => {
+  const texts = [];
+  let savedFile = '';
+  class MockJsPDF {
+    constructor() { this._pages = 1; this.internal = { getNumberOfPages: () => this._pages }; }
+    setFillColor() {}
+    setDrawColor() {}
+    setLineWidth() {}
+    setTextColor() {}
+    setFontSize() {}
+    setFont() {}
+    rect() {}
+    roundedRect() {}
+    line() {}
+    addPage() { this._pages++; }
+    setPage() {}
+    splitTextToSize(s) { return [String(s)]; }
+    text(t) { texts.push(Array.isArray(t) ? t.join(' ') : String(t)); }
+    save(fn) { savedFile = fn; }
+  }
+  const loteFull = {
+    id: 'l-pdf-v2',
+    nombre: 'El Coco',
+    _hidricoLive: { pct: 36, aguaUtilMm: 62, capacidadUtilMm: 171 },
+    _climaPulvLive: { label: 'Aplicar con precaucion', vientoKmh: 11, hrPct: 60, deltaT: 5.2 },
+    data: {
+      clienteNombre: 'Lorenzetti',
+      superficie: 11.1,
+      coord: '-31.309,-58.073',
+      cultivo: 'Maíz',
+      fechaSiembra: '2026-12-17',
+      rendimientoObjetivo: 8.2,
+      antecesor: 'Soja',
+      ndviSeguimiento: { fecha: '2026-11-28', mean: 0.54, delta: -0.13, cvPct: 20.5, ndmi: 0.24, ndre: 0.31, focos: [{ lat: -31.309, lon: -58.073, ndvi: 0.33 }] },
+      labDatos: { ph: 6.4, mo: 3.1, p: 18, k: 240, cec: 21 },
+      nutricionPlan: { cultivo: 'Maíz', rendimiento: 8.2, costoTotal: 195, resultados: { N: { kgFert: 180, fertNombre: 'Urea' } } },
+      malezasLote: [{ nombre: 'Rama negra', nivel: 'alta' }],
+      plagasMonitoreo: { cogollero: { nombre: 'Cogollero', valor: 22, estado: 'UDE superado' } },
+      calidadAgua: { ph: 7.9, durezaPpm: 280, ce: 950, veredicto: 'Corregir pH y dureza' },
+      margenRealResumen: { margenPlanHa: 577, margenRealHa: 540, deltaHa: -37, pctEjecutado: 64, gastadoHa: 310 },
+      cosechaAnalisis: { rindeQqHa: 82, precioUSD: 205, netoAcopio: 171.4, decision: 'Almacenar en silo chapa' },
+      huellaCarbono: { brutaTon: 207, brutaHa: 1700, netaTon: 110, aptoIscc: true, secuestroLoteT: 8.8, bonoLoteUSD: 178 },
+      bitacora: [{ fecha: '2026-12-14', titulo: 'Recorrida', nota: 'Verificado foco norte sin daño severo.' }],
+      ordenesTrabajo: [{ id: 'OT-101', tipo: 'pulverizacion', estado: 'enviada', productos: [{ nombre: 'Atrazina', dosis: 1.5, unidad: 'kg/ha' }] }]
+    }
+  };
+  const pdfCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    AM_SESION: { nombre: 'Hernán Ferrari', rol: 'agronomo', matricula: '1234', cpia: 'CIER', email: 'ing@agro.com' },
+    ENSO_DATA: { label: 'El Niño', prob_nino: 85, prob_neutro: 12, prob_nina: 3 },
+    amGetLoteActivo: () => loteFull,
+    amRadarEvaluarLote: () => ({ nivel: 'visita', motivo: 'Foco NDVI -0.13' }),
+    amToast: () => {},
+    jspdf: { jsPDF: MockJsPDF },
+    document: { getElementById: () => null },
+    window: null
+  };
+  pdfCtx.window = pdfCtx;
+  vm.createContext(pdfCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/pdf.js'), 'utf8'), pdfCtx);
+
+  await pdfCtx.generarPDF();
+  const full = texts.join('\n');
+  assert.ok(savedFile.startsWith('AgroMotor_Informe_El_Coco_'), 'Debe guardar PDF con slug del lote');
+  assert.ok(full.includes('INFORME AGRONOMICO INTEGRAL DEL LOTE'));
+  assert.ok(full.includes('NDVI 0.54') && full.includes('NDMI humedad canopeo: 0.24') && full.includes('Focos GPS'));
+  assert.ok(full.includes('Margen Real vs Plan') && full.includes('USD 540/ha'));
+  assert.ok(full.includes('207 kg CO2-eq/t') && full.includes('ISCC APTO'));
+  assert.ok(full.includes('Rama negra') && full.includes('Cogollero') && full.includes('Corregir pH y dureza'));
+  assert.ok(full.includes('OT-101') && full.includes('Atrazina'));
+  assert.ok(full.includes('Ing. Agr. Hernán Ferrari'));
+  assert.ok(!/[\uD800-\uDFFF]/.test(full), 'No deben escapar emojis surrogate al PDF WinAnsi');
+});
