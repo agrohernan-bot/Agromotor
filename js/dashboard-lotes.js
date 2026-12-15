@@ -489,6 +489,10 @@
     html +=     '<p class="dl-page-sub">Seleccioná un lote para trabajar · <span id="dl-counter">' + contadorTxt + '</span></p>';
     html +=   '</div>';
     html +=   '<div class="dl-header-actions">';
+    var _alFl = (typeof window.amEvaluarAlertasFlota === 'function') ? window.amEvaluarAlertasFlota(lotesVisibles) : null;
+    var _alN = _alFl ? (_alFl.conteo.criticas + _alFl.conteo.preventivas) : 0;
+    var _alBadge = _alN > 0 ? (' <span class="am-notif-badge' + (_alFl.conteo.criticas > 0 ? ' is-crit' : '') + '">' + _alN + '</span>') : '';
+    html +=     '<button id="dl-btn-alertas" class="dl-btn-clasica" onclick="window.amAbrirCentroAlertas && window.amAbrirCentroAlertas()" title="Centro de Alertas Proactivas de la flota">🔔 Alertas' + _alBadge + '</button>';
     html +=     '<button class="dl-btn-clasica" onclick="window.dlAbrirModulo(\'asistente\')" title="Abrir Asistente IA con contexto de tu flota">🤖 IA</button>';
     html +=     '<button class="dl-btn-clasica" onclick="window.dlMostrarRecuperacionLotes && window.dlMostrarRecuperacionLotes()" title="Ver historial y restaurar lotes">Recuperar</button>';
     html +=     '<button class="dl-btn-nuevo" onclick="window.dlCrearLote()">➕ Nuevo lote</button>';

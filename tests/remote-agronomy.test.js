@@ -3688,3 +3688,57 @@ test('PRECOP en Cosecha Tab 7 (maicero), CSP en vercel.json, api/_guard JWT/Refe
   const admSrc = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
   assert.ok(admSrc.includes('renderClientErrorsCard') && admSrc.includes('favicon.svg'));
 });
+
+test('Centro de Alertas Proactivas v2 + Legal v2 + sw.js precache completo (v300)', () => {
+  const ls = makeStorage();
+  let waOpened = '';
+  const nCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    encodeURIComponent,
+    localStorage: ls,
+    open: (u) => { waOpened = u; },
+    document: { getElementById: () => null, addEventListener() {} },
+    window: null
+  };
+  nCtx.window = nCtx;
+  vm.createContext(nCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/notificaciones.js'), 'utf8'), nCtx);
+
+  const flota = [
+    {
+      id: 'l-a', nombre: 'El Coco',
+      _hidricoLive: { pct: 18, saturado: false },
+      _climaPulvLive: { estado: 'optimo', label: 'Óptimo' },
+      data: {
+        cultivo: 'Maíz',
+        ndviSeguimiento: { fecha: '2026-12-12', mean: 0.54, delta: -0.14, focos: [{ lat: -31.3, lon: -58.0 }] },
+        plagasMonitoreo: { cog: { nombre: 'Cogollero', valor: 25, estado: 'UDE superado' } },
+        malezasLote: [{ nombre: 'Rama negra' }],
+        margenRealResumen: { margenPlanHa: 580, margenRealHa: 430, deltaHa: -150 },
+        ordenesTrabajo: [{ id: 'OT-55', estado: 'enviada', creadaEn: new Date(Date.now() - 72 * 3600000).toISOString() }]
+      }
+    }
+  ];
+  nCtx.AM_LOTES = flota;
+  const ev = nCtx.amEvaluarAlertasFlota(flota);
+  assert.ok(ev.conteo.criticas >= 4, 'Debe detectar alertas criticas de Sentinel-2, agua <20%, plaga UDE y desvio margen');
+  assert.ok(ev.conteo.preventivas >= 1, 'Debe detectar OT pendiente >48h');
+  assert.ok(ev.conteo.oportunidades >= 1, 'Debe detectar oportunidad de ventana optima de pulverizacion');
+  assert.equal(ev.alertas[0].nivel, 'critica', 'Debe ordenar criticas primero');
+
+  nCtx.amCompartirParteAlertasWA();
+  assert.ok(waOpened.startsWith('https://wa.me/?text=') && decodeURIComponent(waOpened).includes('PARTE DIARIO DE ALERTAS'));
+
+  // Verificar precache sw.js completo contra todos los js/css cargados por app.html
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const refs = [...appHtml.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)/g)].map(m => m[1]);
+  const missing = [...new Set(refs)].filter(r => !swSrc.includes('./' + r));
+  assert.deepEqual(missing, [], 'Todos los JS/CSS de app.html deben estar precacheados en sw.js');
+
+  // Legal v2 actualizado
+  const term = fs.readFileSync(path.join(ROOT, 'terminos.html'), 'utf8');
+  const priv = fs.readFileSync(path.join(ROOT, 'privacidad.html'), 'utf8');
+  assert.ok(term.includes('Huella de Carbono') && term.includes('campo.html') && term.includes('favicon.svg'));
+  assert.ok(priv.includes('Offline-First') && priv.includes('favicon.svg'));
+});

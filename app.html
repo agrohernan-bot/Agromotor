@@ -83,7 +83,7 @@
       <div class="header-inta">Lógica agronómica INTA</div>
       <div id="am-user-info" style="font-size:.7rem;color:rgba(237,224,196,.4);display:none"></div>
       <button onclick="amInstalarPWA()" id="am-btn-pwa" class="btn-hdr btn-hdr-green hidden" title="Instalar AgroMotor como app">📲 Instalar</button>
-      <button onclick="amActivarNotificaciones()" id="am-btn-notif" class="btn-hdr" style="font-size:.72rem;padding:.3rem .7rem;border-radius:14px;border:1px solid rgba(42,90,140,.35);cursor:pointer;font-family:inherit" title="Activar alertas push del navegador">🔔 Alertas</button>
+      <button onclick="window.amAbrirCentroAlertas?amAbrirCentroAlertas():amActivarNotificaciones()" id="am-btn-notif" class="btn-hdr" style="font-size:.72rem;padding:.3rem .7rem;border-radius:14px;border:1px solid rgba(232,184,75,.38);cursor:pointer;font-family:inherit" title="Centro de Alertas Proactivas">🔔 Alertas</button>
       <button onclick="amMostrarModalSugerencias()" id="btn-feedback" class="btn-hdr btn-hdr-green">💡 Sugerencias</button>
       <button onclick="generarPDF()" id="btn-pdf" class="btn-hdr btn-hdr-blue">📄 PDF</button>
       <button onclick="amMostrarModal('registro')" id="am-btn-registro" class="btn-hdr btn-hdr-green">✨ Registrarse gratis</button>
@@ -6063,7 +6063,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=298"></script>
+<script src="js/config.js?v=299"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
