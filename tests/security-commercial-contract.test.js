@@ -93,3 +93,30 @@ test('conversion trial->pago expone CTA Mercado Pago en perfil, banner dinamico 
   assert.match(app, /id="am-cta-mensual"/);
   assert.match(app, /id="am-cta-anual"/);
 });
+
+test('avisos de prueba gratuita (Email + Cron + WhatsApp 1-clic) mantienen seguridad, idempotencia y deep-link #planes', () => {
+  const mig = read('supabase/migrations/20261215183000_trial_reminders_and_whatsapp.sql');
+  const fn = read('supabase/functions/trial-reminders/index.ts');
+  const login = read('js/login.js');
+  const app = read('app.html');
+  const admin = read('admin.html');
+
+  assert.match(mig, /ADD COLUMN IF NOT EXISTS whatsapp text/);
+  assert.match(mig, /CREATE UNIQUE INDEX IF NOT EXISTS uq_trial_reminders_sent/);
+  assert.match(mig, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(mig, /agromotor-trial-reminders-daily/);
+
+  assert.match(fn, /x-cron-token/);
+  assert.match(fn, /prof\?\.rol !== "admin"/);
+  assert.match(fn, /api\.resend\.com\/emails/);
+  assert.match(fn, /#planes/);
+
+  assert.match(app, /id="am-reg-whatsapp"/);
+  assert.match(app, /Prueba Profesional de 14 días/);
+  assert.match(login, /window\.location\.hash === '#planes'/);
+  assert.match(login, /amEditarWhatsappPerfil/);
+
+  assert.match(admin, /abrirWaSeguimiento/);
+  assert.match(admin, /dispararAvisosTrial/);
+  assert.match(admin, /trial_reminders_log/);
+});

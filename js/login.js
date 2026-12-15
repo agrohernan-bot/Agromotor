@@ -61,6 +61,7 @@ function amSetSesion(session) {
     id:        session.user.id,
     email:     session.user.email,
     nombre:    meta.nombre || session.user.email.split('@')[0],
+    whatsapp:  meta.whatsapp || '',
     plan:      meta.plan || 'free',
     planHasta: null,
     trialHasta:null,
@@ -78,13 +79,14 @@ function amEnrichPerfil(session) {
   setTimeout(function() {
     Promise.race([
       AM_SB.from('profiles')
-        .select('nombre, plan, plan_hasta, trial_hasta, lotes_extra, rol, cpia, matricula_numero, matricula_verificada')
+        .select('nombre, whatsapp, plan, plan_hasta, trial_hasta, lotes_extra, rol, cpia, matricula_numero, matricula_verificada')
         .eq('id', session.user.id).maybeSingle(),
       new Promise(function(resolve) { setTimeout(function() { resolve({ data: null, error: { message: 'timeout' } }); }, 5000); })
     ]).then(function(res) {
       if (!AM_SESION || !res?.data) return;
       var p = res.data;
       AM_SESION.nombre    = p.nombre    || AM_SESION.nombre;
+      AM_SESION.whatsapp  = p.whatsapp  || AM_SESION.whatsapp || '';
       AM_SESION.plan      = p.plan      || AM_SESION.plan;
       AM_SESION.planHasta = p.plan_hasta;
       AM_SESION.trialHasta= p.trial_hasta;
@@ -434,6 +436,14 @@ function amProcesarUrlParams() {
       return;
     }
 
+    // ── Deep-link directo a Planes (#planes o ?planes=1) desde emails/WA de recordatorio ──
+    if (window.location.hash === '#planes' || params.get('planes') === '1') {
+      setTimeout(function() {
+        if (typeof amMostrarModal === 'function') amMostrarModal('planes');
+      }, 650);
+      return;
+    }
+
     // ── Auto-abrir modal de login/registro ──
     if (params.get('signup') === '1' || params.get('login') === '1') {
       const planSel = params.get('plan');
@@ -481,6 +491,7 @@ window.amRegToggleRol = amRegToggleRol;
 async function amRegistrar() {
   const nombre = $('am-reg-nombre')?.value?.trim();
   const email  = $('am-reg-email')?.value?.trim();
+  const whatsapp = ($('am-reg-whatsapp')?.value || '').replace(/[^\d+]/g, '').trim();
   const pass   = $('am-reg-pass')?.value?.trim();
   const plan   = gv('am-reg-plan') || 'free';
   const rol    = gv('am-reg-rol') || 'agronomo';
@@ -515,6 +526,7 @@ async function amRegistrar() {
   if (btn) { btn.disabled = true; btn.textContent = 'Creando cuenta...'; }
 
   const metadata = { nombre, plan, rol };
+  if (whatsapp) metadata.whatsapp = whatsapp;
   if (rol === 'agronomo') {
     metadata.cpia = cpia;
     metadata.matricula_numero = matricula;
@@ -540,9 +552,15 @@ async function amRegistrar() {
   }
 
   // handle_new_user() en Postgres asigna plan, rol y trial_hasta (+14 días) con seguridad.
-  // Solo persistimos datos profesionales no privilegiados si faltaran.
-  if (data?.user?.id && rol === 'agronomo' && (cpia || matricula)) {
-    const safeUpdates = { cpia, matricula_numero: matricula, matricula_declarada_at: new Date().toISOString() };
+  // Solo persistimos datos profesionales/contacto no privilegiados si faltaran.
+  if (data?.user?.id && (whatsapp || (rol === 'agronomo' && (cpia || matricula)))) {
+    const safeUpdates = {};
+    if (whatsapp) safeUpdates.whatsapp = whatsapp;
+    if (rol === 'agronomo' && (cpia || matricula)) {
+      safeUpdates.cpia = cpia;
+      safeUpdates.matricula_numero = matricula;
+      safeUpdates.matricula_declarada_at = new Date().toISOString();
+    }
     await AM_SB.from('profiles').update(safeUpdates).eq('id', data.user.id).catch(() => {});
   }
 
@@ -619,6 +637,9 @@ function amMostrarPerfil() {
   if (AM_SESION.planHasta) {
     rows.push({ icon: '📅', label: `Plan hasta ${new Date(AM_SESION.planHasta).toLocaleDateString('es-AR')}` });
   }
+  if (AM_SESION.whatsapp) {
+    rows.push({ icon: '📲', label: `WhatsApp ${AM_SESION.whatsapp}` });
+  }
 
   const overlay = document.createElement('div');
   overlay.id = 'am-perfil-panel';
@@ -668,6 +689,7 @@ function amMostrarPerfil() {
     btns.appendChild(mkBtn('💳 Suscribirme · USD 35/mes (MP)', '#1E6B3A', function() { amSuscribir('asesor', 'mensual'); }));
     btns.appendChild(mkBtn('⭐ Plan Anual · USD 350/año (2 meses gratis)', '#9A721E', function() { amSuscribir('asesor', 'anual'); }));
   }
+  btns.appendChild(mkBtn(AM_SESION.whatsapp ? '📲 Editar mi WhatsApp' : '📲 Agregar WhatsApp (avisos)', '#1F5C43', function() { amEditarWhatsappPerfil(); }));
   btns.appendChild(mkBtn('🚪 Cerrar sesión', '#C94A2A', function() { amCerrarSesion(); }));
   if (typeof amOnbStart === 'function') {
     btns.appendChild(mkBtn('🎯 Ver tour de bienvenida', '#2A5A8C', function() { amOnbStart(); }));
@@ -699,6 +721,22 @@ function amMostrarPerfil() {
   overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 }
+
+async function amEditarWhatsappPerfil() {
+  if (!AM_SESION) return;
+  const actual = AM_SESION.whatsapp || '';
+  const ingresado = prompt('Ingresá tu número de WhatsApp con código de área (ej: 3442551234):', actual);
+  if (ingresado === null) return;
+  const limpio = String(ingresado).replace(/[^\d+]/g, '').trim();
+  const { error } = await AM_SB.from('profiles').update({ whatsapp: limpio || null }).eq('id', AM_SESION.id);
+  if (error) {
+    amToast('No se pudo guardar el WhatsApp: ' + error.message, 'err');
+    return;
+  }
+  AM_SESION.whatsapp = limpio;
+  amToast(limpio ? '✅ WhatsApp actualizado.' : 'WhatsApp eliminado de tu perfil.', 'ok');
+}
+window.amEditarWhatsappPerfil = amEditarWhatsappPerfil;
 
 // ── HELPER: seleccionar plan desde modal ──────────────
 // Si el user ya está logueado y elige un plan pago → va directo a MP.

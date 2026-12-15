@@ -90,6 +90,8 @@ const PRECIO_PRO_USD = 35;
 let SESS = null;
 let USERS = [];
 let EVENTS = [];
+let REMINDERS = [];
+let REMINDER_LAST_RUN = null;
 let FILTER = 'all';
 let SEARCH = '';
 let VIEW = 'users';
@@ -158,12 +160,12 @@ async function loadUsers() {
   }
   const baseUsers = data || [];
 
-  // Enriquecer con consumo IA, vigencia de suscripción y lotes extra desde profiles
+  // Enriquecer con consumo IA, vigencia de suscripción, whatsapp y lotes extra desde profiles
   let profMap = {};
   try {
     const { data: profs } = await AM_SB
       .from('profiles')
-      .select('id, plan_hasta, trial_hasta, lotes_extra, ia_calls_this_month, ia_reset_date');
+      .select('id, whatsapp, plan_hasta, trial_hasta, lotes_extra, ia_calls_this_month, ia_reset_date');
     if (Array.isArray(profs)) {
       profs.forEach(p => { profMap[p.id] = p; });
     }
@@ -177,20 +179,40 @@ async function loadUsers() {
     const trialHasta = ex.trial_hasta ? new Date(ex.trial_hasta) : null;
     const esPagoActivo = !!(planHasta && planHasta > ahora);
     const esTrialActivo = !esPagoActivo && !!(trialHasta && trialHasta > ahora);
+    const horasRestTrial = trialHasta ? (trialHasta.getTime() - ahora.getTime()) / 3600000 : null;
+    const diasRestTrial = horasRestTrial != null ? Math.ceil(horasRestTrial / 24) : null;
+    const esPorVencerOVencido = !esPagoActivo && u.rol !== 'admin' && horasRestTrial != null && horasRestTrial <= 96 && horasRestTrial >= -168;
     const resetMes = ex.ia_reset_date ? String(ex.ia_reset_date).slice(0, 7) : mesActual;
     const iaMes = (resetMes === mesActual) ? Number(ex.ia_calls_this_month || 0) : 0;
     return Object.assign({}, u, {
+      whatsapp: ex.whatsapp || '',
       plan_hasta: ex.plan_hasta || null,
       trial_hasta: ex.trial_hasta || null,
       lotes_extra: Number(ex.lotes_extra || 0),
       ia_mes: iaMes,
       esPagoActivo,
-      esTrialActivo
+      esTrialActivo,
+      horasRestTrial,
+      diasRestTrial,
+      esPorVencerOVencido
     });
   });
 
-  await loadEvents();
+  await Promise.all([loadEvents(), loadReminders()]);
   render();
+}
+
+async function loadReminders() {
+  try {
+    const { data } = await AM_SB
+      .from('trial_reminders_log')
+      .select('*')
+      .order('sent_at', { ascending: false })
+      .limit(30);
+    REMINDERS = Array.isArray(data) ? data : [];
+  } catch (_) {
+    REMINDERS = [];
+  }
 }
 
 async function loadEvents() {
@@ -215,6 +237,7 @@ function render() {
   const estudiantes = USERS.filter(u => u.rol === 'estudiante').length;
   const pagosActivos = USERS.filter(u => u.esPagoActivo).length;
   const trialsActivos = USERS.filter(u => u.esTrialActivo).length;
+  const porVencer = USERS.filter(u => u.esPorVencerOVencido).length;
   const totalIaMes = USERS.reduce((a, u) => a + (u.ia_mes || 0), 0);
   const costoIaMes = totalIaMes * COSTO_IA_USD;
   const lotesExtraPagos = USERS.filter(u => u.esPagoActivo).reduce((a, u) => a + (u.lotes_extra || 0), 0);
@@ -226,10 +249,11 @@ function render() {
     if (FILTER === 'pending' && !(u.rol === 'agronomo' && !u.matricula_verificada)) return false;
     if (FILTER === 'paid' && !u.esPagoActivo) return false;
     if (FILTER === 'trial' && !u.esTrialActivo) return false;
+    if (FILTER === 'expiring' && !u.esPorVencerOVencido) return false;
     if (FILTER === 'verified' && !u.matricula_verificada) return false;
     if (FILTER === 'student' && u.rol !== 'estudiante') return false;
     if (q) {
-      const hay = ((u.nombre || '') + ' ' + (u.email || '') + ' ' + (u.matricula_numero || '') + ' ' + (u.cpia || '')).toLowerCase();
+      const hay = ((u.nombre || '') + ' ' + (u.email || '') + ' ' + (u.whatsapp || '') + ' ' + (u.matricula_numero || '') + ' ' + (u.cpia || '')).toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -238,7 +262,7 @@ function render() {
   let html = `
     <div class="admin-stats">
       <div class="stat"><div class="stat-label">Usuarios totales</div><div class="stat-val">${total}</div><div class="stat-sub">${verificados} verif. · ${pendientes} pend.</div></div>
-      <div class="stat ok"><div class="stat-label">💳 Pagos activos</div><div class="stat-val">${pagosActivos}</div><div class="stat-sub">${trialsActivos} en trial 30d</div></div>
+      <div class="stat ok"><div class="stat-label">💳 Pagos activos</div><div class="stat-val">${pagosActivos}</div><div class="stat-sub">${trialsActivos} en trial 14d · ${porVencer} por vencer</div></div>
       <div class="stat gold"><div class="stat-label">💰 MRR estimado</div><div class="stat-val">USD ${mrrUsd}</div><div class="stat-sub">USD ${PRECIO_PRO_USD}/mes + ${lotesExtraPagos} extra</div></div>
       <div class="stat"><div class="stat-label">🤖 Consultas IA (mes)</div><div class="stat-val">${totalIaMes}</div><div class="stat-sub">Cupo 30/mes por pro</div></div>
       <div class="stat ${costoIaMes > mrrUsd * 0.15 && mrrUsd > 0 ? 'warn' : 'ok'}"><div class="stat-label">⚡ Costo IA est.</div><div class="stat-val">USD ${costoIaMes.toFixed(2)}</div><div class="stat-sub">${pctIaSobreMrr !== '—' ? (pctIaSobreMrr + '% del MRR') : '~$0,02/consulta'}</div></div>
@@ -268,6 +292,7 @@ function render() {
         <button onclick="setFilter('pending')" class="${FILTER==='pending'?'active':''}">⚠️ Pendientes (${pendientes})</button>
         <button onclick="setFilter('paid')" class="${FILTER==='paid'?'active':''}">💳 Pagos (${pagosActivos})</button>
         <button onclick="setFilter('trial')" class="${FILTER==='trial'?'active':''}">🧪 Trial (${trialsActivos})</button>
+        <button onclick="setFilter('expiring')" class="${FILTER==='expiring'?'active':''}">⏰ Por vencer (${porVencer})</button>
         <button onclick="setFilter('verified')" class="${FILTER==='verified'?'active':''}">✓ Verificados (${verificados})</button>
         <button onclick="setFilter('student')" class="${FILTER==='student'?'active':''}">🎓 Estudiantes (${estudiantes})</button>
       </div>
@@ -305,16 +330,20 @@ function render() {
         : u.rol === 'admin' ? '<span class="badge b-verif">Admin</span>'
         : '<span class="badge b-free">Demo</span>';
 
-    const accion = (u.rol === 'agronomo' && !u.matricula_verificada && u.matricula_numero)
+    const accionMat = (u.rol === 'agronomo' && !u.matricula_verificada && u.matricula_numero)
       ? `<button class="act" onclick="verificarMatricula('${esc(u.id)}', true)">Verificar ✓</button>`
       : u.matricula_verificada
         ? `<button class="act act-rev" onclick="verificarMatricula('${esc(u.id)}', false)">Revocar</button>`
         : '';
+    const accionWa = (!u.esPagoActivo && u.rol !== 'admin' && u.trial_hasta)
+      ? `<button class="act" style="background:linear-gradient(135deg,#1D7A47,#25A25A);margin-left:.3rem" title="${u.whatsapp ? 'Enviar seguimiento WhatsApp a ' + esc(u.whatsapp) : 'Abrir WhatsApp con mensaje listo'}" onclick="abrirWaSeguimiento('${esc(u.id)}')">📲 WA</button>`
+      : '';
+    const accion = `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:.25rem">${accionMat}${accionWa}</div>`;
 
     const iaCol = u.ia_mes >= 25 ? '#F69C7B' : u.ia_mes >= 12 ? '#F7D888' : '#8FF0B0';
     html += `
       <tr>
-        <td><strong>${esc(u.nombre || '—')}</strong><div style="font-size:.73rem;color:rgba(237,224,196,.58)">${esc(u.email)}</div></td>
+        <td><strong>${esc(u.nombre || '—')}</strong><div style="font-size:.73rem;color:rgba(237,224,196,.58)">${esc(u.email)}${u.whatsapp ? (' · 📲 ' + esc(u.whatsapp)) : ''}</div></td>
         <td><span class="badge b-${u.rol === 'admin' ? 'verif' : u.rol === 'estudiante' ? 'trial' : 'free'}">${esc(u.rol)}</span></td>
         <td><code style="font-family:'DM Mono',monospace;font-size:.75rem">${matInfo}</code></td>
         <td><span class="badge ${planBadge}">${esc(u.plan || 'free')}</span><div style="font-size:.7rem;color:rgba(237,224,196,.56);margin-top:.18rem">${esc(vigencia)}</div></td>
@@ -347,7 +376,7 @@ function renderBiz(m) {
       <div class="biz-card">
         <h3>💰 Unit Economics Mensual</h3>
         <div class="biz-row"><span>Suscripciones pagas activas</span><strong>${m.pagosActivos} × USD ${PRECIO_PRO_USD}</strong></div>
-        <div class="biz-row"><span>Usuarios en prueba 30 días</span><strong>${m.trialsActivos}</strong></div>
+        <div class="biz-row"><span>Usuarios en prueba 14 días</span><strong>${m.trialsActivos}</strong></div>
         <div class="biz-row"><span>Ingresos recurrentes (MRR)</span><strong style="color:#7BE0A0">USD ${m.mrrUsd.toFixed(2)}</strong></div>
         <div class="biz-row"><span>Costo API Anthropic est. (${m.totalIaMes} cons.)</span><strong style="color:#F7D888">USD ${m.costoIaMes.toFixed(2)}</strong></div>
         <div class="biz-row"><span>Margen neto tras IA</span><strong style="color:#7BE0A0">USD ${margenBrutoSaaS.toFixed(2)}</strong></div>
@@ -357,15 +386,49 @@ function renderBiz(m) {
         ${topHtml}
       </div>
     </div>
+    ${renderRemindersCard()}
     <div class="biz-card">
       <h3>⚙️ Checklist Operativo de Producción (Supabase + Mercado Pago)</h3>
-      <div class="biz-row"><span>Edge Function <code>claude-proxy</code> (límite 30/mes + CORS)</span><span class="badge b-verif">Deploy via Supabase CLI</span></div>
-      <div class="biz-row"><span>Edge Function <code>mp-crear-suscripcion</code> (Plan Profesional USD 35)</span><span class="badge b-pend">Revisar ARS vs USD oficial</span></div>
-      <div class="biz-row"><span>Edge Function <code>mp-webhook</code> (idempotencia pagos + authorized_payments)</span><span class="badge b-verif">Actualizada en repo</span></div>
+      <div class="biz-row"><span>Edge Function <code>claude-proxy</code> (límite 10 trial / 30 pago + CORS)</span><span class="badge b-verif">Activa en producción</span></div>
+      <div class="biz-row"><span>Edge Function <code>mp-crear-suscripcion</code> (USD 35/mes + USD 350/año al oficial)</span><span class="badge b-verif">Activa en producción</span></div>
+      <div class="biz-row"><span>Edge Function <code>mp-webhook</code> (idempotencia pagos + authorized_payments)</span><span class="badge b-verif">Activa en producción</span></div>
+      <div class="biz-row"><span>Edge Function <code>trial-reminders</code> + cron diario 09:00 ART (Día 11 / 14 / Post)</span><span class="badge b-verif">Programada</span></div>
       <div class="biz-row"><span>Seguridad HTTP (<code>vercel.json</code> CSP + HSTS + <code>api/_guard.js</code>)</span><span class="badge b-verif">Activa</span></div>
     </div>
     ${renderClientErrorsCard()}
   `;
+}
+
+function renderRemindersCard() {
+  const runBox = REMINDER_LAST_RUN
+    ? `<div style="margin:.65rem 0;padding:.7rem .85rem;border-radius:10px;background:#0B1810;border:1px solid rgba(232,184,75,.32);font-size:.78rem;line-height:1.55">
+        <div><strong>Última ejecución manual:</strong> ${REMINDER_LAST_RUN.dry_run ? 'Simulación (Dry-Run)' : 'Envío real'} ·
+          Proveedor Resend: <strong style="color:${REMINDER_LAST_RUN.provider_configured ? '#7BE0A0' : '#F69C7B'}">${REMINDER_LAST_RUN.provider_configured ? 'Configurado ✓' : 'Falta RESEND_API_KEY en Supabase'}</strong>
+        </div>
+        <div style="color:rgba(237,224,196,.78)">Candidatos detectados: <strong>${REMINDER_LAST_RUN.candidates_total || 0}</strong> · Pendientes: <strong>${REMINDER_LAST_RUN.pending_count || 0}</strong> · Enviados: <strong style="color:#7BE0A0">${REMINDER_LAST_RUN.sent_count || 0}</strong> · Fallidos: <strong style="color:#F69C7B">${REMINDER_LAST_RUN.failed_count || 0}</strong></div>
+      </div>`
+    : '';
+  const histRows = REMINDERS.length
+    ? REMINDERS.slice(0, 8).map(r => {
+        const dt = r.sent_at ? new Date(r.sent_at).toLocaleString('es-AR') : '—';
+        const stCls = r.status === 'sent' ? 'b-verif' : r.status === 'failed' ? 'b-exp' : 'b-pend';
+        return `<div class="biz-row"><span><code>${esc(r.milestone)}</code> · ${esc(r.recipient)} (${esc(r.channel)})</span><span><span class="badge ${stCls}">${esc(r.status)}</span> <span style="font-size:.7rem;color:rgba(237,224,196,.55);margin-left:.35rem">${esc(dt)}</span></span></div>`;
+      }).join('')
+    : '<div style="font-size:.8rem;color:rgba(237,224,196,.58)">Todavía no hay envíos registrados en <code>trial_reminders_log</code>. El cron corre todos los días a las 09:00 hs ART.</div>';
+  return `<div class="biz-card" style="margin-bottom:1rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.5rem">
+      <h3 style="margin:0">📬 Avisos Automáticos de Prueba (Email + WhatsApp)</h3>
+      <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+        <button class="act" style="background:linear-gradient(135deg,#2A5A8C,#3B78B5)" onclick="dispararAvisosTrial(true)">🧪 Simular (Dry-Run)</button>
+        <button class="act" onclick="dispararAvisosTrial(false)">📧 Enviar avisos pendientes ahora</button>
+      </div>
+    </div>
+    <div style="font-size:.76rem;color:rgba(237,224,196,.68);margin-bottom:.4rem">
+      Disparo automático diario <strong>09:00 hs ART</strong> en 3 hitos: <code>day_11</code> (faltan 3 días), <code>day_14</code> (último día) y <code>expired_1d</code> (1 día post-vencimiento). Para seguimiento personal por WhatsApp usá el botón <strong>📲 WA</strong> en la pestaña Usuarios → <strong>⏰ Por vencer</strong>.
+    </div>
+    ${runBox}
+    ${histRows}
+  </div>`;
 }
 
 function renderClientErrorsCard() {
@@ -439,6 +502,62 @@ async function verificarMatricula(userId, verificar) {
   await loadUsers();
 }
 
+function normalizarWaAr(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = '549' + d;
+  else if (d.startsWith('54') && !d.startsWith('549') && d.length === 12) d = '549' + d.slice(2);
+  return d;
+}
+
+function abrirWaSeguimiento(userId) {
+  const u = USERS.find(x => x.id === userId);
+  if (!u) return;
+  const primerNombre = (u.nombre || 'colega').trim().split(/\s+/)[0];
+  const linkPlanes = 'https://agromotor.com.ar/app.html#planes';
+  let msg = '';
+  if (u.esTrialActivo) {
+    const dias = Math.max(1, u.diasRestTrial || 1);
+    const diasTxt = dias === 1 ? '1 día' : (dias + ' días');
+    msg = `Hola ${primerNombre}, ¿cómo andás? Te escribo de AgroMotor porque te quedan ${diasTxt} de tu prueba gratuita. ¿Pudiste probar el radar satelital y los módulos con tus lotes? Si querés continuar sin cortes podés activar el Plan Profesional (USD 35/mes o USD 350/año con 2 meses gratis) directo acá: ${linkPlanes}`;
+  } else {
+    msg = `Hola ${primerNombre}, ¿cómo estás? Te escribo de AgroMotor: tu prueba gratuita de 14 días ya venció, pero todos tus lotes quedaron guardados intactos. Si querés que te ayude con algo o activar el Plan Profesional (USD 35/mes o USD 350/año con 2 meses gratis), podés hacerlo acá: ${linkPlanes}`;
+  }
+  const tel = normalizarWaAr(u.whatsapp);
+  const url = tel
+    ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank', 'noopener');
+}
+
+async function dispararAvisosTrial(dryRun) {
+  if (!dryRun && !confirm('¿Enviar ahora los emails pendientes de vencimiento de prueba?')) return;
+  try {
+    const { data: { session } } = await AM_SB.auth.getSession();
+    if (!session) { alert('Sesión expirada.'); return; }
+    const resp = await fetch(AM_CONFIG.supabase.url + '/functions/v1/trial-reminders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token,
+      },
+      body: JSON.stringify({ dry_run: !!dryRun }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      alert('Error en trial-reminders: ' + (data.error || resp.status));
+      return;
+    }
+    REMINDER_LAST_RUN = data;
+    await loadReminders();
+    render();
+  } catch (e) {
+    alert('Error de red al invocar trial-reminders: ' + e.message);
+  }
+}
+
 window.adminLogin = adminLogin;
 window.adminLogout = adminLogout;
 window.loadUsers = loadUsers;
@@ -446,6 +565,8 @@ window.setFilter = setFilter;
 window.setSearch = setSearch;
 window.setView = setView;
 window.verificarMatricula = verificarMatricula;
+window.abrirWaSeguimiento = abrirWaSeguimiento;
+window.dispararAvisosTrial = dispararAvisosTrial;
 
 init();
 </script>
