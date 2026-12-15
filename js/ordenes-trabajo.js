@@ -375,39 +375,43 @@
       '</div>';
     }).join('');
 
+    var lblSt = 'font-size:.67rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(237,224,196,.78);display:block';
+    var inpSt = 'width:100%;margin-top:.25rem;padding:.46rem .55rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#F5F0E6;font-size:.8rem;font-weight:500;text-transform:none;letter-spacing:0';
     var overlay = document.createElement('div');
     overlay.id = 'am-ot-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(8,16,12,.76);display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10040;background:rgba(8,16,12,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto';
     overlay.innerHTML =
-      '<div style="width:100%;max-width:560px;background:#12261A;color:#F5F0E6;border:1px solid rgba(200,162,85,.38);border-radius:16px;padding:1.15rem 1.25rem;box-shadow:0 18px 48px rgba(0,0,0,.45)">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.75rem">' +
-          '<div><div style="font-size:.66rem;font-weight:900;letter-spacing:.1em;color:#C8A255;text-transform:uppercase">📋 Orden de Trabajo Remota</div>' +
-          '<div style="font-size:1.05rem;font-weight:800">' + _esc(_modalPrefill.loteNombre || (lote && lote.nombre) || 'Lote') + '</div></div>' +
-          '<button type="button" onclick="document.getElementById(\'am-ot-modal\').remove()" style="background:none;border:none;color:#F5F0E6;font-size:1.25rem;cursor:pointer">✕</button>' +
+      '<div style="width:100%;max-width:580px;background:#12261A;color:#F5F0E6;border:1px solid rgba(200,162,85,.38);border-radius:16px;padding:1.2rem 1.3rem;box-shadow:0 18px 48px rgba(0,0,0,.48)">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.85rem">' +
+          '<div><div style="font-size:.66rem;font-weight:900;letter-spacing:.1em;color:#E8B84B;text-transform:uppercase">📋 Orden de Trabajo Remota</div>' +
+          '<div style="font-size:1.1rem;font-weight:800;color:#F5F0E6">' + _esc(_modalPrefill.loteNombre || (lote && lote.nombre) || 'Lote') + '</div></div>' +
+          '<button type="button" onclick="document.getElementById(\'am-ot-modal\').remove()" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:8px;width:32px;height:32px;color:#F5F0E6;font-size:1rem;cursor:pointer">✕</button>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-bottom:.65rem">' +
-          '<label style="font-size:.7rem">Contratista / Encargado guardado<select id="ot-ctr-sel" onchange="window.amOTCargarContratista(this.value)" style="width:100%;margin-top:.2rem;padding:.42rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#fff;font-size:.76rem">' + optsCtr + '</select></label>' +
-          '<label style="font-size:.7rem">Ventana meteorológica<input id="ot-ventana" type="text" value="' + _esc(_modalPrefill.ventanaOptima || 'Verificar viento <15 km/h y HR >55%') + '" style="width:100%;margin-top:.2rem;padding:.42rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#fff;font-size:.76rem"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.7rem">' +
+          '<label style="' + lblSt + '">Contratista / Encargado guardado<select id="ot-ctr-sel" onchange="window.amOTCargarContratista(this.value)" style="' + inpSt + '">' + optsCtr + '</select></label>' +
+          '<label style="' + lblSt + '">Ventana meteorológica<input id="ot-ventana" type="text" value="' + _esc(_modalPrefill.ventanaOptima || 'Verificar viento <15 km/h y HR >55%') + '" style="' + inpSt + '"></label>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-bottom:.7rem">' +
-          '<label style="font-size:.7rem">Nombre destinatario<input id="ot-dest-nom" type="text" placeholder="Ej: Juan (Mosquito)" style="width:100%;margin-top:.2rem;padding:.42rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#fff;font-size:.76rem"></label>' +
-          '<label style="font-size:.7rem">WhatsApp (con cód. país)<input id="ot-dest-tel" type="tel" placeholder="5493442..." style="width:100%;margin-top:.2rem;padding:.42rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#fff;font-size:.76rem"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.75rem">' +
+          '<label style="' + lblSt + '">Nombre destinatario<input id="ot-dest-nom" type="text" placeholder="Ej: Juan (Mosquito)" style="' + inpSt + '"></label>' +
+          '<label style="' + lblSt + '">WhatsApp (ej: 3454023644)<input id="ot-dest-tel" type="tel" placeholder="5493442..." style="' + inpSt + '"></label>' +
         '</div>' +
 
-        '<div style="margin-bottom:.7rem"><div style="font-size:.68rem;font-weight:800;color:#C8A255;margin-bottom:.35rem">RECETA / ORDEN DE CARGA</div><div style="display:flex;flex-direction:column;gap:.3rem">' + prodsHtml + '</div></div>' +
+        '<div style="margin-bottom:.75rem"><div style="font-size:.68rem;font-weight:800;color:#E8B84B;letter-spacing:.05em;margin-bottom:.38rem">RECETA / ORDEN DE CARGA</div><div style="display:flex;flex-direction:column;gap:.3rem">' + prodsHtml + '</div></div>' +
 
-        '<label style="display:block;font-size:.7rem;margin-bottom:.85rem">Indicaciones para campo<textarea id="ot-notas" rows="2" placeholder="Ej: Arrancar por cabecera norte, dejar 100 m de buffer en el alambrado lindero..." style="width:100%;margin-top:.2rem;padding:.45rem;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:#0C1B12;color:#fff;font-size:.76rem">' + _esc(_modalPrefill.notas || '') + '</textarea></label>' +
+        '<label style="' + lblSt + ';margin-bottom:.9rem">Indicaciones para campo<textarea id="ot-notas" rows="2" placeholder="Ej: Arrancar por cabecera norte, dejar 100 m de buffer en el alambrado lindero..." style="' + inpSt + '">' + _esc(_modalPrefill.notas || '') + '</textarea></label>' +
 
         '<div style="display:flex;flex-wrap:wrap;gap:.45rem">' +
-          '<button type="button" onclick="window.amOTDespachar(\'whatsapp\')" style="flex:1;min-width:170px;background:#25D366;color:#082012;border:none;border-radius:9px;padding:.58rem .85rem;font-size:.78rem;font-weight:800;cursor:pointer">📲 Enviar por WhatsApp</button>' +
-          '<button type="button" onclick="window.amOTDespachar(\'link\')" style="background:rgba(200,162,85,.2);color:#F4D694;border:1px solid rgba(200,162,85,.5);border-radius:9px;padding:.58rem .8rem;font-size:.76rem;font-weight:700;cursor:pointer">🔗 Copiar Link Campo</button>' +
-          '<button type="button" onclick="window.amOTDespachar(\'pdf\')" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:.58rem .8rem;font-size:.76rem;font-weight:700;cursor:pointer">📄 PDF OT</button>' +
+          '<button type="button" onclick="window.amOTDespachar(\'whatsapp\')" style="flex:1;min-width:165px;background:#25D366;color:#082012;border:none;border-radius:9px;padding:.58rem .85rem;font-size:.78rem;font-weight:800;cursor:pointer">📲 Enviar por WhatsApp</button>' +
+          '<button type="button" onclick="window.amOTDespachar(\'abrir\')" style="background:rgba(99,179,237,.16);color:#B4DFFB;border:1px solid rgba(99,179,237,.45);border-radius:9px;padding:.58rem .75rem;font-size:.75rem;font-weight:700;cursor:pointer">📱 Vista Campo</button>' +
+          '<button type="button" onclick="window.amOTDespachar(\'link\')" style="background:rgba(200,162,85,.2);color:#F4D694;border:1px solid rgba(200,162,85,.5);border-radius:9px;padding:.58rem .75rem;font-size:.75rem;font-weight:700;cursor:pointer">🔗 Copiar Link</button>' +
+          '<button type="button" onclick="window.amOTDespachar(\'pdf\')" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:.58rem .75rem;font-size:.75rem;font-weight:700;cursor:pointer">📄 PDF OT</button>' +
         '</div>' +
-        (histHtml ? '<div style="margin-top:.85rem;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.12)"><div style="font-size:.66rem;font-weight:800;color:rgba(245,240,230,.6);margin-bottom:.35rem">ÚLTIMAS ÓRDENES DEL LOTE</div><div style="display:flex;flex-direction:column;gap:.3rem">' + histHtml + '</div></div>' : '') +
+        (histHtml ? '<div style="margin-top:.85rem;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.12)"><div style="font-size:.66rem;font-weight:800;color:rgba(245,240,230,.68);margin-bottom:.35rem">ÚLTIMAS ÓRDENES DEL LOTE</div><div style="display:flex;flex-direction:column;gap:.3rem">' + histHtml + '</div></div>' : '') +
       '</div>';
 
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
     document.body.appendChild(overlay);
   }
 
@@ -421,6 +425,16 @@
     if (t) t.value = c.telefono || '';
   };
 
+  function _normTelWA(raw) {
+    var d = String(raw || '').replace(/[^\d]/g, '');
+    if (!d) return '';
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.indexOf('0') === 0) d = d.slice(1);
+    if (d.length === 10 && d.indexOf('54') !== 0) return '549' + d;
+    if (d.length === 12 && d.indexOf('54') === 0 && d.indexOf('549') !== 0) return '549' + d.slice(2);
+    return d;
+  }
+
   window.amOTDespachar = function (canal) {
     var payload = Object.assign({}, _modalPrefill || {}, {
       destinatarioNombre: (document.getElementById('ot-dest-nom') || {}).value || '',
@@ -431,6 +445,9 @@
     var ot = crearOT(payload);
     if (canal === 'pdf') {
       exportarPDF(ot);
+    } else if (canal === 'abrir') {
+      try { window.open(ot.fieldUrl, '_blank', 'noopener'); } catch (_) {}
+      if (typeof window.amToast === 'function') window.amToast('Orden ' + ot.id + ' abierta en Vista Campo', 'ok');
     } else if (canal === 'link') {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(ot.fieldUrl).then(function () {
@@ -438,7 +455,7 @@
         });
       }
     } else {
-      var tel = String(ot.destinatarioTel || '').replace(/[^\d]/g, '');
+      var tel = _normTelWA(ot.destinatarioTel);
       var txt = buildWhatsAppText(ot, ot.fieldUrl);
       var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(txt);
       try { window.open(url, '_blank', 'noopener'); } catch (_) {}
@@ -478,7 +495,7 @@
     var lista = (l && l.data && Array.isArray(l.data.ordenesTrabajo)) ? l.data.ordenesTrabajo : [];
     var ot = lista.find(function (x) { return x && x.id === otId; });
     if (!ot) return;
-    var tel = String(ot.destinatarioTel || '').replace(/[^\d]/g, '');
+    var tel = _normTelWA(ot.destinatarioTel);
     var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(buildWhatsAppText(ot, ot.fieldUrl || buildFieldUrl(ot)));
     try { window.open(url, '_blank', 'noopener'); } catch (_) {}
   };
