@@ -10817,3 +10817,5 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
 .dec-pick-btn { background: linear-gradient(135deg, #246B40, #3A8A56); color: #fff; border: 1px solid rgba(116, 214, 152, .4); border-radius: 8px; padding: .38rem .78rem; font-size: .73rem; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
 .dec-pick-btn:hover { filter: brightness(1.1); }
 .dec-foot-note { margin-top: .65rem; font-size: .71rem; color: rgba(237, 224, 196, .58); padding: .55rem .8rem; border-radius: 9px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(237, 224, 196, .1); line-height: 1.45; }
+#mod-cosecha .mod-nav { flex-wrap: wrap; gap: .35rem; }
+#mod-cosecha .mod-tab { padding: .48rem .78rem; font-size: .76rem; }

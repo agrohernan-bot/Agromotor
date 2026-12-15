@@ -1758,9 +1758,11 @@ Elaborá un análisis conciso (3-4 párrafos, español rioplatense, directo y si
     readState();
     const cultMap = { soja: 'Soja', maiz: 'Maiz', trigo: 'Trigo', cebada: 'Cebada', girasol: 'Girasol', sorgo: 'Sorgo' };
     const ck = cultMap[String(S.cultivo || '').toLowerCase()] || 'Soja';
+    const lote = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const haReal = S.superficie || parseFloat((lote && lote.data && (lote.data.superficie || lote.data.ha)) || 0);
     if ($('mpre-cult')) $('mpre-cult').value = ck;
     if ($('mpre-precio') && S.precioUSD > 0) $('mpre-precio').value = Math.round(S.precioUSD);
-    if ($('mpre-ha') && S.ha > 0) $('mpre-ha').value = S.ha;
+    if ($('mpre-ha') && haReal > 0) $('mpre-ha').value = haReal;
     return cosCalcPerdidas();
   }
 
