@@ -393,26 +393,22 @@ function _sincronizarResumenLote(lote) {
 function _detectarHracUsadosEnLote(lote) {
   var counts = {};
   var textos = [];
-  if (lote && lote.data) {
-    var hist = lote.data.pulvHistorial || lote.data.aplicaciones || [];
-    if (Array.isArray(hist)) {
-      hist.forEach(function (r) { textos.push((r.producto || '') + ' ' + (r.productos || '') + ' ' + (r.nota || '')); });
+  if (typeof window.amGetAplicacionesEjecutadas === 'function') {
+    window.amGetAplicacionesEjecutadas(lote).forEach(function (r) {
+      if (r && r._texto) textos.push(r._texto);
+    });
+  } else if (lote && lote.data) {
+    var sources = [];
+    if (lote.data.pulverizacion && Array.isArray(lote.data.pulverizacion.aplicaciones)) {
+      sources = sources.concat(lote.data.pulverizacion.aplicaciones);
     }
-    if (lote.data.pulverizacion && lote.data.pulverizacion.ultimaOrden) {
-      textos.push(JSON.stringify(lote.data.pulverizacion.ultimaOrden));
-    }
+    if (Array.isArray(lote.data.pulvHistorial)) sources = sources.concat(lote.data.pulvHistorial);
+    if (Array.isArray(lote.data.aplicaciones)) sources = sources.concat(lote.data.aplicaciones);
+    sources.forEach(function (r) {
+      if (!r || r.ejecutada === false) return;
+      textos.push((r.producto || '') + ' ' + (r.productos || '') + ' ' + (r.obs || '') + ' ' + (r.nota || ''));
+    });
   }
-  try {
-    var regLS = JSON.parse(_ls('am_pulv_reg_v1') || '[]');
-    if (Array.isArray(regLS)) {
-      var nom = lote && lote.nombre ? lote.nombre.toLowerCase() : '';
-      regLS.forEach(function (r) {
-        if (!nom || String(r.lote || '').toLowerCase().includes(nom)) {
-          textos.push((r.producto || '') + ' ' + (r.obs || ''));
-        }
-      });
-    }
-  } catch (_) {}
 
   var patrones = [
     { g: '1',  re: /cletodim|haloxifop|quizalofop|pinoxaden|graminicida|accasa/i },
@@ -1045,7 +1041,15 @@ window.mzGuardarRelevamientoBitacora = function () {
     window.amBitacoraAgregar({
       tipo: 'recorrida',
       nota: 'Relevamiento MIM (' + items.length + ' especies): ' + items.join(' · '),
-      quick: { estado: 'Regular', stand: 'Bueno', malezas: items.length >= 3 ? 'Infestación alta' : 'Presencia media/alta', sanidad: 'Monitorear', agua: 'Adecuada', prioridad: 'Alta' },
+      quick: {
+        estado: 'Regular',
+        stand: 'Sin evaluar',
+        malezas: items.length >= 3 ? 'Infestación alta' : 'Presencia media/alta',
+        sanidad: 'Sin evaluar',
+        agua: 'Sin evaluar',
+        prioridad: 'Alta',
+        origenObservacion: 'malezas'
+      },
       extra: { relevamientoMalezas: mapa }
     });
     if (typeof window.amToast === 'function') window.amToast('📝 Relevamiento de ' + items.length + ' malezas guardado en Bitácora', 'ok');

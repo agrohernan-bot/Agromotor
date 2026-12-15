@@ -848,8 +848,16 @@
   // ═══════════════════════════════════════════════════════════════
   function leerMonitoreoLote() {
     var lote = loteActivoAM();
-    return (lote && lote.data && lote.data.plagasMonitoreo && typeof lote.data.plagasMonitoreo === 'object')
+    var raw = (lote && lote.data && lote.data.plagasMonitoreo && typeof lote.data.plagasMonitoreo === 'object')
       ? lote.data.plagasMonitoreo : {};
+    var out = {};
+    Object.keys(raw).forEach(function (k) {
+      var rec = raw[k];
+      if (!rec) return;
+      if (typeof window.amEsConteoVigente === 'function' && !window.amEsConteoVigente(rec, lote, 21)) return;
+      out[k] = rec;
+    });
+    return out;
   }
 
   function buscarPlagaPorId(pestId) {
@@ -869,10 +877,11 @@
   function evalEstadoUDE(val, ude) {
     if (val === '' || val === null || val === undefined || isNaN(Number(val))) return null;
     var n = Number(val);
-    if (n <= 0) return { cls: 'ok', txt: '🟢 Sin detección (0 ' + ude.unidad + ')' };
-    if (n >= ude.umbral) return { cls: 'high', txt: '🔴 Supera UDE (' + n + ' ≥ ' + ude.umbral + ' ' + ude.unidad + ') — Control recomendado' };
-    if (n >= ude.alerta) return { cls: 'med', txt: '🟡 En vigilancia (' + n + ' / UDE ' + ude.umbral + ' ' + ude.unidad + ') — Revisar en 48–72 h' };
-    return { cls: 'ok', txt: '🟢 Bajo UDE (' + n + ' / ' + ude.umbral + ' ' + ude.unidad + ')' };
+    if (n < 0) return null;
+    if (n === 0) return { cls: 'ok', txt: '🟢 Sin detección (0 ' + ude.unidad + ')' };
+    if (n >= ude.umbral) return { cls: 'high', txt: '🔴 Supera umbral ref. INTA (' + n + ' ≥ ' + ude.umbral + ' ' + ude.unidad + ') — Evaluar control' };
+    if (n >= ude.alerta) return { cls: 'med', txt: '🟡 En vigilancia (' + n + ' / umbral ref. ' + ude.umbral + ' ' + ude.unidad + ') — Revisar en 48–72 h' };
+    return { cls: 'ok', txt: '🟢 Bajo umbral ref. (' + n + ' / ' + ude.umbral + ' ' + ude.unidad + ')' };
   }
 
   window.amPlagasGuardarConteo = function (pestId, rawVal) {
@@ -884,19 +893,37 @@
     var num = rawVal === '' ? null : parseFloat(rawVal);
     var badgeEl = document.getElementById('plg-ude-res-' + pestId);
 
+    if (num !== null && !isNaN(num) && num < 0) {
+      if (badgeEl) { badgeEl.className = 'plg-ude-verdict'; badgeEl.textContent = '⚠️ El conteo no puede ser negativo'; }
+      if (typeof window.amToast === 'function') window.amToast('El conteo de plagas no puede ser negativo.', 'warn');
+      return;
+    }
+
     if (num === null || isNaN(num)) {
       delete lote.data.plagasMonitoreo[pestId];
       if (badgeEl) { badgeEl.className = 'plg-ude-verdict'; badgeEl.textContent = 'Sin conteo cargado'; }
     } else {
       var ev = evalEstadoUDE(num, pest.ude);
-      lote.data.plagasMonitoreo[pestId] = {
+      var ctxC = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
+      var registro = {
+        plagaId: pestId,
         valor: num,
         estado: ev.cls,
         nombre: pest.name,
         unidad: pest.ude.unidad,
         umbral: pest.ude.umbral,
-        fecha: today()
+        tipoUmbral: 'umbral_tecnico_referencia_inta',
+        cultivo: (ctxC && (ctxC.cultivo || ctxC.cultivoLabel)) || (lote.data && lote.data.cultivo) || '',
+        campania: (ctxC && (ctxC.campania || ctxC.fechaSiembra)) || '',
+        fecha: today(),
+        ts: new Date().toISOString()
       };
+      lote.data.plagasMonitoreo[pestId] = registro;
+      if (!Array.isArray(lote.data.plagasHistorial)) lote.data.plagasHistorial = [];
+      lote.data.plagasHistorial.push(registro);
+      if (lote.data.plagasHistorial.length > 100) {
+        lote.data.plagasHistorial = lote.data.plagasHistorial.slice(-100);
+      }
       if (badgeEl) { badgeEl.className = 'plg-ude-verdict is-' + ev.cls; badgeEl.textContent = ev.txt; }
     }
     if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
@@ -933,11 +960,12 @@
         nota: nota,
         quick: {
           estado: (mon && mon.estado === 'high') ? 'Critico' : 'Regular',
-          stand: 'Bueno',
-          malezas: 'Controladas',
+          stand: 'Sin evaluar',
+          malezas: 'Sin evaluar',
           sanidad: (mon && mon.estado === 'high') ? 'Supera UDE — Aplicar' : 'Monitorear',
-          agua: 'Adecuada',
-          prioridad: (mon && mon.estado === 'high') ? 'Alta' : 'Atencion'
+          agua: 'Sin evaluar',
+          prioridad: (mon && mon.estado === 'high') ? 'Alta' : 'Atencion',
+          origenObservacion: 'plagas'
         },
         extra: { plagaId: pest.id, monitoreo: mon || null }
       });
@@ -952,17 +980,22 @@
 
   function detectarIracUsadosEnLote(lote) {
     var counts = {}, textos = [];
-    if (lote && lote.data) {
-      var hist = lote.data.pulvHistorial || lote.data.aplicaciones || [];
-      if (Array.isArray(hist)) hist.forEach(function (r) { textos.push((r.producto || '') + ' ' + (r.productos || '')); });
-    }
-    try {
-      var regLS = JSON.parse(localStorage.getItem('am_pulv_reg_v1') || '[]');
-      var nom = lote && lote.nombre ? lote.nombre.toLowerCase() : '';
-      if (Array.isArray(regLS)) regLS.forEach(function (r) {
-        if (!nom || String(r.lote || '').toLowerCase().includes(nom)) textos.push((r.producto || '') + ' ' + (r.obs || ''));
+    if (typeof window.amGetAplicacionesEjecutadas === 'function') {
+      window.amGetAplicacionesEjecutadas(lote).forEach(function (r) {
+        if (r && r._texto) textos.push(r._texto);
       });
-    } catch (_) {}
+    } else if (lote && lote.data) {
+      var sources = [];
+      if (lote.data.pulverizacion && Array.isArray(lote.data.pulverizacion.aplicaciones)) {
+        sources = sources.concat(lote.data.pulverizacion.aplicaciones);
+      }
+      if (Array.isArray(lote.data.pulvHistorial)) sources = sources.concat(lote.data.pulvHistorial);
+      if (Array.isArray(lote.data.aplicaciones)) sources = sources.concat(lote.data.aplicaciones);
+      sources.forEach(function (r) {
+        if (!r || r.ejecutada === false) return;
+        textos.push((r.producto || '') + ' ' + (r.productos || '') + ' ' + (r.obs || ''));
+      });
+    }
     textos.forEach(function (txt) {
       IRAC_RADAR.forEach(function (g) {
         if (g.re.test(txt)) counts[g.code] = (counts[g.code] || 0) + 1;
@@ -1332,6 +1365,7 @@
       return;
     }
 
+    var targetLoteId = loteAuto && loteAuto.id != null ? String(loteAuto.id) : null;
     var esPreSiembra = siembra > today();
     var btn = document.getElementById('btn-analizar-plagas');
     if (btn) btn.disabled = true;
@@ -1347,6 +1381,8 @@
     Promise.all([archiveP, forecastP, communityP, intaP]).then(function (results) {
       var archiveData = results[0], forecastData = results[1],
           communityReports = results[2], intaData = results[3];
+      var loteActualNow = loteActivoAM();
+      var sigueMismoLote = !targetLoteId || (loteActualNow && String(loteActualNow.id) === targetLoteId);
 
       var dailySummaries = buildDailySummaries(forecastData);
       var histDays = dailySummaries.filter(function (d) { return !d.isForecast; });
@@ -1359,10 +1395,12 @@
       };
 
       if (esPreSiembra) {
-        renderPreSiembra({
-          wSummary: wSummary, intaData: intaData, cultivo: cultivo,
-          siembra: siembra, dailySummaries: dailySummaries, histDays: histDays
-        });
+        if (sigueMismoLote) {
+          renderPreSiembra({
+            wSummary: wSummary, intaData: intaData, cultivo: cultivo,
+            siembra: siembra, dailySummaries: dailySummaries, histDays: histDays
+          });
+        }
         return;
       }
 
@@ -1375,7 +1413,9 @@
       var forecast = calcForecastRisks(dailySummaries, stageCode, cultivo);
 
       try {
-        var lotePl = loteActivoAM();
+        var lotePl = targetLoteId
+          ? (typeof window.amGetLotePorId === 'function' ? window.amGetLotePorId(targetLoteId) : loteAuto)
+          : loteActivoAM();
         if (lotePl) {
           lotePl.data = lotePl.data || {};
           lotePl.data.calcKeys = lotePl.data.calcKeys || {};
@@ -1393,7 +1433,7 @@
           var sinPl = prevAl.filter(function (a) { return a && a.origen !== 'plagas'; });
           activasPl.forEach(function (p) {
             sinPl.push({
-              id: 'plaga_' + p.id, origen: 'plagas', categoria: 'sanidad',
+              id: 'plaga_' + p.id, origen: 'plagas', categoria: 'plagas',
               nivel: p.riskClass === 'high' ? 'CRITICO' : 'ATENCION',
               titulo: 'Plaga: ' + p.name, detalle: p.reason, accion: p.rec, modulo: 'plagas'
             });
@@ -1404,6 +1444,7 @@
         }
       } catch (_) {}
 
+      if (!sigueMismoLote) return;
       renderMain({
         stageInfo: stageResult, wSummary: wSummary, pestRisks: pestRisks,
         forecastData: forecast, communityReports: communityReports,

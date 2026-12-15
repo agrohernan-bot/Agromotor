@@ -350,6 +350,8 @@ async function evaluarAlertas({
   estadoFenologia = null,
   signal,
 } = {}) {
+  const loteInicial = typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
+  const targetLoteId = loteInicial && loteInicial.id != null ? String(loteInicial.id) : null;
   const cultivo     = leerLS(ALERTAS_LS_IN_CULTIVO, "soja");
   const etapaActual = leerLS(ALERTAS_LS_IN_ETAPA_ACTUAL, "");
   const fechaFinEtapa = leerLS(ALERTAS_LS_IN_FECHA_ETAPA, null);
@@ -414,28 +416,40 @@ async function evaluarAlertas({
   const orden = { critica: 0, advertencia: 1, info: 2 };
   todasAlertas.sort((a, b) => (orden[a.severidad] ?? 3) - (orden[b.severidad] ?? 3));
 
-  // Agregar timestamps
+  // Agregar timestamps y origen explícito para coexistir sin pisar plagas/sanidad
   const ts    = new Date().toISOString();
-  const final = todasAlertas.map((al) => ({ ...al, ts }));
+  const final = todasAlertas.map((al) => ({ ...al, origen: al.origen || "motor-general", ts }));
 
-  // Persistir
-  guardarLS(LS_KEY_ALERTAS, JSON.stringify(final));
-  guardarLS(LS_KEY_ALERTAS_TS,      ts);
+  // Mantener la señal ligada al lote que la originó (targetLoteId), evitando
+  // contaminación cruzada si el usuario cambió de lote durante el fetch async.
+  const loteActual = typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
+  const sigueMismoLote = !targetLoteId || (loteActual && String(loteActual.id) === targetLoteId);
+  let combinadas = final;
 
-  // Mantener la señal ligada al lote que la originó. Así el centro de
-  // decisiones no reutiliza alertas globales al cambiar de lote.
   try {
-    const lote = typeof window.amGetLoteActivo === "function" ? window.amGetLoteActivo() : null;
+    const lote = targetLoteId
+      ? (typeof window.amGetLotePorId === "function" ? window.amGetLotePorId(targetLoteId) : loteInicial)
+      : loteActual;
     if (lote) {
       lote.data = lote.data || {};
       lote.data.calcKeys = lote.data.calcKeys || {};
-      lote.data.calcKeys[LS_KEY_ALERTAS] = JSON.stringify(final);
+      let prev = [];
+      try { prev = JSON.parse(lote.data.calcKeys[LS_KEY_ALERTAS] || "[]"); } catch { prev = []; }
+      if (!Array.isArray(prev)) prev = [];
+      const preservadas = prev.filter((a) => a && (a.origen === "plagas" || a.origen === "alerta-sanitaria"));
+      combinadas = [...final, ...preservadas];
+      lote.data.calcKeys[LS_KEY_ALERTAS] = JSON.stringify(combinadas);
       lote.data.calcKeys[LS_KEY_ALERTAS_TS] = ts;
       if (typeof window.amGuardarLotesEstado === "function") window.amGuardarLotesEstado();
     }
   } catch { /* la persistencia global ya quedó disponible */ }
 
-  return final;
+  if (sigueMismoLote) {
+    guardarLS(LS_KEY_ALERTAS, JSON.stringify(combinadas));
+    guardarLS(LS_KEY_ALERTAS_TS, ts);
+  }
+
+  return combinadas;
 }
 
 /* ──────────────────────── LECTURA ────────────────────────────────────── */

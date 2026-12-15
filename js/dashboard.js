@@ -838,22 +838,24 @@ window.dashGanttRefresh = render;
   function lecturaCampo(bit) {
     var q = bit && bit.quick;
     if (!q) return null;
-    var sanidadAlta = q.sanidad === 'Intervenir/consultar';
+    var esEvaluado = function(v) { return !!v && String(v).toLowerCase() !== 'sin evaluar'; };
+    var sanidadAlta = q.sanidad === 'Intervenir/consultar' || q.sanidad === 'Supera UDE — Aplicar';
     var sanidadMedia = q.sanidad === 'Monitorear';
     var aguaAlta = q.agua === 'Deficit visible' || q.agua === 'Déficit visible';
     var aguaMedia = q.agua === 'Justa';
     var standProblema = q.stand === 'Bajo' || q.stand === 'Manchoneado';
-    var malezasMedia = q.malezas === 'Presencia media/alta';
+    var malezasMedia = q.malezas === 'Presencia media/alta' || q.malezas === 'Infestación alta';
     var prioAlta = q.prioridad === 'Alta';
     var prioMedia = q.prioridad === 'Atencion' || q.prioridad === 'Atención';
-    var nivel = (sanidadAlta || aguaAlta || prioAlta || q.estado === 'Comprometido' || q.stand === 'Bajo') ? 'alta'
+    var nivel = (sanidadAlta || aguaAlta || prioAlta || q.estado === 'Comprometido' || q.estado === 'Critico' || q.stand === 'Bajo') ? 'alta'
       : (sanidadMedia || aguaMedia || standProblema || malezasMedia || prioMedia || q.estado === 'Regular') ? 'media'
       : 'ok';
     var partes = [];
-    if (q.estado) partes.push(q.estado);
-    if (q.stand) partes.push('stand ' + q.stand.toLowerCase());
-    if (q.sanidad) partes.push('sanidad ' + q.sanidad.toLowerCase());
-    if (q.agua) partes.push('agua ' + q.agua.toLowerCase());
+    if (esEvaluado(q.estado)) partes.push(q.estado);
+    if (esEvaluado(q.stand)) partes.push('stand ' + q.stand.toLowerCase());
+    if (esEvaluado(q.malezas)) partes.push('malezas ' + q.malezas.toLowerCase());
+    if (esEvaluado(q.sanidad)) partes.push('sanidad ' + q.sanidad.toLowerCase());
+    if (esEvaluado(q.agua)) partes.push('agua ' + q.agua.toLowerCase());
     return {
       quick: q,
       nivel: nivel,
@@ -1060,7 +1062,35 @@ window.dashGanttRefresh = render;
     if (!fen.fecha) actions.push({ p:'alta', mod:'fen-plan', title:'Completar fecha de siembra', desc:'Sin fecha no se puede ordenar fenología, agua ni riesgos.', btn:'Abrir fenología' });
     if (agua.nivel === 'alta') actions.push({ p:'alta', mod:'hidrico', title:'Actualizar balance hídrico', desc:'El perfil está bajo o el déficit acumulado es relevante.', btn:'Abrir Hídrico' });
     else if (agua.nivel === 'media') actions.push({ p:'media', mod:'hidrico', title:'Revisar agua disponible', desc:'El perfil está en zona intermedia; conviene seguirlo de cerca.', btn:'Ver agua' });
-    if (alerts.length > 0) actions.push({ p:'alta', mod:'alerta-sanitaria', title:'Revisar alertas sanitarias', desc:'Hay ' + alerts.length + ' alerta(s) activas para el lote.', btn:'Ver enfermedades' });
+    if (alerts.length > 0) {
+      var alPorMod = { 'alerta-sanitaria': [], plagas: [], hidrico: [], 'fen-seg': [], pulverizacion: [] };
+      alerts.forEach(function(a) {
+        var m = (a && a.modulo) || '';
+        var orig = String((a && a.origen) || '').toLowerCase();
+        var cat = String((a && (a.categoria || a.tipo)) || '').toLowerCase();
+        var tit = String((a && (a.titulo || a.mensaje)) || '').toLowerCase();
+        if (m === 'plagas' || orig === 'plagas' || cat === 'plagas') alPorMod.plagas.push(a);
+        else if (m === 'alerta-sanitaria' || orig === 'alerta-sanitaria' || cat === 'sanidad' || cat === 'enfermedad') alPorMod['alerta-sanitaria'].push(a);
+        else if (m === 'pulverizacion' || cat === 'viento' || cat === 'pulverizacion') alPorMod.pulverizacion.push(a);
+        else if (m === 'hidrico' || cat === 'agua' || cat === 'hidrico' || cat === 'enso' || /sequ[ií]a|d[eé]ficit|h[ií]dric|agua|lluvia/.test(tit)) alPorMod.hidrico.push(a);
+        else alPorMod['fen-seg'].push(a);
+      });
+      if (alPorMod['alerta-sanitaria'].length > 0) {
+        actions.push({ p:'alta', mod:'alerta-sanitaria', title:'Revisar alertas de enfermedades', desc:'Hay ' + alPorMod['alerta-sanitaria'].length + ' alerta(s) fitopatológicas activas en el lote.', btn:'Ver Enfermedades' });
+      }
+      if (alPorMod.plagas.length > 0) {
+        actions.push({ p:'alta', mod:'plagas', title:'Revisar alertas de plagas', desc:'Hay ' + alPorMod.plagas.length + ' alerta(s) entomológicas activas en el lote.', btn:'Ver Plagas' });
+      }
+      if (alPorMod.hidrico.length > 0 && agua.nivel !== 'alta') {
+        actions.push({ p:'alta', mod:'hidrico', title:'Revisar alerta hídrica / ENSO', desc:'Hay ' + alPorMod.hidrico.length + ' alerta(s) de balance hídrico o clima activas.', btn:'Abrir Hídrico' });
+      }
+      if (alPorMod['fen-seg'].length > 0) {
+        actions.push({ p:'alta', mod:'fen-seg', title:'Revisar alertas térmicas / fenológicas', desc:'Hay ' + alPorMod['fen-seg'].length + ' alerta(s) de helada, golpe de calor o fenología.', btn:'Ver Seguimiento' });
+      }
+      if (alPorMod.pulverizacion.length > 0) {
+        actions.push({ p:'media', mod:'pulverizacion', title:'Revisar alertas de pulverización', desc:'Hay ' + alPorMod.pulverizacion.length + ' alerta(s) de ventana o viento.', btn:'Ver Pulverización' });
+      }
+    }
     if (campo && campo.sanidadAlta && !resVigente.sanitaria) actions.push({ p:'alta', mod:'alerta-sanitaria', title:'Validar sanidad de la recorrida', desc:'Hay una recorrida posterior al último cierre sanitario. Revisar enfermedad, umbral y clima.', btn:'Ver Sanidad' });
     if (campo && campo.aguaAlta && !resVigente.hidrica) actions.push({ p:'alta', mod:'hidrico', title:'Recalcular agua por déficit visual', desc:'Hay una recorrida posterior al último cierre hídrico. Recalcular balance con dato actualizado.', btn:'Abrir Hídrico' });
     if (campo && campo.standProblema && campo.quick.stand === 'Bajo') actions.push({ p:'alta', mod:'fen-seg', title:'Revisar stand bajo', desc:'Ajustar lectura de rendimiento y causa probable desde seguimiento.', btn:'Ver seguimiento' });

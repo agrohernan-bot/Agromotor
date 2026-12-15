@@ -823,12 +823,12 @@ const PRODUCTOS = {
     { nombre: 'Iprodione 50%',         dosis: 1.5,  unidad: 'L/ha',  mezcla: 'dicarboximida' },
   ],
   insecticida: [
-    { nombre: 'Clorpirifos 48%',       dosis: 1.0,  unidad: 'L/ha',  mezcla: 'op', formulacion: 'EC', sigla: 'EC' },
-    { nombre: 'Lambda-cialotrina 5%',  dosis: 0.15, unidad: 'L/ha',  mezcla: 'piretroide', formulacion: 'CS', sigla: 'CS' },
-    { nombre: 'Cipermetrina 25%',      dosis: 0.2,  unidad: 'L/ha',  mezcla: 'piretroide', formulacion: 'EC', sigla: 'EC' },
-    { nombre: 'Imidacloprid 35%',      dosis: 0.25, unidad: 'L/ha',  mezcla: 'neonicotinoide', formulacion: 'SC', sigla: 'SC' },
-    { nombre: 'Metamidofos 60%',       dosis: 0.8,  unidad: 'L/ha',  mezcla: 'op', formulacion: 'SL', sigla: 'SL' },
-    { nombre: 'Spinosad 12%',          dosis: 0.15, unidad: 'L/ha',  mezcla: 'spinosina', formulacion: 'SC', sigla: 'SC' },
+    { nombre: 'Clorantraniliprol 20% SC', dosis: 0.05, unidad: 'L/ha',  mezcla: 'diamida', formulacion: 'SC', sigla: 'SC' },
+    { nombre: 'Lambda-cialotrina 5%',     dosis: 0.15, unidad: 'L/ha',  mezcla: 'piretroide', formulacion: 'CS', sigla: 'CS' },
+    { nombre: 'Cipermetrina 25%',         dosis: 0.2,  unidad: 'L/ha',  mezcla: 'piretroide', formulacion: 'EC', sigla: 'EC' },
+    { nombre: 'Imidacloprid 35%',         dosis: 0.25, unidad: 'L/ha',  mezcla: 'neonicotinoide', formulacion: 'SC', sigla: 'SC' },
+    { nombre: 'Bifentrin 10% EC',         dosis: 0.2,  unidad: 'L/ha',  mezcla: 'piretroide', formulacion: 'EC', sigla: 'EC' },
+    { nombre: 'Spinosad 12%',             dosis: 0.15, unidad: 'L/ha',  mezcla: 'spinosina', formulacion: 'SC', sigla: 'SC' },
   ],
   fertilizante_foliar: [
     { nombre: 'Urea foliar 20%',       dosis: 3.0,  unidad: 'L/ha',  mezcla: 'foliar' },
@@ -1204,9 +1204,40 @@ window.pulvCargarRecetaRapida = function(clave) {
   if (typeof window.amToast === 'function') window.amToast('⚡ Receta "' + rec.label + '" cargada — podés editar dosis o quitar productos', 'ok');
 };
 
+// ── CONTROL REGULATORIO SENASA (Argentina) ──────────────────────────────────
+// Bloquea principios activos dados de baja por normativa oficial para nuevas
+// recetas u órdenes de trabajo, preservando la lectura de registros históricos.
+const AM_PROHIBIDOS_SENASA = [
+  { id: 'clorpirifos',  activo: 'Clorpirifós (etil / metil)', re: /clorpirif[oó]s/i,    norma: 'Res. SENASA 414/2021', motivo: 'Prohibido en Argentina (baja definitiva SENASA).' },
+  { id: 'metamidofos',  activo: 'Metamidofós',                re: /metamidof[oó]s/i,    norma: 'Res. SENASA 149/2016', motivo: 'Prohibido en Argentina por alta toxicidad (Clase Ia/Ib).' },
+  { id: 'endosulfan',   activo: 'Endosulfán',                 re: /endosulf[aá]n/i,     norma: 'Res. SENASA 511/2011', motivo: 'Prohibido en Argentina (Convenio de Estocolmo).' },
+  { id: 'carbofuran',   activo: 'Carbofurán',                 re: /carbofur[aá]n/i,     norma: 'Res. SENASA 263/2018', motivo: 'Prohibido en Argentina (baja definitiva SENASA).' },
+  { id: 'carbosulfan',  activo: 'Carbosulfán',                re: /carbosulf[aá]n/i,    norma: 'Res. SENASA 149/2018', motivo: 'Prohibido en Argentina (baja definitiva SENASA).' },
+  { id: 'monocrotofos', activo: 'Monocrotofós',               re: /monocrotof[oó]s/i,   norma: 'Res. SAGPyA 182/1999', motivo: 'Prohibido en Argentina.' },
+  { id: 'aldicarb',     activo: 'Aldicarb',                   re: /aldicarb/i,          norma: 'Res. SENASA 149/2018', motivo: 'Prohibido en Argentina.' },
+  { id: 'dicofol',      activo: 'Dicofol',                    re: /dicofol/i,           norma: 'Res. SENASA 149/2018', motivo: 'Prohibido en Argentina.' },
+  { id: 'azinfos',      activo: 'Azinfós-metil',              re: /azinf[oó]s/i,        norma: 'Res. SENASA 149/2018', motivo: 'Prohibido en Argentina.' },
+];
+
+function pulvValidarProductoSenasa(nombre, activo) {
+  var texto = String(nombre || '') + ' ' + String(activo || '');
+  for (var i = 0; i < AM_PROHIBIDOS_SENASA.length; i++) {
+    var item = AM_PROHIBIDOS_SENASA[i];
+    if (item.re.test(texto)) {
+      return { bloqueado: true, id: item.id, activo: item.activo, norma: item.norma, motivo: item.motivo };
+    }
+  }
+  return { bloqueado: false };
+}
+
 function pulvAgregarProductoCaldo() {
   var prod = pulvNormalizarProductoCaldo(pulvProductoCaldoPorKey(pulvGetValue('c-producto')));
   if (!prod || !prod.nombre) return;
+  var chk = pulvValidarProductoSenasa(prod.nombre, prod.activo);
+  if (chk.bloqueado) {
+    if (typeof window.amToast === 'function') window.amToast('⛔ Bloqueado por normativa (' + chk.norma + '): ' + chk.activo + ' — ' + chk.motivo, 'err');
+    return;
+  }
   if (!caldoMezclaSeleccionada.some(function(p) { return p.key === prod.key; })) caldoMezclaSeleccionada.push(prod);
   pulvRenderMezclaCaldo();
   calcCaldo();
@@ -1230,13 +1261,19 @@ function pulvCerrarProductoManual() {
 
 function pulvGuardarProductoManual() {
   var nombre = (document.getElementById('pc-new-nombre') || {}).value || '';
+  var activo = (document.getElementById('pc-new-activo') || {}).value || '';
   var dosis = parseFloat((document.getElementById('pc-new-dosis') || {}).value || '');
   if (!nombre.trim() || !dosis) { if (typeof window.amToast === 'function') window.amToast('Completá nombre y dosis del producto', 'warn'); return; }
+  var chk = pulvValidarProductoSenasa(nombre, activo);
+  if (chk.bloqueado) {
+    if (typeof window.amToast === 'function') window.amToast('⛔ No se puede agregar ' + chk.activo + ' (' + chk.norma + '): ' + chk.motivo, 'err');
+    return;
+  }
   var prod = pulvNormalizarProductoCaldo({
     id: Date.now(),
     key: 'custom:' + Date.now(),
     nombre: nombre.trim(),
-    activo: (document.getElementById('pc-new-activo') || {}).value || '',
+    activo: activo,
     tipo: (document.getElementById('pc-new-tipo') || {}).value || 'herbicida',
     formulacion: (document.getElementById('pc-new-form') || {}).value || '',
     sigla: (document.getElementById('pc-new-form') || {}).value || '',
@@ -4922,7 +4959,7 @@ const COMPAT_DB = {
   // ── PARES INCOMPATIBLES ──
   'glifosato+calcio':       { st:'incompatible', txt:'El Ca²⁺ forma sal insoluble con el glifosato (glicina-Ca), inactivándolo. Si el agua es dura, agregar sulfato de amonio PRIMERO.' },
   'glifosato+magnesio':     { st:'incompatible', txt:'Similar al calcio: el Mg²⁺ antagoniza el glifosato. Usar sulfato de amonio como corrector antes del herbicida.' },
-  'op+alcalino':            { st:'incompatible', txt:'Los organofosforados (clorpirifos, metamidofos) se hidrolizan rápidamente en pH > 7. Usar buffer ácido antes de agregar el OP.' },
+  'op+alcalino':            { st:'incompatible', txt:'Los organofosforados autorizados (ej. mercaptotión/malatión) se hidrolizan rápidamente en pH > 7. Usar buffer ácido antes de agregarlos.' },
   'cobre+emulsionable':     { st:'incompatible', txt:'Los fungicidas cúpricos son incompatibles con la mayoría de formulaciones EC (emulsionables). Pueden precipitar y tapar filtros.' },
   '2bd+temperatura':        { st:'precaucion', txt:'El 2,4-D amina a temperaturas > 28°C volatiliza. Verificar condiciones antes de mezclar con cualquier producto.' },
   'dicamba+temperatura':    { st:'precaucion', txt:'El dicamba a temperaturas > 30°C tiene alto riesgo de deriva por volatilización. No mezclar en horas de calor extremo.' },
@@ -4958,7 +4995,7 @@ const PRODUCTOS_MEZCLA = [
   { id:'triflox_cipro', nombre:'Trifloxistrobin + Cipro.', tipo:'fungicida', grupo:'estrobilurina', orden:5, formulacion:'SC' },
   { id:'fluxapiroxad',  nombre:'Fluxapiroxad + Epox.',     tipo:'fungicida', grupo:'sdhi',          orden:5, formulacion:'SC' },
   { id:'mancozeb',      nombre:'Mancozeb 80% PM',          tipo:'fungicida', grupo:'contacto',      orden:4, formulacion:'WP' },
-  { id:'clorpirifos',   nombre:'Clorpirifos 48%',          tipo:'insecticida',grupo:'op',           orden:5, formulacion:'EC' },
+  { id:'clorantraniliprol', nombre:'Clorantraniliprol 20% SC', tipo:'insecticida',grupo:'diamida',      orden:5, formulacion:'SC' },
   { id:'lambda',        nombre:'Lambda-cialotrina 5%',     tipo:'insecticida',grupo:'piretroide',   orden:5, formulacion:'EC' },
   { id:'cipermetrina',  nombre:'Cipermetrina 25%',         tipo:'insecticida',grupo:'piretroide',   orden:5, formulacion:'EC' },
   { id:'imidacloprid',  nombre:'Imidacloprid 35%',         tipo:'insecticida',grupo:'neonicotinoide',orden:5,formulacion:'SC' },
@@ -5137,12 +5174,12 @@ const CARENCIA_DB = [
   { id:11, nombre:'Trifloxistrobin + Ciproconazole', pa:'Trifloxistrobin + Ciproconazole', tipo:'fungicida', cultivos:['Soja','Maíz','Trigo'], carencia_dias:21, reingreso_hs:4, ica:'Clase IV', notas:'Respetar límites máximos de residuo para destino de exportación.' },
   { id:12, nombre:'Mancozeb 80%', pa:'Mancozeb', tipo:'fungicida', cultivos:['Soja','Papa','Tomate','Trigo'], carencia_dias:7, reingreso_hs:24, ica:'Clase III', notas:'Fungicida de contacto. Potencial irritante respiratorio. EPP obligatorio.' },
   { id:13, nombre:'Fluxapiroxad + Epoxiconazole', pa:'Fluxapiroxad + Epoxiconazole', tipo:'fungicida', cultivos:['Trigo','Soja','Cebada'], carencia_dias:30, reingreso_hs:12, ica:'Clase III', notas:'SDHI + triazol. Alta residualidad — respetar carencia para exportación.' },
-  // Insecticidas
-  { id:14, nombre:'Clorpirifos 48%', pa:'Clorpirifos', tipo:'insecticida', cultivos:['Soja','Maíz','Girasol','Trigo'], carencia_dias:21, reingreso_hs:48, ica:'Clase II — Moderadamente peligroso', notas:'OP de amplio espectro. Altamente tóxico para abejas. Reingreso 48 hs. Restricciones en UE.' },
+  // Insecticidas (catálogo vigente SENASA Argentina)
+  { id:14, nombre:'Clorantraniliprol 20% SC', pa:'Clorantraniliprol', tipo:'insecticida', cultivos:['Soja','Maíz','Girasol','Trigo'], carencia_dias:14, reingreso_hs:12, ica:'Clase IV — Verde', notas:'Diamida (IRAC 28) de alta selectividad para benéficos y polinizadores. Referencia para lepidópteros.' },
   { id:15, nombre:'Lambda-cialotrina 5%', pa:'Lambda-cialotrina', tipo:'insecticida', cultivos:['Soja','Maíz','Trigo','Girasol'], carencia_dias:14, reingreso_hs:24, ica:'Clase II', notas:'Piretroide. Tóxico para peces y abejas. Evitar aplicación en floración.' },
   { id:16, nombre:'Cipermetrina 25%', pa:'Cipermetrina', tipo:'insecticida', cultivos:['Soja','Maíz','Trigo'], carencia_dias:14, reingreso_hs:24, ica:'Clase II', notas:'Piretroide de contacto. No aplicar cerca de cursos de agua.' },
   { id:17, nombre:'Imidacloprid 35%', pa:'Imidacloprid', tipo:'insecticida', cultivos:['Soja','Maíz','Papa'], carencia_dias:21, reingreso_hs:12, ica:'Clase II', notas:'Neonicotinoide. Prohibido en floración. Restricciones por impacto en polinizadores.' },
-  { id:18, nombre:'Metamidofos 60%', pa:'Metamidofos', tipo:'insecticida', cultivos:['Soja','Algodón'], carencia_dias:21, reingreso_hs:48, ica:'Clase Ib — Altamente peligroso', notas:'⚠ ALTA PELIGROSIDAD. EPP completo obligatorio. Revisar restricciones vigentes de SENASA.' },
+  { id:18, nombre:'Bifentrin 10% EC', pa:'Bifentrin', tipo:'insecticida', cultivos:['Soja','Maíz','Trigo'], carencia_dias:21, reingreso_hs:24, ica:'Clase II — Moderadamente peligroso', notas:'Piretroide (IRAC 3A) de contacto. Respetar franja buffer a cursos de agua y horarios sin actividad de abejas.' },
   { id:19, nombre:'Spinosad 12%', pa:'Spinosad', tipo:'insecticida', cultivos:['Soja','Maíz','Hortalizas'], carencia_dias:7, reingreso_hs:4, ica:'Clase IV — Ligeramente peligroso', notas:'Selectivo para enemigos naturales. Compatible con manejo integrado.' },
 ];
 
@@ -6082,8 +6119,15 @@ window.pulvPrepararAutoLote = () => pulvPrepararAutoLote();
 if(typeof renderHRAC === 'function') window.pulvRenderHRAC      = () => renderHRAC();
 window.pulvFiltrarHRAC = () => filtrarHRAC();
 window.pulvAbrirHRACModal = (id) => abrirHRACModal(id);
+window.AM_PROHIBIDOS_SENASA = AM_PROHIBIDOS_SENASA;
+window.pulvValidarProductoSenasa = pulvValidarProductoSenasa;
 window.pulvPrepararOrdenRapida = function(opts) {
   if (!opts) return;
+  var chkOpt = pulvValidarProductoSenasa(opts.productoNombre, opts.activo);
+  if (chkOpt.bloqueado) {
+    if (typeof window.amToast === 'function') window.amToast('⛔ Bloqueado por normativa (' + chkOpt.norma + '): ' + chkOpt.activo + ' — ' + chkOpt.motivo, 'err');
+    return;
+  }
 
   // 1. Cambiar al módulo de pulverización
   if (typeof window.switchMod === 'function') {

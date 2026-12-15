@@ -3742,3 +3742,199 @@ test('Centro de Alertas Proactivas v2 + Legal v2 + sw.js precache completo (v300
   assert.ok(term.includes('Huella de Carbono') && term.includes('campo.html') && term.includes('favicon.svg'));
   assert.ok(priv.includes('Offline-First') && priv.includes('favicon.svg'));
 });
+
+
+test('Blindaje Agronomico P0.1 + P0.2 + P0.3: bloqueo SENASA, Bitacora sin inventos y fuente unica de aplicaciones', () => {
+  // P0.1: Catalogo depurado de prohibidos SENASA (Clorpirifos, Metamidofos) + guard activo
+  const pulvSrc = fs.readFileSync(path.join(ROOT, 'js/pulverizacion.js'), 'utf8');
+  assert.doesNotMatch(pulvSrc, /nombre:\s*['"]Clorpirifos/i, 'Clorpirifos no debe figurar como producto seleccionable');
+  assert.doesNotMatch(pulvSrc, /nombre:\s*['"]Metamidofos/i, 'Metamidofos no debe figurar como producto seleccionable');
+  assert.match(pulvSrc, /AM_PROHIBIDOS_SENASA/);
+  assert.match(pulvSrc, /pulvValidarProductoSenasa/);
+
+  // Ejecutar validador SENASA y bloqueo en pulvPrepararOrdenRapida
+  let toastMsg = '';
+  let switchCalled = false;
+  const stub2d = new Proxy({}, { get: (_, prop) => prop === 'measureText' ? () => ({ width: 10 }) : (prop === 'createLinearGradient' || prop === 'createRadialGradient') ? () => ({ addColorStop(){} }) : () => {} });
+  const stubEl = () => ({ className: '', textContent: '', innerHTML: '', value: '', width: 300, height: 150, style: {}, options: [], classList: { add(){}, remove(){}, toggle(){}, contains(){ return false; } }, addEventListener(){}, appendChild(){}, querySelectorAll(){ return []; }, getContext: () => stub2d });
+  const pulvCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    localStorage: makeStorage(),
+    navigator: {},
+    document: { getElementById: () => stubEl(), querySelector: () => stubEl(), querySelectorAll: () => [], addEventListener: () => {}, createElement: () => stubEl() },
+    addEventListener: () => {},
+    amToast: (m) => { toastMsg = m; },
+    switchMod: () => { switchCalled = true; },
+    amGetLoteActivo: () => null,
+    window: null
+  };
+  pulvCtx.window = pulvCtx;
+  vm.createContext(pulvCtx);
+  vm.runInContext(pulvSrc, pulvCtx);
+
+  assert.equal(pulvCtx.pulvValidarProductoSenasa('Clorpirifos 48%').bloqueado, true);
+  assert.equal(pulvCtx.pulvValidarProductoSenasa('Metamidofós 60%').bloqueado, true);
+  assert.equal(pulvCtx.pulvValidarProductoSenasa('Endosulfán 35%').bloqueado, true);
+  assert.equal(pulvCtx.pulvValidarProductoSenasa('Clorantraniliprol 20% SC').bloqueado, false);
+  pulvCtx.pulvPrepararOrdenRapida({ tipo: 'insecticida', productoNombre: 'Clorpirifos 48%', dosis: 1.0 });
+  assert.equal(switchCalled, false, 'pulvPrepararOrdenRapida debe bloquear principios activos prohibidos por SENASA');
+  assert.match(toastMsg, /SENASA|Bloqueado/i);
+
+  // P0.2: Bitacora desde Plagas, Malezas y Enfermedades no inventa 'Bueno' ni 'Adecuada' ni 'Controladas'
+  const bitLogs = [];
+  const loteTest = {
+    id: 'l-blindaje', nombre: 'Lote Blindaje',
+    data: {
+      cultivo: 'soja',
+      plagasMonitoreo: { bolillera_soja: { valor: 3, estado: 'high', nombre: 'Oruga Bolillera', unidad: 'larvas/m', umbral: 2, fecha: '2026-12-15', cultivo: 'soja' } },
+      sanidadMonitoreo: { roya: { valor: 8, estado: 'high', nombre: 'Roya Asiática', unidad: '%', umbral: 5, fecha: '2026-12-15', cultivo: 'soja' } },
+      malezasPresentes: { ryegrass: { nivel: 'alta', tamano: 'pasada', fecha: '2026-12-15' } }
+    }
+  };
+  const sharedCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    addEventListener: () => {},
+    amGetLoteActivo: () => loteTest,
+    amGuardarLotesEstado: () => {},
+    amToast: () => {},
+    amBitacoraAgregar: (entry) => { bitLogs.push(entry); },
+    window: null
+  };
+  sharedCtx.window = sharedCtx;
+  vm.createContext(sharedCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/plagas.js'), 'utf8'), sharedCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/alerta-sanitaria.js'), 'utf8'), sharedCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/malezas.js'), 'utf8'), sharedCtx);
+
+  sharedCtx.amPlagasABitacora('bolillera_soja');
+  sharedCtx.amSanidadABitacora('roya');
+  sharedCtx.mzGuardarRelevamientoBitacora();
+  assert.equal(bitLogs.length, 3, 'Los 3 modulos sanitarios deben registrar en Bitacora');
+  assert.equal(bitLogs[0].quick.stand, 'Sin evaluar');
+  assert.equal(bitLogs[0].quick.agua, 'Sin evaluar');
+  assert.equal(bitLogs[0].quick.malezas, 'Sin evaluar');
+  assert.equal(bitLogs[1].quick.stand, 'Sin evaluar');
+  assert.equal(bitLogs[1].quick.agua, 'Sin evaluar');
+  assert.equal(bitLogs[1].quick.malezas, 'Sin evaluar');
+  assert.equal(bitLogs[2].quick.stand, 'Sin evaluar');
+  assert.equal(bitLogs[2].quick.agua, 'Sin evaluar');
+  assert.equal(bitLogs[2].quick.sanidad, 'Sin evaluar');
+
+  // P0.3: Fuente unica amGetAplicacionesEjecutadas lee pulverizacion.aplicaciones y excluye borradores/ultimaOrden
+  const cacheCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    localStorage: makeStorage(),
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { appendChild: () => {} } },
+    addEventListener: () => {},
+    window: null
+  };
+  cacheCtx.window = cacheCtx;
+  vm.createContext(cacheCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cache.js'), 'utf8'), cacheCtx);
+
+  const loteApps = {
+    id: 'l-apps', nombre: 'El Coco',
+    data: {
+      pulverizacion: {
+        aplicaciones: [
+          { id: 'ap-1', fecha: '2026-12-10', producto: 'Cletodim 24% + Atrazina 50%' },
+          { id: 'ap-draft', fecha: '2026-12-14', producto: 'Dicamba 48%', estado: 'borrador' }
+        ],
+        ultimaOrden: { producto: 'Glifosato 48% (borrador no ejecutado)' }
+      }
+    }
+  };
+  const ejecutadas = cacheCtx.amGetAplicacionesEjecutadas(loteApps);
+  assert.equal(ejecutadas.length, 1, 'Solo debe devolver aplicaciones ejecutadas, excluyendo borradores y ultimaOrden');
+  assert.match(ejecutadas[0]._texto, /Cletodim 24%/);
+  assert.doesNotMatch(ejecutadas[0]._texto, /Dicamba|Glifosato/);
+});
+
+test('Blindaje Agronomico P0.4 + P0.5 + P1.2: sin contaminacion entre lotes, vigencia por campania/historial y ruteo de alertas', async () => {
+  // Cargar helpers canonicos de cache.js
+  const loteA = {
+    id: 'lote-A', nombre: 'Lote A',
+    data: {
+      cultivo: 'soja',
+      calcKeys: {
+        am_alertas_activas: JSON.stringify([{ id: 'plaga_cog', origen: 'plagas', categoria: 'plagas', modulo: 'plagas', titulo: 'Plaga: Cogollero' }])
+      }
+    }
+  };
+  const loteB = { id: 'lote-B', nombre: 'Lote B', data: { cultivo: 'trigo', calcKeys: {} } };
+  let activo = loteA;
+
+  const store = makeStorage();
+  store.setItem('am_siembra_cultivo', 'soja');
+  store.setItem('am_siembra_lat', '-31.39');
+  store.setItem('am_siembra_lon', '-58.02');
+  store.setItem('am_hidrico_awc', '200');
+  store.setItem('am_hidrico_agua', '30');
+
+  let resolveForecast;
+  const forecastPromise = new Promise((res) => { resolveForecast = res; });
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, Promise, URLSearchParams, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    localStorage: store,
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { appendChild: () => {} } },
+    addEventListener: () => {},
+    AM_LOTES: [loteA, loteB],
+    amGetLoteActivo: () => activo,
+    amGuardarLotesEstado: () => {},
+    amOpenMeteo: () => forecastPromise,
+    fetch: () => forecastPromise.then((d) => ({ ok: true, json: async () => d })),
+    amToast: () => {},
+    window: null
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cache.js'), 'utf8'), ctx);
+  ctx.AM_LOTES = [loteA, loteB];
+  ctx.amGetLoteActivo = () => activo;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/alertas.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/plagas.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/alerta-sanitaria.js'), 'utf8'), ctx);
+
+  // P0.4: Iniciar evaluarAlertas en Lote A, cambiar rapido a Lote B antes de que termine el fetch
+  const evalP = ctx.Alertas.evaluarAlertas({
+    incluirForecast: true,
+    estadoHidrico: { awcMm: 200, aguaFinalMm: 30, deficitAcum: 65, diasEstres: 6, diasEtCritica: 2 }
+  });
+  activo = loteB;
+  resolveForecast({ daily: { time: ['2026-12-16'], temperature_2m_max: [38], temperature_2m_min: [20], precipitation_sum: [0] } });
+  await evalP;
+
+  assert.equal(loteB.data.calcKeys.am_alertas_activas, undefined, 'Lote B no debe recibir alertas calculadas para Lote A');
+  const alertasA = JSON.parse(loteA.data.calcKeys.am_alertas_activas || '[]');
+  assert.ok(alertasA.some((a) => a.origen === 'plagas'), 'evaluarAlertas debe preservar alertas de plagas en Lote A');
+  assert.ok(alertasA.some((a) => a.origen === 'motor-general'), 'Lote A debe recibir sus alertas generales');
+
+  // P0.5: Conteo negativo rechazado, historial acumulado y vigencia por cultivo/antiguedad
+  activo = loteA;
+  ctx.amPlagasGuardarConteo('bolillera_soja', '-3');
+  assert.equal(loteA.data.plagasMonitoreo && loteA.data.plagasMonitoreo.bolillera_soja, undefined, 'Conteo negativo debe ser rechazado');
+
+  ctx.amPlagasGuardarConteo('bolillera_soja', '1');
+  ctx.amPlagasGuardarConteo('bolillera_soja', '4');
+  assert.equal(loteA.data.plagasMonitoreo.bolillera_soja.valor, 4);
+  assert.equal(loteA.data.plagasMonitoreo.bolillera_soja.tipoUmbral, 'umbral_tecnico_referencia_inta');
+  assert.equal(loteA.data.plagasHistorial.length, 2, 'plagasHistorial debe conservar evolucion temporal');
+
+  // Vigencia: vence tras >21 dias o al cambiar cultivo a trigo
+  assert.equal(ctx.amEsConteoVigente(loteA.data.plagasMonitoreo.bolillera_soja, loteA, 21), true);
+  assert.equal(ctx.amEsConteoVigente({ valor: 5, estado: 'high', cultivo: 'soja', fecha: '2026-10-01' }, loteA, 21), false, 'Conteo de hace >21 dias debe vencer');
+  assert.equal(ctx.amEsConteoVigente({ valor: 5, estado: 'high', cultivo: 'trigo', fecha: new Date().toISOString().slice(0, 10) }, loteA, 21), false, 'Conteo de trigo no aplica a campania activa de soja');
+
+  // P1.2: Dashboard rutea alertas por categoria/origen (no manda alertas termicas a Enfermedades)
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
+  assert.match(dashSrc, /Revisar alertas térmicas \/ fenológicas/);
+  assert.match(dashSrc, /Revisar alertas de plagas/);
+  assert.match(dashSrc, /Revisar alertas de enfermedades/);
+  assert.doesNotMatch(dashSrc, /if \(alerts\.length > 0\) actions\.push\(\{ p:'alta', mod:'alerta-sanitaria'/);
+});

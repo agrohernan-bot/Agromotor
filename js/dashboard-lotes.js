@@ -1312,15 +1312,23 @@
       }
       if (modKey === 'plagas') {
         var monPl = _dSec.plagasMonitoreo && typeof _dSec.plagasMonitoreo === 'object' ? Object.values(_dSec.plagasMonitoreo) : [];
-        var nUdeHigh = monPl.filter(function (x) { return x && x.estado === 'high'; }).length;
-        if (nUdeHigh > 0) return { txt: '🔴 ' + nUdeHigh + ' supera UDE', tone: 'bad' };
+        var nUdeHigh = monPl.filter(function (x) {
+          if (!x || x.estado !== 'high') return false;
+          if (typeof window.amEsConteoVigente === 'function' && !window.amEsConteoVigente(x, lote, 21)) return false;
+          return true;
+        }).length;
+        if (nUdeHigh > 0) return { txt: '🔴 ' + nUdeHigh + ' supera umbral', tone: 'bad' };
         if (_esPreMon) return { txt: '🪱 Guardia suelo / pre-siembra', tone: 'info' };
         var rPl = _dSec.riesgoPlagas && Array.isArray(_dSec.riesgoPlagas.altas) ? _dSec.riesgoPlagas.altas.length : 0;
         return rPl > 0 ? { txt: '⚠️ ' + rPl + ' alerta' + (rPl > 1 ? 's' : ''), tone: 'warn' } : { txt: '✓ Seguimiento activo', tone: 'ok' };
       }
       if (modKey === 'alerta-sanitaria') {
         var monSn = _dSec.sanidadMonitoreo && typeof _dSec.sanidadMonitoreo === 'object' ? Object.values(_dSec.sanidadMonitoreo) : [];
-        var nSnHigh = monSn.filter(function (x) { return x && x.estado === 'high'; }).length;
+        var nSnHigh = monSn.filter(function (x) {
+          if (!x || x.estado !== 'high') return false;
+          if (typeof window.amEsConteoVigente === 'function' && !window.amEsConteoVigente(x, lote, 21)) return false;
+          return true;
+        }).length;
         if (nSnHigh > 0) return { txt: '🔴 ' + nSnHigh + ' supera umbral', tone: 'bad' };
         if (_esPreMon) return { txt: '🛡️ Semilla y rastrojo', tone: 'info' };
         var rSn = _dSec.riesgoSanitario && Array.isArray(_dSec.riesgoSanitario.altas) ? _dSec.riesgoSanitario.altas.length : 0;

@@ -977,8 +977,16 @@
   // ── MONITOREO DE SEVERIDAD / INCIDENCIA A CAMPO + ROTACIÓN FRAC ──
   function leerMonitoreoSanidad() {
     var lote = loteActivoAM();
-    return (lote && lote.data && lote.data.sanidadMonitoreo && typeof lote.data.sanidadMonitoreo === 'object')
+    var raw = (lote && lote.data && lote.data.sanidadMonitoreo && typeof lote.data.sanidadMonitoreo === 'object')
       ? lote.data.sanidadMonitoreo : {};
+    var out = {};
+    Object.keys(raw).forEach(function (k) {
+      var rec = raw[k];
+      if (!rec) return;
+      if (typeof window.amEsConteoVigente === 'function' && !window.amEsConteoVigente(rec, lote, 21)) return;
+      out[k] = rec;
+    });
+    return out;
   }
 
   function buscarEnfermedadPorId(disId) {
@@ -995,10 +1003,11 @@
   function evalEstadoUmbralAS(val, ude) {
     if (val === '' || val === null || val === undefined || isNaN(Number(val))) return null;
     var n = Number(val);
-    if (n <= 0) return { cls: 'ok', txt: '🟢 Sin síntomas detectados (0 ' + ude.unidad + ')' };
-    if (n >= ude.umbral) return { cls: 'high', txt: '🔴 Supera umbral (' + n + ' ≥ ' + ude.umbral + ' ' + ude.unidad + ') — Evaluar fungicida' };
-    if (n >= ude.alerta) return { cls: 'med', txt: '🟡 En vigilancia (' + n + ' / umbral ' + ude.umbral + ' ' + ude.unidad + ') — Reevaluar en 4–5 d' };
-    return { cls: 'ok', txt: '🟢 Bajo umbral (' + n + ' / ' + ude.umbral + ' ' + ude.unidad + ')' };
+    if (n < 0) return null;
+    if (n === 0) return { cls: 'ok', txt: '🟢 Sin síntomas detectados (0 ' + ude.unidad + ')' };
+    if (n >= ude.umbral) return { cls: 'high', txt: '🔴 Supera umbral ref. INTA (' + n + ' ≥ ' + ude.umbral + ' ' + ude.unidad + ') — Evaluar fungicida' };
+    if (n >= ude.alerta) return { cls: 'med', txt: '🟡 En vigilancia (' + n + ' / umbral ref. ' + ude.umbral + ' ' + ude.unidad + ') — Reevaluar en 4–5 d' };
+    return { cls: 'ok', txt: '🟢 Bajo umbral ref. (' + n + ' / ' + ude.umbral + ' ' + ude.unidad + ')' };
   }
 
   window.amSanidadGuardarConteo = function (disId, rawVal) {
@@ -1009,14 +1018,36 @@
     lote.data.sanidadMonitoreo = lote.data.sanidadMonitoreo || {};
     var num = rawVal === '' ? null : parseFloat(rawVal);
     var badgeEl = document.getElementById('as-ude-res-' + disId);
+    if (num !== null && !isNaN(num) && num < 0) {
+      if (badgeEl) { badgeEl.className = 'as-ude-verdict'; badgeEl.textContent = '⚠️ El valor no puede ser negativo'; }
+      if (typeof window.amToast === 'function') window.amToast('La lectura sanitaria no puede ser negativa.', 'warn');
+      return;
+    }
     if (num === null || isNaN(num)) {
       delete lote.data.sanidadMonitoreo[disId];
       if (badgeEl) { badgeEl.className = 'as-ude-verdict'; badgeEl.textContent = 'Cargá incidencia/severidad para evaluar umbral'; }
     } else {
       var ev = evalEstadoUmbralAS(num, dis.ude);
-      lote.data.sanidadMonitoreo[disId] = {
-        valor: num, estado: ev.cls, nombre: dis.name, unidad: dis.ude.unidad, umbral: dis.ude.umbral, fecha: todayStr()
+      var ctxC = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(lote) : null;
+      var registro = {
+        enfermedadId: disId,
+        valor: num,
+        estado: ev.cls,
+        nombre: dis.name,
+        unidad: dis.ude.unidad,
+        umbral: dis.ude.umbral,
+        tipoUmbral: 'umbral_tecnico_referencia_inta',
+        cultivo: (ctxC && (ctxC.cultivo || ctxC.cultivoLabel)) || (lote.data && lote.data.cultivo) || '',
+        campania: (ctxC && (ctxC.campania || ctxC.fechaSiembra)) || '',
+        fecha: todayStr(),
+        ts: new Date().toISOString()
       };
+      lote.data.sanidadMonitoreo[disId] = registro;
+      if (!Array.isArray(lote.data.sanidadHistorial)) lote.data.sanidadHistorial = [];
+      lote.data.sanidadHistorial.push(registro);
+      if (lote.data.sanidadHistorial.length > 100) {
+        lote.data.sanidadHistorial = lote.data.sanidadHistorial.slice(-100);
+      }
       if (badgeEl) { badgeEl.className = 'as-ude-verdict is-' + ev.cls; badgeEl.textContent = ev.txt; }
     }
     if (typeof window.amGuardarLotesEstado === 'function') window.amGuardarLotesEstado();
@@ -1056,11 +1087,12 @@
         nota: nota,
         quick: {
           estado: (mon && mon.estado === 'high') ? 'Critico' : 'Regular',
-          stand: 'Bueno',
-          malezas: 'Controladas',
+          stand: 'Sin evaluar',
+          malezas: 'Sin evaluar',
           sanidad: (mon && mon.estado === 'high') ? 'Intervenir/consultar' : 'Monitorear',
-          agua: 'Adecuada',
-          prioridad: (mon && mon.estado === 'high') ? 'Alta' : 'Atencion'
+          agua: 'Sin evaluar',
+          prioridad: (mon && mon.estado === 'high') ? 'Alta' : 'Atencion',
+          origenObservacion: 'alerta-sanitaria'
         },
         extra: { enfermedadId: dis.id, monitoreo: mon || null }
       });
@@ -1075,17 +1107,22 @@
 
   function detectarFracUsados(lote) {
     var counts = {}, textos = [];
-    if (lote && lote.data) {
-      var hist = lote.data.pulvHistorial || lote.data.aplicaciones || [];
-      if (Array.isArray(hist)) hist.forEach(function (r) { textos.push((r.producto || '') + ' ' + (r.productos || '')); });
-    }
-    try {
-      var regLS = JSON.parse(localStorage.getItem('am_pulv_reg_v1') || '[]');
-      var nom = lote && lote.nombre ? lote.nombre.toLowerCase() : '';
-      if (Array.isArray(regLS)) regLS.forEach(function (r) {
-        if (!nom || String(r.lote || '').toLowerCase().includes(nom)) textos.push((r.producto || '') + ' ' + (r.obs || ''));
+    if (typeof window.amGetAplicacionesEjecutadas === 'function') {
+      window.amGetAplicacionesEjecutadas(lote).forEach(function (r) {
+        if (r && r._texto) textos.push(r._texto);
       });
-    } catch (_) {}
+    } else if (lote && lote.data) {
+      var sources = [];
+      if (lote.data.pulverizacion && Array.isArray(lote.data.pulverizacion.aplicaciones)) {
+        sources = sources.concat(lote.data.pulverizacion.aplicaciones);
+      }
+      if (Array.isArray(lote.data.pulvHistorial)) sources = sources.concat(lote.data.pulvHistorial);
+      if (Array.isArray(lote.data.aplicaciones)) sources = sources.concat(lote.data.aplicaciones);
+      sources.forEach(function (r) {
+        if (!r || r.ejecutada === false) return;
+        textos.push((r.producto || '') + ' ' + (r.productos || '') + ' ' + (r.obs || ''));
+      });
+    }
     textos.forEach(function (txt) {
       FRAC_RADAR.forEach(function (g) {
         if (g.re.test(txt)) counts[g.code] = (counts[g.code] || 0) + 1;
@@ -1410,6 +1447,8 @@
       return;
     }
 
+    var loteInicial = loteActivoAM();
+    var targetLoteId = loteInicial && loteInicial.id != null ? String(loteInicial.id) : null;
     var esPreSiembra = siembra > todayStr();
     var btn = asEl('btn-analizar');
     if (btn) btn.disabled = true;
@@ -1422,6 +1461,12 @@
     Promise.all([archiveP, fetchForecast(lat, lon)])
       .then(function (res) {
         var archiveData = res[0], forecastData = res[1];
+        var loteActualNow = loteActivoAM();
+        var sigueMismoLote = !targetLoteId || (loteActualNow && String(loteActualNow.id) === targetLoteId);
+        var loteTarget = targetLoteId
+          ? (typeof window.amGetLotePorId === 'function' ? window.amGetLotePorId(targetLoteId) : loteInicial)
+          : loteActualNow;
+
         var summaries = buildDailySummaries(forecastData);
         var histDays = summaries.filter(function (d) { return !d.isForecast; });
         var last7 = histDays.slice(-7);
@@ -1434,10 +1479,12 @@
         var dsr = daysSinceRain(histDays, 1.0);
 
         if (esPreSiembra) {
-          renderPreSiembraAS({
-            wSummary: wSummary, dsr: dsr, cultivo: cultivo, siembra: siembra,
-            summaries: summaries, histDays: histDays, lote: loteActivoAM()
-          });
+          if (sigueMismoLote) {
+            renderPreSiembraAS({
+              wSummary: wSummary, dsr: dsr, cultivo: cultivo, siembra: siembra,
+              summaries: summaries, histDays: histDays, lote: loteTarget
+            });
+          }
           return;
         }
 
@@ -1448,7 +1495,7 @@
         var forecast = calcForecastRisks(summaries, stageResult.stage.code, cultivo);
 
         try {
-          var loteAs = loteActivoAM();
+          var loteAs = loteTarget;
           if (loteAs) {
             loteAs.data = loteAs.data || {};
             loteAs.data.calcKeys = loteAs.data.calcKeys || {};
@@ -1477,6 +1524,7 @@
           }
         } catch (_) {}
 
+        if (!sigueMismoLote) return;
         renderMain(stageResult, wSummary, risks, dsr, forecast, cultivo);
       })
       .catch(function (err) {

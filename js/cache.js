@@ -1399,3 +1399,117 @@ window.amInputModal = function(titulo, placeholder, callback) {
 };
 
 
+
+// ── HELPERS CANÓNICOS DE INTEGRIDAD CROSS-MÓDULO ─────────────────────────────
+// 1. Resolver lote por ID exacto (evita contaminación cruzada en fetch async)
+window.amGetLotePorId = function(id) {
+  if (id === undefined || id === null || id === '') return null;
+  var lista = Array.isArray(window.AM_LOTES) ? window.AM_LOTES : (typeof AM_LOTES !== 'undefined' && Array.isArray(AM_LOTES) ? AM_LOTES : []);
+  var sid = String(id);
+  for (var i = 0; i < lista.length; i++) {
+    if (lista[i] && String(lista[i].id) === sid) return lista[i];
+  }
+  return null;
+};
+
+// 2. Fuente única de aplicaciones fitosanitarias EFECTIVAMENTE EJECUTADAS por lote
+//    Unifica Pulverización (lote.data.pulverizacion.aplicaciones), legados y am_pulv_reg_v1.
+//    Excluye borradores/órdenes pendientes (p. ej. ultimaOrden) para no distorsionar HRAC/IRAC/FRAC.
+window.amGetAplicacionesEjecutadas = function(lote) {
+  var out = [];
+  var seen = {};
+  var target = lote || (typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
+  var nom = target && target.nombre ? String(target.nombre).trim().toLowerCase() : '';
+  var lid = target && target.id != null ? String(target.id) : '';
+
+  function esBorrador(r) {
+    if (!r || typeof r !== 'object') return true;
+    var st = String(r.estado || '').toLowerCase();
+    if (st === 'borrador' || st === 'pendiente' || st === 'planificada' || st === 'cancelada') return true;
+    if (r.ejecutada === false) return true;
+    return false;
+  }
+
+  function textoDe(r) {
+    var partes = [];
+    if (r.producto) partes.push(String(r.producto));
+    if (typeof r.productos === 'string') partes.push(r.productos);
+    else if (Array.isArray(r.productos)) {
+      r.productos.forEach(function(p) {
+        if (typeof p === 'string') partes.push(p);
+        else if (p && typeof p === 'object') partes.push((p.nombre || '') + ' ' + (p.activo || '') + ' ' + (p.grupo || ''));
+      });
+    }
+    if (r.activo) partes.push(String(r.activo));
+    if (r.grupo) partes.push(String(r.grupo));
+    if (r.obs) partes.push(String(r.obs));
+    if (r.nota) partes.push(String(r.nota));
+    return partes.join(' ').trim();
+  }
+
+  function pushIfValid(r) {
+    if (esBorrador(r)) return;
+    var txt = textoDe(r);
+    if (!txt) return;
+    var key = r.id ? ('id:' + String(r.id)) : ('k:' + String(r.fecha || '').slice(0, 10) + '|' + txt.toLowerCase().slice(0, 80));
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push(Object.assign({}, r, { _texto: txt }));
+  }
+
+  if (target && target.data) {
+    var d = target.data;
+    if (d.pulverizacion && Array.isArray(d.pulverizacion.aplicaciones)) {
+      d.pulverizacion.aplicaciones.forEach(pushIfValid);
+    }
+    if (Array.isArray(d.pulvHistorial)) d.pulvHistorial.forEach(pushIfValid);
+    if (Array.isArray(d.aplicaciones)) d.aplicaciones.forEach(pushIfValid);
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem('am_pulv_reg_v1');
+      var regLS = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(regLS)) {
+        regLS.forEach(function(r) {
+          if (!r || typeof r !== 'object') return;
+          var rLid = r.loteId != null ? String(r.loteId) : '';
+          var rNom = String(r.lote || '').trim().toLowerCase();
+          var coincide = (!lid && !nom)
+            || (lid && rLid && rLid === lid)
+            || (nom && rNom && (rNom === nom || rNom.indexOf(nom) >= 0 || nom.indexOf(rNom) >= 0));
+          if (coincide) pushIfValid(r);
+        });
+      }
+    }
+  } catch (_) {}
+
+  return out;
+};
+
+// 3. Vigencia de conteos sanitarios / plagas por campaña, cultivo y antigüedad
+window.amEsConteoVigente = function(rec, lote, maxDias) {
+  if (!rec || typeof rec !== 'object') return false;
+  var limDias = (typeof maxDias === 'number' && maxDias > 0) ? maxDias : 21;
+  if (rec.fecha) {
+    var t = Date.parse(String(rec.fecha).slice(0, 10) + 'T12:00:00');
+    if (isFinite(t)) {
+      var diffDias = (Date.now() - t) / 86400000;
+      if (diffDias > limDias) return false;
+    }
+  }
+  var target = lote || (typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null);
+  if (target) {
+    var norm = function(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    };
+    var ctx = typeof window.amGetContextoCampania === 'function' ? window.amGetContextoCampania(target) : null;
+    var cultAct = norm((ctx && (ctx.cultivo || ctx.cultivoLabel)) || (target.data && target.data.cultivo) || '');
+    var cultRec = norm(rec.cultivo || '');
+    if (cultAct && cultRec && cultAct !== cultRec) return false;
+    var campAct = String((ctx && (ctx.campania || ctx.fechaSiembra)) || '').slice(0, 10);
+    var campRec = String(rec.campania || '').slice(0, 10);
+    if (campAct && campRec && campAct !== campRec) return false;
+  }
+  return true;
+};
