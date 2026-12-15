@@ -182,6 +182,23 @@
       <div class="kc"><div class="kl">Ha/jornada</div><div class="kv">${hd.toFixed(1)}</div><div class="ku">reales con recargas</div></div>
       <div class="kc neutral"><div class="kl">Cap. teórica</div><div class="kv">${cT.toFixed(2)}</div><div class="ku">ha/h</div></div>
       <div class="kc ${rc > 3 ? 'warn' : 'neutral'}"><div class="kl">Recargas</div><div class="kv">${rc}</div><div class="ku">${hp.toFixed(1)} h perdidas</div></div>`;
+    const _ltTime = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+    const _supTime = parseFloat((_ltTime && _ltTime.data && (_ltTime.data.superficie || _ltTime.data.ha)) || 0);
+    if ($('m-lote-tiempo')) {
+      const gasoilHa = 6.5 + (a > 14 ? 1.2 : 0);
+      if (_supTime > 0 && cr > 0) {
+        const hsLote = _supTime / cr;
+        const jornLote = hd > 0 ? (_supTime / hd) : 0;
+        const gasoilTot = Math.round(_supTime * gasoilHa);
+        $('m-lote-tiempo').innerHTML = `<div class="maq-lote-bar">
+          <span>📂 <strong>${_ltTime.nombre || 'Lote activo'} (${_supTime} ha):</strong></span>
+          <span>⏱️ <strong>${hsLote.toFixed(1)} h</strong> efectivas (${jornLote.toFixed(2)} jornadas)</span>
+          <span>⛽ <strong>${gasoilHa.toFixed(1)} L/ha</strong> (~${gasoilTot} L totales)</span>
+        </div>`;
+      } else {
+        $('m-lote-tiempo').innerHTML = '';
+      }
+    }
     if ($('m-aut')) $('m-aut').innerHTML = ti.map(t => {
       if (t.prod === 'Vacío' || !t.dosis) return '';
       const lim = t.ha === hl;
@@ -278,6 +295,173 @@
     maqAviso('Máquina quitada.', 'ok');
   };
 
+  // ── TABS MAQUINARIA v2 + CALIBRACIÓN + INTA PRECOP ────────────────────────
+  const MAQ_CAL_PRESETS = {
+    Maiz:    { dist: 52.5, dens: 72000,   pg: 92, pmg: 310, merma: 8  },
+    Soja:    { dist: 52.5, dens: 340000,  pg: 88, pmg: 165, merma: 10 },
+    Girasol: { dist: 52.5, dens: 52000,   pg: 90, pmg: 62,  merma: 10 },
+    Sorgo:   { dist: 52.5, dens: 150000,  pg: 85, pmg: 28,  merma: 12 },
+    Trigo:   { dist: 17.5, dens: 2800000, pg: 90, pmg: 36,  merma: 12 },
+    Cebada:  { dist: 17.5, dens: 2600000, pg: 90, pmg: 44,  merma: 12 }
+  };
+
+  // Tablas oficiales INTA PRECOP: granos/m² equivalentes a 10 kg/ha + tolerancia kg/ha
+  const MAQ_PRECOP = {
+    Soja:    { granosPor10Kg: 6.2,  tol: 80,  precioDef: 295 },
+    Maiz:    { granosPor10Kg: 3.3,  tol: 120, precioDef: 195 },
+    Trigo:   { granosPor10Kg: 28.0, tol: 70,  precioDef: 210 },
+    Cebada:  { granosPor10Kg: 23.0, tol: 70,  precioDef: 205 },
+    Girasol: { granosPor10Kg: 16.0, tol: 50,  precioDef: 345 },
+    Sorgo:   { granosPor10Kg: 36.0, tol: 80,  precioDef: 170 }
+  };
+
+  let _ultimoPrecop = null;
+
+  function maqSwitchTab(tab) {
+    ['prod', 'cal', 'precop'].forEach(function (t) {
+      var p = $('maq-pane-' + t);
+      if (p) p.classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('.maq-tab').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-maq-tab') === tab);
+    });
+    if (tab === 'cal') maqCalcCalibracion();
+    if (tab === 'precop') {
+      var lt = typeof window.amGetLoteActivo === 'function' ? window.amGetLoteActivo() : null;
+      if (lt && lt.data) {
+        var sup = parseFloat(lt.data.superficie || lt.data.ha || 0);
+        if (sup > 0 && $('mpre-ha')) $('mpre-ha').value = sup;
+        var cultRaw = String(lt.data.cultivo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (MAQ_PRECOP[cultRaw] && $('mpre-cult')) $('mpre-cult').value = cultRaw;
+      }
+      maqCalcPerdidasCosecha();
+    }
+  }
+
+  function maqCalPreset() {
+    var k = gv('mcal-cult') || 'Maiz';
+    var pr = MAQ_CAL_PRESETS[k] || MAQ_CAL_PRESETS.Maiz;
+    if ($('mcal-dist'))  $('mcal-dist').value  = pr.dist;
+    if ($('mcal-dens'))  $('mcal-dens').value  = pr.dens;
+    if ($('mcal-pg'))    $('mcal-pg').value    = pr.pg;
+    if ($('mcal-pmg'))   $('mcal-pmg').value   = pr.pmg;
+    if ($('mcal-merma')) $('mcal-merma').value = pr.merma;
+    maqCalcCalibracion();
+  }
+
+  function maqCalcCalibracion() {
+    var distCm = parseFloat(($('mcal-dist') || {}).value) || 52.5;
+    var densObj = parseFloat(($('mcal-dens') || {}).value) || 72000;
+    var pg = Math.max(40, Math.min(100, parseFloat(($('mcal-pg') || {}).value) || 92));
+    var pmg = Math.max(5, parseFloat(($('mcal-pmg') || {}).value) || 310);
+    var merma = Math.max(0, Math.min(50, parseFloat(($('mcal-merma') || {}).value) || 8));
+    var tramo = Math.max(1, parseFloat(($('mcal-tramo') || {}).value) || 10);
+
+    var coefLogro = (pg / 100) * (1 - merma / 100);
+    var semHa = coefLogro > 0 ? densObj / coefLogro : densObj;
+    var metrosLinealesHa = 10000 / (distCm / 100);
+    var semPorMetro = semHa / metrosLinealesHa;
+    var semEnTramo = semPorMetro * tramo;
+    var kgHa = (semHa * pmg) / 1000000;
+    var gramosEnTramo = (semEnTramo * pmg) / 1000;
+    var distEntreSemCm = semPorMetro > 0 ? (100 / semPorMetro) : 0;
+
+    // Verificación opcional de cuerpos
+    var cVals = ['mcal-c1', 'mcal-c2', 'mcal-c3']
+      .map(function (id) { return parseFloat(($ (id) || {}).value); })
+      .filter(function (v) { return isFinite(v) && v > 0; });
+    var verifHtml = '';
+    if (cVals.length > 0 && semEnTramo > 0) {
+      var prom = cVals.reduce(function (a, b) { return a + b; }, 0) / cVals.length;
+      var desvioPct = ((prom - semEnTramo) / semEnTramo) * 100;
+      var absD = Math.abs(desvioPct);
+      var cls = absD <= 5 ? '' : absD <= 10 ? ' is-warn' : ' is-bad';
+      var msg = absD <= 5
+        ? '✅ Calibración dentro de tolerancia (±5%): ' + prom.toFixed(1) + ' sem/' + tramo + ' m vs ' + semEnTramo.toFixed(1) + ' objetivo (' + (desvioPct >= 0 ? '+' : '') + desvioPct.toFixed(1) + '%).'
+        : '⚠️ Desvío de ' + (desvioPct >= 0 ? '+' : '') + desvioPct.toFixed(1) + '% (' + prom.toFixed(1) + ' vs ' + semEnTramo.toFixed(1) + ' sem en ' + tramo + ' m). ' + (desvioPct > 0 ? 'Bajar relación de caja / revisar vacío o enrasador.' : 'Subir relación de caja / revisar placa o presión de vacío.');
+      verifHtml = '<div class="maq-diag-box' + cls + '">' + msg + '</div>';
+    }
+
+    var res = {
+      semHa: Math.round(semHa),
+      semPorMetro: Math.round(semPorMetro * 100) / 100,
+      semEnTramo: Math.round(semEnTramo * 10) / 10,
+      gramosEnTramo: Math.round(gramosEnTramo * 10) / 10,
+      kgHa: Math.round(kgHa * 10) / 10,
+      distEntreSemCm: Math.round(distEntreSemCm * 10) / 10
+    };
+
+    var box = $('mcal-res');
+    if (box) {
+      box.innerHTML =
+        '<div class="maq-cal-grid">' +
+          '<div class="maq-cal-kpi"><div class="kl">Semillas / metro</div><div class="kv">' + res.semPorMetro.toFixed(2) + '</div><div class="ku">espaciado ~' + res.distEntreSemCm.toFixed(1) + ' cm</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Juntar en ' + tramo + ' m</div><div class="kv">' + res.semEnTramo.toFixed(1) + ' sem</div><div class="ku">' + res.gramosEnTramo.toFixed(1) + ' g por surco</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Dosis total</div><div class="kv">' + res.kgHa.toFixed(1) + ' kg/ha</div><div class="ku">' + res.semHa.toLocaleString('es-AR') + ' sem/ha</div></div>' +
+        '</div>' +
+        '<div class="maq-diag-box">📏 <strong>Regla práctica a campo:</strong> marcá <strong>' + tramo + ' metros</strong> en un surco (o girá la rueda motriz lo equivalente), recolectá la descarga de al menos 3 cuerpos y verificá <strong>' + res.semEnTramo.toFixed(1) + ' semillas (' + res.gramosEnTramo.toFixed(1) + ' g)</strong> por cuerpo con tolerancia ±5%.</div>' +
+        verifHtml;
+    }
+    return res;
+  }
+
+  function maqCalcPerdidasCosecha() {
+    var cult = gv('mpre-cult') || 'Soja';
+    var ref = MAQ_PRECOP[cult] || MAQ_PRECOP.Soja;
+    var precioInp = $('mpre-precio');
+    var precio = parseFloat((precioInp || {}).value);
+    if (!isFinite(precio) || precio <= 0) precio = ref.precioDef;
+    var preG = Math.max(0, parseFloat(($('mpre-pre') || {}).value) || 0);
+    var cabG = Math.max(0, parseFloat(($('mpre-cab') || {}).value) || 0);
+    var colaG = Math.max(0, parseFloat(($('mpre-cola') || {}).value) || 0);
+    var ha = Math.max(1, parseFloat(($('mpre-ha') || {}).value) || 50);
+
+    var kgPre  = Math.round((preG / ref.granosPor10Kg) * 10);
+    var kgCab  = Math.round((cabG / ref.granosPor10Kg) * 10);
+    var kgCola = Math.round((colaG / ref.granosPor10Kg) * 10);
+    var kgMaq  = kgCab + kgCola;
+    var kgTot  = kgPre + kgMaq;
+    var usdHa  = Math.round((kgMaq / 1000) * precio * 10) / 10;
+    var usdLote = Math.round(usdHa * ha);
+
+    var sobreTol = kgMaq > ref.tol;
+    var causa = kgCab >= kgCola
+      ? 'Mayor pérdida en <strong>Cabezal (' + kgCab + ' kg/ha)</strong>: revisar altura de corte, velocidad de molinete (15–20% > avance), estado de cuchillas y velocidad de avance.'
+      : 'Mayor pérdida en <strong>Cola / Trilla (' + kgCola + ' kg/ha)</strong>: revisar apertura de cóncavo, RPM de rotor/cilindro, viento de limpieza y apertura de zarandas.';
+
+    _ultimoPrecop = { cult: cult, kgPre: kgPre, kgCab: kgCab, kgCola: kgCola, kgMaq: kgMaq, kgTot: kgTot, tol: ref.tol, usdHa: usdHa, usdLote: usdLote, ha: ha };
+
+    var box = $('mpre-res');
+    if (box) {
+      box.innerHTML =
+        '<div class="maq-cal-grid">' +
+          '<div class="maq-cal-kpi"><div class="kl">Pérdida Máquina</div><div class="kv" style="color:' + (sobreTol ? '#F69C7B' : '#7BE0A0') + '">' + kgMaq + ' kg/ha</div><div class="ku">Tol. INTA: ' + ref.tol + ' kg/ha</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Cabezal / Cola</div><div class="kv">' + kgCab + ' / ' + kgCola + '</div><div class="ku">Precosecha: ' + kgPre + ' kg/ha</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Impacto económico</div><div class="kv">USD ' + usdHa.toFixed(1) + '/ha</div><div class="ku">USD ' + usdLote.toLocaleString('es-AR') + ' en ' + ha + ' ha</div></div>' +
+        '</div>' +
+        '<div class="maq-diag-box ' + (sobreTol ? 'is-bad' : '') + '">' +
+          (sobreTol
+            ? '🔴 <strong>FUERA DE TOLERANCIA (+' + (kgMaq - ref.tol) + ' kg/ha sobre INTA PRECOP):</strong> frenar y regular cosechadora. ' + causa
+            : '🟢 <strong>DENTRO DE TOLERANCIA INTA PRECOP (' + kgMaq + ' ≤ ' + ref.tol + ' kg/ha):</strong> pérdida aceptable. ' + causa) +
+        '</div>' +
+        '<button type="button" class="btn btn-p btn-full" style="margin-top:.75rem" onclick="window.maqGuardarPrecopBitacora&&window.maqGuardarPrecopBitacora()">📓 Registrar control PRECOP en Bitácora</button>';
+    }
+    return _ultimoPrecop;
+  }
+
+  function maqGuardarPrecopBitacora() {
+    if (!_ultimoPrecop) maqCalcPerdidasCosecha();
+    if (!_ultimoPrecop) return;
+    if (typeof window.amBitacoraAgregar === 'function') {
+      window.amBitacoraAgregar({
+        tipo: 'cosecha',
+        titulo: 'Control PRECOP Cosecha · ' + _ultimoPrecop.cult,
+        nota: 'Pérdida máquina: ' + _ultimoPrecop.kgMaq + ' kg/ha (Cabezal ' + _ultimoPrecop.kgCab + ' + Cola ' + _ultimoPrecop.kgCola + ' · Precosecha ' + _ultimoPrecop.kgPre + ') vs Tol. ' + _ultimoPrecop.tol + ' kg/ha · Impacto USD ' + _ultimoPrecop.usdHa + '/ha.'
+      });
+      maqAviso('📓 Control PRECOP guardado en Bitácora del lote', 'ok');
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', maqSyncPropias);
 
   // Exponer globalmente
@@ -285,6 +469,11 @@
   window.loadMaq = loadMaq;
   window.renderTC = renderTC;
   window.syncD = syncD;
+  window.maqSwitchTab = maqSwitchTab;
+  window.maqCalPreset = maqCalPreset;
+  window.maqCalcCalibracion = maqCalcCalibracion;
+  window.maqCalcPerdidasCosecha = maqCalcPerdidasCosecha;
+  window.maqGuardarPrecopBitacora = maqGuardarPrecopBitacora;
   window.maqAplicarAPlanificacion = function () {
     calcMaq();
     try {

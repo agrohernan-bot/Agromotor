@@ -480,6 +480,7 @@ function _activarModulo(mod) {
   if (mod === 'decision') {
     _syncCultivo('dec-cultivo');
     _syncFecha('dec-fecha');
+    if (typeof window.decAnalizar === 'function') window.decAnalizar();
   }
   if (mod === 'cosecha') {
     _syncCultivoNorm('cultivo'); // cosecha.js usa id="cultivo" con valores lowercase

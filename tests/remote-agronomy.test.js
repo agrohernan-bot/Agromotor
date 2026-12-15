@@ -3567,3 +3567,79 @@ test('Landing v2, Onboarding v2, Admin v2 y mp-webhook idempotente (v296)', () =
   const wh = fs.readFileSync(path.join(ROOT, 'supabase/functions/mp-webhook/index.ts'), 'utf8');
   assert.ok(wh.includes('yaAprobadoAntes') && wh.includes('authorized_payments') && wh.includes('amount_usd: usdRef'));
 });
+
+test('Maquinaria v2 (Calibracion + INTA PRECOP) y Matriz de Decision v2 (6 cultivos + precios reales) (v297)', () => {
+  // 1. Maquinaria v2: Calibración sembradora + Pérdidas cosecha INTA PRECOP
+  const mEls = {
+    'mcal-dist': { value: '52.5' },
+    'mcal-dens': { value: '72000' },
+    'mcal-pg': { value: '92' },
+    'mcal-pmg': { value: '310' },
+    'mcal-merma': { value: '8' },
+    'mcal-tramo': { value: '10' },
+    'mcal-res': { innerHTML: '' },
+    'mpre-cult': { value: 'Soja' },
+    'mpre-precio': { value: '300' },
+    'mpre-pre': { value: '6' },
+    'mpre-cab': { value: '45' },
+    'mpre-cola': { value: '20' },
+    'mpre-ha': { value: '50' },
+    'mpre-res': { innerHTML: '' }
+  };
+  let bitReg = null;
+  const mqCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    localStorage: makeStorage(),
+    DB: { maqs: { custom: { a: 7, t: [] } }, dosis: { Soja: 80 }, prods: { Soja: 0.72 } },
+    $: (id) => mEls[id] || null,
+    gv: (id) => (mEls[id] && mEls[id].value) || '',
+    gi: (id) => parseFloat((mEls[id] && mEls[id].value) || '0') || 0,
+    amBitacoraAgregar: (p) => { bitReg = p; },
+    amToast: () => {},
+    document: { addEventListener() {}, querySelectorAll: () => [] },
+    window: null
+  };
+  mqCtx.window = mqCtx;
+  vm.createContext(mqCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/maquinaria.js'), 'utf8'), mqCtx);
+
+  const cal = mqCtx.maqCalcCalibracion();
+  assert.ok(cal.semPorMetro > 4.2 && cal.semPorMetro < 4.7, 'Maiz 72k pl/ha a 52.5cm con PG 92% y 8% merma debe dar ~4.46 sem/m');
+  assert.ok(cal.gramosEnTramo > 12 && cal.gramosEnTramo < 16, '10m de Maiz (~44.6 sem) con PMG 310g debe juntar ~13.8g');
+
+  const pre = mqCtx.maqCalcPerdidasCosecha();
+  assert.ok(pre.kgMaq > 80, '45+20 granos/m2 de Soja (~105 kg/ha) debe superar tolerancia INTA 80 kg/ha');
+  assert.ok(pre.usdHa > 25 && pre.usdLote > 1200, 'Debe cuantificar perdida economica en USD/ha y lote');
+  assert.ok(mEls['mpre-res'].innerHTML.includes('FUERA DE TOLERANCIA'));
+  mqCtx.maqGuardarPrecopBitacora();
+  assert.ok(bitReg && bitReg.tipo === 'cosecha' && bitReg.titulo.includes('PRECOP'));
+
+  // 2. Matriz de Decisión v2: 6 cultivos (incluye Cebada), precios reales sin doble DEX y hereda lote activo
+  const dEls = {
+    'dec-cult-anterior': { value: '' },
+    'dec-enso-sim': { value: 'nino' },
+    'dec-peso-eco': { value: '50' },
+    'dec-peso-lbl': { textContent: '' },
+    'dec-lote-context': { innerHTML: '' },
+    'dec-resultado': { innerHTML: '', classList: { remove() {}, add() {} } },
+    'dec-placeholder': { classList: { remove() {}, add() {} } }
+  };
+  const dCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    amGetLoteActivo: () => ({ id: 'l-dec', nombre: 'El Coco', _hidricoLive: { aguaUtilMm: 130 }, data: { superficie: 40, antecesor: 'Soja', labDatos: { ph: 6.4, mo: 3.0 } } }),
+    amGetPrecioGranoSync: (c) => ({ disponible: ({ Soja: 295, 'Maíz': 195, Trigo: 210, Cebada: 205, Girasol: 345, Sorgo: 170 })[c] || 200, fuente: 'Rosario' }),
+    document: { getElementById: (id) => dEls[id] || null },
+    window: null
+  };
+  dCtx.window = dCtx;
+  vm.createContext(dCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/decision.js'), 'utf8'), dCtx);
+
+  const rank = dCtx.decAnalizar();
+  assert.equal(rank.length, 6, 'Matriz v2 debe evaluar los 6 cultivos incluyendo Cebada');
+  assert.ok(rank.some(r => r.key === 'Cebada'), 'Debe incluir Cebada');
+  assert.equal(dEls['dec-cult-anterior'].value, 'Soja', 'Debe heredar antecesor Soja del lote activo');
+  const maiz = rank.find(r => r.key === 'Maiz');
+  assert.equal(maiz.precioDisp, 195, 'Debe usar precio real de Maiz sin derivarlo de Soja');
+  assert.ok(maiz.margenBruto > 600, 'Maiz en El Nino con precio real y sin doble DEX debe mostrar margen realista');
+});
