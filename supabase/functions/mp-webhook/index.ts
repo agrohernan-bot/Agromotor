@@ -49,21 +49,27 @@ serve(async (req: Request) => {
       const newStatus = (sub.status === 'authorized' || sub.status === 'paused' ||
                         sub.status === 'cancelled' || sub.status === 'pending') ? sub.status : 'pending';
 
-      // Actualizar tabla subscriptions
+      const usdRef = (plan === 'asesor' || plan === 'pro' || plan === 'empresa') ? 35 : 0;
+
+      // Actualizar tabla subscriptions (preservando amount_usd de referencia)
       await supabase.from('subscriptions').upsert({
         user_id: userId,
         mp_preapproval_id: sub.id,
         plan,
         status: newStatus === 'expired' ? 'cancelled' : newStatus,
         amount_ars: sub.auto_recurring?.transaction_amount,
-        amount_usd: 0, // se actualiza al crear, no al webhook
+        amount_usd: usdRef,
         next_payment_at: sub.next_payment_date,
       }, { onConflict: 'mp_preapproval_id' });
 
-      // Si se autorizó, extender plan_hasta del user 1 mes
+      // Si se autorizó, extender plan_hasta del user 1 mes (idempotente: no suma doble si ya vence >25 días)
       if (newStatus === 'authorized' && userId && plan) {
+        const { data: profAct } = await supabase.from('profiles')
+          .select('plan_hasta').eq('id', userId).single();
         const ahora = new Date();
-        const planHasta = new Date(ahora.getTime() + 31 * 24 * 60 * 60 * 1000);
+        const actualHasta = profAct?.plan_hasta ? new Date(profAct.plan_hasta) : null;
+        const yaVigente = actualHasta && (actualHasta.getTime() - ahora.getTime()) > 25 * 24 * 60 * 60 * 1000;
+        const planHasta = yaVigente ? actualHasta : new Date(ahora.getTime() + 31 * 24 * 60 * 60 * 1000);
         await supabase.from('profiles').update({
           plan,
           plan_hasta: planHasta.toISOString(),
@@ -79,12 +85,17 @@ serve(async (req: Request) => {
       }
     }
 
-    // ── PAYMENT: cobro individual (sea de suscripción o no) ──
+    // ── PAYMENT: cobro individual o recurrente de suscripción ──
     if ((type === 'payment' || type === 'subscription_authorized_payment') && dataId) {
-      const r = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
+      const mpUrl = type === 'subscription_authorized_payment'
+        ? `https://api.mercadopago.com/authorized_payments/${dataId}`
+        : `https://api.mercadopago.com/v1/payments/${dataId}`;
+      const r = await fetch(mpUrl, {
         headers: { 'Authorization': `Bearer ${MP_TOKEN}` },
       });
       const pay = await r.json();
+      const paymentStatus = pay.payment?.status || pay.status;
+      const mpPaymentId = String(pay.payment?.id || pay.id || dataId);
 
       let userId: string | null = null;
       let subId: string | null = null;
@@ -104,29 +115,37 @@ serve(async (req: Request) => {
       }
 
       if (userId) {
-        // Registrar el pago (idempotente vía mp_payment_id UNIQUE)
+        // Idempotencia estricta: verificar si este pago ya fue procesado como aprobado
+        const { data: prevPay } = await supabase.from('payments')
+          .select('status').eq('mp_payment_id', mpPaymentId).maybeSingle();
+        const yaAprobadoAntes = prevPay?.status === 'approved';
+
         await supabase.from('payments').upsert({
           user_id: userId,
           subscription_id: subId,
-          mp_payment_id: String(pay.id),
+          mp_payment_id: mpPaymentId,
           amount_ars: pay.transaction_amount,
-          status: pay.status,
-          status_detail: pay.status_detail,
-          paid_at: pay.date_approved || null,
+          status: paymentStatus,
+          status_detail: pay.payment?.status_detail || pay.status_detail || null,
+          paid_at: pay.date_approved || pay.debit_date || null,
           raw: pay,
         }, { onConflict: 'mp_payment_id' });
 
-        // Si fue aprobado y es de suscripción, extender plan_hasta 1 mes más
-        if (pay.status === 'approved' && subId) {
+        // Solo extender plan_hasta la PRIMERA vez que este pago pasa a approved
+        if (paymentStatus === 'approved' && subId && !yaAprobadoAntes) {
           const { data: prof } = await supabase.from('profiles')
             .select('plan_hasta').eq('id', userId).single();
           const ahora = new Date();
-          const base = prof?.plan_hasta && new Date(prof.plan_hasta) > ahora
-            ? new Date(prof.plan_hasta) : ahora;
-          const nuevoPlanHasta = new Date(base.getTime() + 31 * 24 * 60 * 60 * 1000);
-          await supabase.from('profiles').update({
-            plan_hasta: nuevoPlanHasta.toISOString(),
-          }).eq('id', userId);
+          const actualHasta = prof?.plan_hasta ? new Date(prof.plan_hasta) : null;
+          // Evitar doble suma si preapproval authorized acaba de asignar +31 días en las últimas 24h
+          const recienActivado = actualHasta && (actualHasta.getTime() - ahora.getTime()) > 28 * 24 * 60 * 60 * 1000;
+          if (!recienActivado) {
+            const base = actualHasta && actualHasta > ahora ? actualHasta : ahora;
+            const nuevoPlanHasta = new Date(base.getTime() + 31 * 24 * 60 * 60 * 1000);
+            await supabase.from('profiles').update({
+              plan_hasta: nuevoPlanHasta.toISOString(),
+            }).eq('id', userId);
+          }
         }
       }
     }

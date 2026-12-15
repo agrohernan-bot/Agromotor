@@ -3553,3 +3553,17 @@ test('Informe Integral PDF v2 (v294): recolecta memoria completa v2 y genera A4 
   assert.ok(full.includes('Ing. Agr. Hernán Ferrari'));
   assert.ok(!/[\uD800-\uDFFF]/.test(full), 'No deben escapar emojis surrogate al PDF WinAnsi');
 });
+
+test('Landing v2, Onboarding v2, Admin v2 y mp-webhook idempotente (v296)', () => {
+  const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(idx.includes('Sentinel-2') && idx.includes('Huella de Carbono') && idx.includes('Offline-First') && idx.includes('cebada'));
+
+  const onb = fs.readFileSync(path.join(ROOT, 'js/onboarding.js'), 'utf8');
+  assert.ok(onb.includes('#mod-lotes') && onb.includes('AgroMotor v2') && onb.includes('amOnbStart'));
+
+  const adm = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+  assert.ok(adm.includes('ia_calls_this_month') && adm.includes('MRR estimado') && adm.includes('Unit Economics Mensual'));
+
+  const wh = fs.readFileSync(path.join(ROOT, 'supabase/functions/mp-webhook/index.ts'), 'utf8');
+  assert.ok(wh.includes('yaAprobadoAntes') && wh.includes('authorized_payments') && wh.includes('amount_usd: usdRef'));
+});

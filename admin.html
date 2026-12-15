@@ -6,50 +6,60 @@
   <title>Admin · AgroMotor</title>
   <meta name="robots" content="noindex, nofollow">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/agromotor.css?v=85">
-  <script src="js/config.js?v=85"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/agromotor.css?v=92">
+  <script src="js/config.js?v=295"></script>
   <style>
-    body{padding:1.5rem 1rem;color:#1c1208}
-    .admin-wrap{max-width:1280px;margin:0 auto}
-    .admin-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;padding-bottom:1.2rem;border-bottom:1.5px solid rgba(200,162,85,.25)}
-    .admin-title{font-family:'DM Serif Display',serif;font-size:1.7rem;color:#EDE0C4;line-height:1.1}
-    .admin-title span{color:#C8A255}
-    .admin-sub{font-size:.82rem;color:rgba(237,224,196,.6);margin-top:.2rem}
-    .admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:1.5rem}
-    .stat{background:rgba(15,31,20,.55);border:1px solid rgba(200,162,85,.25);border-radius:11px;padding:.85rem 1rem}
-    .stat-label{font-size:.65rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(237,224,196,.55);margin-bottom:.25rem}
-    .stat-val{font-family:'DM Mono',monospace;font-size:1.6rem;font-weight:500;color:#E8B84B;line-height:1}
-    .stat.ok .stat-val{color:#6DBF82}
-    .stat.warn .stat-val{color:#E87A5A}
-    .filter-bar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
-    .filter-bar button{background:rgba(15,31,20,.5);border:1px solid rgba(200,162,85,.25);color:rgba(237,224,196,.78);padding:.42rem .9rem;border-radius:7px;font-size:.78rem;font-weight:500;cursor:pointer;font-family:inherit;transition:all .15s}
-    .filter-bar button:hover{border-color:rgba(200,162,85,.5);color:#EDE0C4}
-    .filter-bar button.active{background:rgba(200,162,85,.18);border-color:var(--grain);color:var(--amber);font-weight:700}
+    body{padding:1.5rem 1rem;background:#09150E;color:#F5F0E6;min-height:100vh}
+    .admin-wrap{max-width:1320px;margin:0 auto}
+    .admin-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.4rem;flex-wrap:wrap;gap:1rem;padding-bottom:1.1rem;border-bottom:1px solid rgba(232,184,75,.24)}
+    .admin-title{font-family:'DM Serif Display',serif;font-size:1.75rem;color:#F5F0E6;line-height:1.1}
+    .admin-title span{color:#E8B84B}
+    .admin-sub{font-size:.8rem;color:rgba(237,224,196,.64);margin-top:.22rem}
+    .admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:.7rem;margin-bottom:1.35rem}
+    .stat{background:linear-gradient(155deg,#112418,#0C1A11);border:1px solid rgba(109,191,130,.22);border-radius:12px;padding:.9rem 1rem}
+    .stat-label{font-size:.63rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(237,224,196,.58);margin-bottom:.3rem}
+    .stat-val{font-family:'DM Mono',monospace;font-size:1.5rem;font-weight:600;color:#F7D888;line-height:1.05}
+    .stat-sub{font-size:.68rem;color:rgba(237,224,196,.54);margin-top:.25rem}
+    .stat.ok{border-color:rgba(109,191,130,.38)}
+    .stat.ok .stat-val{color:#7BE0A0}
+    .stat.warn{border-color:rgba(232,130,90,.42)}
+    .stat.warn .stat-val{color:#F69C7B}
+    .stat.gold{border-color:rgba(232,184,75,.42)}
+    .toolbar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
+    .filter-bar{display:flex;gap:.45rem;flex-wrap:wrap}
+    .filter-bar button{background:rgba(17,36,24,.8);border:1px solid rgba(237,224,196,.18);color:rgba(237,224,196,.8);padding:.42rem .82rem;border-radius:8px;font-size:.76rem;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s}
+    .filter-bar button:hover{border-color:rgba(232,184,75,.5);color:#fff}
+    .filter-bar button.active{background:rgba(232,184,75,.16);border-color:#E8B84B;color:#F7D888;font-weight:700}
+    .adm-search{min-width:230px;padding:.46rem .78rem;border-radius:8px;border:1px solid rgba(237,224,196,.22);background:#0C1A11;color:#F5F0E6;font-family:inherit;font-size:.8rem;outline:none}
+    .adm-search:focus{border-color:#E8B84B}
     .admin-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
-    .admin-tabs button{background:rgba(15,31,20,.65);border:1px solid rgba(200,162,85,.25);color:rgba(237,224,196,.75);padding:.52rem 1rem;border-radius:9px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit}
-    .admin-tabs button.active{background:rgba(200,162,85,.2);color:#E8B84B;border-color:#C8A255}
-    table.adm{width:100%;background:rgba(252,249,242,.97);border-radius:14px;overflow:hidden;border:1.5px solid rgba(74,140,92,.18);font-size:.85rem;border-collapse:separate;border-spacing:0}
-    table.adm thead{background:#f1ebe0}
-    table.adm th{padding:.7rem .8rem;text-align:left;font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5a4a32;white-space:nowrap}
-    table.adm td{padding:.65rem .8rem;border-top:1px solid rgba(74,46,26,.08);color:#1c1208;vertical-align:middle}
-    table.adm tr:hover td{background:#fbf8f1}
-    .badge{display:inline-block;padding:.18rem .55rem;border-radius:12px;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-    .b-verif{background:rgba(42,122,74,.18);color:#1b5e35}
-    .b-pend{background:rgba(184,122,32,.18);color:#8a5a20}
-    .b-pro{background:rgba(200,162,85,.2);color:#8A6A20}
-    .b-asesor{background:rgba(58,122,74,.18);color:#1b5e35}
-    .b-empresa{background:rgba(42,90,140,.18);color:#1A3A6C}
-    .b-free{background:rgba(74,46,26,.12);color:#5a4a32}
-    .b-trial{background:rgba(232,184,75,.2);color:#8A6A20}
-    button.act{border:none;background:linear-gradient(135deg,#1b5e35,#3A7A4A);color:white;padding:.32rem .75rem;border-radius:7px;font-size:.7rem;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s}
-    button.act:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(58,122,74,.4)}
-    button.act:disabled{opacity:.4;cursor:not-allowed}
-    button.act-rev{background:linear-gradient(135deg,#C0392B,#a03020)}
-    .loading{text-align:center;padding:3rem;color:rgba(237,224,196,.6)}
-    .nologged{text-align:center;padding:4rem 1rem;color:#EDE0C4}
-    .nologged a{color:var(--amber);text-decoration:underline}
-    .legend{font-size:.7rem;color:rgba(237,224,196,.5);margin-top:1rem;text-align:center}
+    .admin-tabs button{background:#112418;border:1px solid rgba(237,224,196,.18);color:rgba(237,224,196,.75);padding:.52rem 1rem;border-radius:9px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit}
+    .admin-tabs button.active{background:rgba(232,184,75,.18);color:#F7D888;border-color:#E8B84B}
+    .tbl-wrap{overflow-x:auto;border-radius:14px;border:1px solid rgba(109,191,130,.24);background:#0F2016}
+    table.adm{width:100%;font-size:.82rem;border-collapse:collapse}
+    table.adm thead{background:#132B1D}
+    table.adm th{padding:.72rem .78rem;text-align:left;font-size:.64rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#E8B84B;white-space:nowrap;border-bottom:1px solid rgba(232,184,75,.2)}
+    table.adm td{padding:.65rem .78rem;border-top:1px solid rgba(255,255,255,.06);color:#EFE7D8;vertical-align:middle}
+    table.adm tr:hover td{background:rgba(255,255,255,.03)}
+    .badge{display:inline-block;padding:.18rem .55rem;border-radius:99px;font-size:.66rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+    .b-verif{background:rgba(42,122,74,.25);color:#8FF0B0;border:1px solid rgba(109,191,130,.4)}
+    .b-pend{background:rgba(232,184,75,.18);color:#F7D888;border:1px solid rgba(232,184,75,.38)}
+    .b-pro,.b-asesor,.b-empresa{background:rgba(42,122,74,.22);color:#A8F2C0;border:1px solid rgba(109,191,130,.35)}
+    .b-free{background:rgba(255,255,255,.08);color:rgba(237,224,196,.7)}
+    .b-trial{background:rgba(99,179,237,.16);color:#A6D8FA;border:1px solid rgba(99,179,237,.35)}
+    .b-exp{background:rgba(212,82,42,.2);color:#F6A68E;border:1px solid rgba(212,82,42,.4)}
+    button.act{border:none;background:linear-gradient(135deg,#246B40,#3A8A56);color:#fff;padding:.34rem .72rem;border-radius:7px;font-size:.7rem;font-weight:700;cursor:pointer;font-family:inherit}
+    button.act:hover{filter:brightness(1.08)}
+    button.act-rev{background:linear-gradient(135deg,#A83226,#842318)}
+    .biz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem;margin-bottom:1.2rem}
+    .biz-card{background:#0F2016;border:1px solid rgba(109,191,130,.24);border-radius:14px;padding:1.1rem 1.2rem}
+    .biz-card h3{margin:0 0 .65rem;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:#E8B84B}
+    .biz-row{display:flex;justify-content:space-between;gap:.6rem;padding:.4rem 0;border-top:1px solid rgba(255,255,255,.06);font-size:.82rem}
+    .biz-row:first-of-type{border-top:none}
+    .loading,.nologged{text-align:center;padding:3.5rem 1rem;color:#EDE0C4}
+    .nologged a{color:#E8B84B;text-decoration:underline}
+    .legend{font-size:.72rem;color:rgba(237,224,196,.55);margin-top:.9rem;text-align:center}
   </style>
 </head>
 <body>
@@ -57,12 +67,13 @@
 
   <div class="admin-header">
     <div>
-      <div class="admin-title">🛡️ Panel <span>Admin</span></div>
-      <div class="admin-sub">Verificación de matrículas profesionales · Gestión de usuarios</div>
+      <div class="admin-title">🛡️ Panel <span>Admin</span> · AgroMotor v2</div>
+      <div class="admin-sub">Matrículas profesionales · Suscripciones y MRR · Consumo y costo real de IA</div>
     </div>
     <div style="display:flex;gap:.5rem;align-items:center">
-      <a href="/app.html" style="font-size:.82rem;color:rgba(237,224,196,.7);text-decoration:none;border:1px solid rgba(200,162,85,.3);padding:.4rem .85rem;border-radius:7px">← App</a>
-      <button id="btn-logout" onclick="adminLogout()" style="font-size:.78rem;background:transparent;color:rgba(237,224,196,.6);border:1px solid rgba(212,82,42,.35);padding:.4rem .85rem;border-radius:7px;cursor:pointer;font-family:inherit">Cerrar sesión</button>
+      <button onclick="loadUsers()" style="font-size:.78rem;background:rgba(232,184,75,.14);color:#F7D888;border:1px solid rgba(232,184,75,.38);padding:.4rem .85rem;border-radius:7px;cursor:pointer;font-family:inherit;font-weight:700">🔄 Actualizar</button>
+      <a href="/app.html" style="font-size:.8rem;color:rgba(237,224,196,.8);text-decoration:none;border:1px solid rgba(237,224,196,.25);padding:.4rem .85rem;border-radius:7px">← App</a>
+      <button id="btn-logout" onclick="adminLogout()" style="font-size:.78rem;background:transparent;color:#F6A68E;border:1px solid rgba(212,82,42,.4);padding:.4rem .85rem;border-radius:7px;cursor:pointer;font-family:inherit">Cerrar sesión</button>
     </div>
   </div>
 
@@ -73,21 +84,26 @@
 </div>
 
 <script>
+const COSTO_IA_USD = 0.02; // Promedio estimado Claude Sonnet por consulta con prompt caching
+const PRECIO_PRO_USD = 35;
 let SESS = null;
 let USERS = [];
 let EVENTS = [];
-let FILTER = 'pending';
+let FILTER = 'all';
+let SEARCH = '';
 let VIEW = 'users';
 let EVENTS_ERROR = null;
 
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+
 async function init() {
   const { data: { session } } = await AM_SB.auth.getSession();
-  if (!session) {
-    showLogin();
-    return;
-  }
+  if (!session) { showLogin(); return; }
   SESS = session;
-  // Verificar que es admin
   const { data: prof } = await AM_SB.from('profiles').select('rol').eq('id', session.user.id).single();
   if (prof?.rol !== 'admin') {
     document.getElementById('admin-content').innerHTML = `
@@ -108,10 +124,10 @@ function showLogin() {
       <div style="font-size:3rem;margin-bottom:1rem">🔐</div>
       <div style="font-size:1.3rem;margin-bottom:.5rem">Iniciá sesión como admin</div>
       <div style="max-width:340px;margin:1.5rem auto 0">
-        <input id="ad-email" type="email" placeholder="Email" style="width:100%;padding:.7rem 1rem;margin-bottom:.6rem;border-radius:9px;border:1.5px solid rgba(200,162,85,.3);background:rgba(15,31,20,.55);color:#EDE0C4;font-family:inherit">
-        <input id="ad-pass" type="password" placeholder="Contraseña" style="width:100%;padding:.7rem 1rem;margin-bottom:.8rem;border-radius:9px;border:1.5px solid rgba(200,162,85,.3);background:rgba(15,31,20,.55);color:#EDE0C4;font-family:inherit">
+        <input id="ad-email" type="email" placeholder="Email" style="width:100%;padding:.7rem 1rem;margin-bottom:.6rem;border-radius:9px;border:1.5px solid rgba(200,162,85,.3);background:#112418;color:#EDE0C4;font-family:inherit">
+        <input id="ad-pass" type="password" placeholder="Contraseña" style="width:100%;padding:.7rem 1rem;margin-bottom:.8rem;border-radius:9px;border:1.5px solid rgba(200,162,85,.3);background:#112418;color:#EDE0C4;font-family:inherit">
         <button onclick="adminLogin()" style="width:100%;background:linear-gradient(135deg,#1E4D2B,#3A7A4A);color:white;border:none;padding:.7rem;border-radius:9px;font-weight:700;cursor:pointer;font-family:inherit">Ingresar</button>
-        <div id="ad-err" style="color:#E87A5A;font-size:.8rem;margin-top:.6rem;min-height:1rem"></div>
+        <div id="ad-err" style="color:#F69C7B;font-size:.8rem;margin-top:.6rem;min-height:1rem"></div>
       </div>
     </div>`;
 }
@@ -133,13 +149,45 @@ async function adminLogout() {
 }
 
 async function loadUsers() {
-  document.getElementById('admin-content').innerHTML = '<div class="loading">Cargando usuarios…</div>';
+  document.getElementById('admin-content').innerHTML = '<div class="loading">Cargando métricas y usuarios…</div>';
   const { data, error } = await AM_SB.from('admin_matriculas').select('*');
   if (error) {
-    document.getElementById('admin-content').innerHTML = `<div class="nologged" style="color:#E87A5A">Error: ${error.message}</div>`;
+    document.getElementById('admin-content').innerHTML = `<div class="nologged" style="color:#F69C7B">Error: ${esc(error.message)}</div>`;
     return;
   }
-  USERS = data || [];
+  const baseUsers = data || [];
+
+  // Enriquecer con consumo IA, vigencia de suscripción y lotes extra desde profiles
+  let profMap = {};
+  try {
+    const { data: profs } = await AM_SB
+      .from('profiles')
+      .select('id, plan_hasta, trial_hasta, lotes_extra, ia_calls_this_month, ia_reset_date');
+    if (Array.isArray(profs)) {
+      profs.forEach(p => { profMap[p.id] = p; });
+    }
+  } catch (_) {}
+
+  const mesActual = new Date().toISOString().slice(0, 7);
+  const ahora = new Date();
+  USERS = baseUsers.map(u => {
+    const ex = profMap[u.id] || {};
+    const planHasta = ex.plan_hasta ? new Date(ex.plan_hasta) : null;
+    const trialHasta = ex.trial_hasta ? new Date(ex.trial_hasta) : null;
+    const esPagoActivo = !!(planHasta && planHasta > ahora);
+    const esTrialActivo = !esPagoActivo && !!(trialHasta && trialHasta > ahora);
+    const resetMes = ex.ia_reset_date ? String(ex.ia_reset_date).slice(0, 7) : mesActual;
+    const iaMes = (resetMes === mesActual) ? Number(ex.ia_calls_this_month || 0) : 0;
+    return Object.assign({}, u, {
+      plan_hasta: ex.plan_hasta || null,
+      trial_hasta: ex.trial_hasta || null,
+      lotes_extra: Number(ex.lotes_extra || 0),
+      ia_mes: iaMes,
+      esPagoActivo,
+      esTrialActivo
+    });
+  });
+
   await loadEvents();
   render();
 }
@@ -164,31 +212,42 @@ function render() {
   const pendientes = USERS.filter(u => u.rol === 'agronomo' && !u.matricula_verificada).length;
   const verificados = USERS.filter(u => u.matricula_verificada).length;
   const estudiantes = USERS.filter(u => u.rol === 'estudiante').length;
-  const admins = USERS.filter(u => u.rol === 'admin').length;
-  const borrados = EVENTS.filter(e => e.event_type === 'user_deleted').length;
+  const pagosActivos = USERS.filter(u => u.esPagoActivo).length;
+  const trialsActivos = USERS.filter(u => u.esTrialActivo).length;
+  const totalIaMes = USERS.reduce((a, u) => a + (u.ia_mes || 0), 0);
+  const costoIaMes = totalIaMes * COSTO_IA_USD;
+  const lotesExtraPagos = USERS.filter(u => u.esPagoActivo).reduce((a, u) => a + (u.lotes_extra || 0), 0);
+  const mrrUsd = pagosActivos * PRECIO_PRO_USD + lotesExtraPagos;
+  const pctIaSobreMrr = mrrUsd > 0 ? ((costoIaMes / mrrUsd) * 100).toFixed(1) : '—';
 
+  const q = SEARCH.trim().toLowerCase();
   const filtered = USERS.filter(u => {
-    if (FILTER === 'all') return true;
-    if (FILTER === 'pending') return u.rol === 'agronomo' && !u.matricula_verificada;
-    if (FILTER === 'verified') return u.matricula_verificada;
-    if (FILTER === 'student') return u.rol === 'estudiante';
+    if (FILTER === 'pending' && !(u.rol === 'agronomo' && !u.matricula_verificada)) return false;
+    if (FILTER === 'paid' && !u.esPagoActivo) return false;
+    if (FILTER === 'trial' && !u.esTrialActivo) return false;
+    if (FILTER === 'verified' && !u.matricula_verificada) return false;
+    if (FILTER === 'student' && u.rol !== 'estudiante') return false;
+    if (q) {
+      const hay = ((u.nombre || '') + ' ' + (u.email || '') + ' ' + (u.matricula_numero || '') + ' ' + (u.cpia || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
   let html = `
     <div class="admin-stats">
-      <div class="stat"><div class="stat-label">Total registrados</div><div class="stat-val">${total}</div></div>
-      <div class="stat warn"><div class="stat-label">⚠️ Pendientes verif.</div><div class="stat-val">${pendientes}</div></div>
-      <div class="stat ok"><div class="stat-label">✓ Verificados</div><div class="stat-val">${verificados}</div></div>
-      <div class="stat"><div class="stat-label">🎓 Estudiantes</div><div class="stat-val">${estudiantes}</div></div>
-      <div class="stat"><div class="stat-label">🛡️ Admins</div><div class="stat-val">${admins}</div></div>
-      <div class="stat"><div class="stat-label">Auditoria</div><div class="stat-val">${EVENTS_ERROR ? '!' : EVENTS.length}</div></div>
-      <div class="stat warn"><div class="stat-label">Bajas registradas</div><div class="stat-val">${borrados}</div></div>
+      <div class="stat"><div class="stat-label">Usuarios totales</div><div class="stat-val">${total}</div><div class="stat-sub">${verificados} verif. · ${pendientes} pend.</div></div>
+      <div class="stat ok"><div class="stat-label">💳 Pagos activos</div><div class="stat-val">${pagosActivos}</div><div class="stat-sub">${trialsActivos} en trial 30d</div></div>
+      <div class="stat gold"><div class="stat-label">💰 MRR estimado</div><div class="stat-val">USD ${mrrUsd}</div><div class="stat-sub">USD ${PRECIO_PRO_USD}/mes + ${lotesExtraPagos} extra</div></div>
+      <div class="stat"><div class="stat-label">🤖 Consultas IA (mes)</div><div class="stat-val">${totalIaMes}</div><div class="stat-sub">Cupo 30/mes por pro</div></div>
+      <div class="stat ${costoIaMes > mrrUsd * 0.15 && mrrUsd > 0 ? 'warn' : 'ok'}"><div class="stat-label">⚡ Costo IA est.</div><div class="stat-val">USD ${costoIaMes.toFixed(2)}</div><div class="stat-sub">${pctIaSobreMrr !== '—' ? (pctIaSobreMrr + '% del MRR') : '~$0,02/consulta'}</div></div>
+      <div class="stat warn"><div class="stat-label">⚠️ Matrículas pend.</div><div class="stat-val">${pendientes}</div><div class="stat-sub">${estudiantes} estudiantes</div></div>
     </div>
 
     <div class="admin-tabs">
-      <button onclick="setView('users')" class="${VIEW==='users'?'active':''}">Usuarios</button>
-      <button onclick="setView('events')" class="${VIEW==='events'?'active':''}">Auditoria</button>
+      <button onclick="setView('users')" class="${VIEW==='users'?'active':''}">👥 Usuarios y Suscripciones</button>
+      <button onclick="setView('biz')" class="${VIEW==='biz'?'active':''}">📊 Economía e IA</button>
+      <button onclick="setView('events')" class="${VIEW==='events'?'active':''}">📜 Auditoría (${EVENTS_ERROR ? '!' : EVENTS.length})</button>
     </div>
   `;
 
@@ -196,21 +255,29 @@ function render() {
     document.getElementById('admin-content').innerHTML = html + renderEvents();
     return;
   }
+  if (VIEW === 'biz') {
+    document.getElementById('admin-content').innerHTML = html + renderBiz({ pagosActivos, trialsActivos, mrrUsd, totalIaMes, costoIaMes });
+    return;
+  }
 
   html += `
-
-    <div class="filter-bar">
-      <button onclick="setFilter('pending')" class="${FILTER==='pending'?'active':''}">⚠️ Pendientes (${pendientes})</button>
-      <button onclick="setFilter('verified')" class="${FILTER==='verified'?'active':''}">✓ Verificados (${verificados})</button>
-      <button onclick="setFilter('student')" class="${FILTER==='student'?'active':''}">🎓 Estudiantes (${estudiantes})</button>
-      <button onclick="setFilter('all')" class="${FILTER==='all'?'active':''}">Todos (${total})</button>
+    <div class="toolbar">
+      <div class="filter-bar">
+        <button onclick="setFilter('all')" class="${FILTER==='all'?'active':''}">Todos (${total})</button>
+        <button onclick="setFilter('pending')" class="${FILTER==='pending'?'active':''}">⚠️ Pendientes (${pendientes})</button>
+        <button onclick="setFilter('paid')" class="${FILTER==='paid'?'active':''}">💳 Pagos (${pagosActivos})</button>
+        <button onclick="setFilter('trial')" class="${FILTER==='trial'?'active':''}">🧪 Trial (${trialsActivos})</button>
+        <button onclick="setFilter('verified')" class="${FILTER==='verified'?'active':''}">✓ Verificados (${verificados})</button>
+        <button onclick="setFilter('student')" class="${FILTER==='student'?'active':''}">🎓 Estudiantes (${estudiantes})</button>
+      </div>
+      <input type="search" class="adm-search" placeholder="🔍 Buscar nombre, email o matrícula…" value="${esc(SEARCH)}" oninput="setSearch(this.value)">
     </div>
 
-    <table class="adm">
+    <div class="tbl-wrap"><table class="adm">
       <thead>
         <tr>
-          <th>Nombre</th><th>Email</th><th>Rol</th><th>Matrícula</th><th>CPIA</th>
-          <th>Plan</th><th>Registrado</th><th>Estado</th><th></th>
+          <th>Profesional</th><th>Rol</th><th>Matrícula</th><th>Plan / Vigencia</th>
+          <th>IA / mes</th><th>Alta</th><th>Estado</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -218,35 +285,40 @@ function render() {
 
   filtered.forEach(u => {
     const fecha = u.registrado_en ? new Date(u.registrado_en).toLocaleDateString('es-AR') : '—';
-    const planBadge = u.plan === 'pro' ? 'b-pro' : u.plan === 'asesor' ? 'b-asesor' : u.plan === 'empresa' ? 'b-empresa' : 'b-free';
+    const planBadge = u.esPagoActivo ? 'b-pro' : u.esTrialActivo ? 'b-trial' : 'b-free';
+    const vigencia = u.esPagoActivo
+      ? 'Pago hasta ' + new Date(u.plan_hasta).toLocaleDateString('es-AR')
+      : u.esTrialActivo
+        ? 'Trial hasta ' + new Date(u.trial_hasta).toLocaleDateString('es-AR')
+        : (u.plan_hasta || u.trial_hasta ? 'Vencido' : 'Sin vigencia');
+
     const matInfo = u.rol === 'agronomo'
-      ? (u.matricula_numero || '<i style="color:#aaa">sin declarar</i>')
-      : (u.rol === 'estudiante' ? '<i style="color:#aaa">estudiante</i>' : '—');
-    const cpiaInfo = u.cpia || '—';
+      ? (u.matricula_numero ? esc(u.matricula_numero) + (u.cpia ? (' · ' + esc(u.cpia)) : '') : '<i style="color:rgba(237,224,196,.4)">sin declarar</i>')
+      : (u.rol === 'estudiante' ? '<i style="color:rgba(237,224,196,.45)">estudiante</i>' : '—');
 
     const estado = u.rol === 'agronomo' && u.matricula_verificada
       ? '<span class="badge b-verif">✓ Verif.</span>'
       : u.rol === 'agronomo' && u.matricula_numero
         ? '<span class="badge b-pend">⏳ Pend.</span>'
         : u.rol === 'estudiante' ? '<span class="badge b-trial">Estud.</span>'
-        : u.rol === 'admin' ? '<span class="badge" style="background:#2A5A8C;color:white">Admin</span>'
+        : u.rol === 'admin' ? '<span class="badge b-verif">Admin</span>'
         : '<span class="badge b-free">Demo</span>';
 
     const accion = (u.rol === 'agronomo' && !u.matricula_verificada && u.matricula_numero)
-      ? `<button class="act" onclick="verificarMatricula('${u.id}', true)">Verificar ✓</button>`
+      ? `<button class="act" onclick="verificarMatricula('${esc(u.id)}', true)">Verificar ✓</button>`
       : u.matricula_verificada
-        ? `<button class="act act-rev" onclick="verificarMatricula('${u.id}', false)">Revocar</button>`
+        ? `<button class="act act-rev" onclick="verificarMatricula('${esc(u.id)}', false)">Revocar</button>`
         : '';
 
+    const iaCol = u.ia_mes >= 25 ? '#F69C7B' : u.ia_mes >= 12 ? '#F7D888' : '#8FF0B0';
     html += `
       <tr>
-        <td><strong>${u.nombre || '—'}</strong></td>
-        <td style="font-size:.8rem">${u.email}</td>
-        <td><span class="badge b-${u.rol === 'admin' ? 'verif' : u.rol === 'estudiante' ? 'trial' : 'free'}">${u.rol}</span></td>
-        <td><code style="font-family:'DM Mono',monospace;font-size:.78rem">${matInfo}</code></td>
-        <td>${cpiaInfo}</td>
-        <td><span class="badge ${planBadge}">${u.plan}</span></td>
-        <td style="font-size:.78rem;color:#5a4a32">${fecha}</td>
+        <td><strong>${esc(u.nombre || '—')}</strong><div style="font-size:.73rem;color:rgba(237,224,196,.58)">${esc(u.email)}</div></td>
+        <td><span class="badge b-${u.rol === 'admin' ? 'verif' : u.rol === 'estudiante' ? 'trial' : 'free'}">${esc(u.rol)}</span></td>
+        <td><code style="font-family:'DM Mono',monospace;font-size:.75rem">${matInfo}</code></td>
+        <td><span class="badge ${planBadge}">${esc(u.plan || 'free')}</span><div style="font-size:.7rem;color:rgba(237,224,196,.56);margin-top:.18rem">${esc(vigencia)}</div></td>
+        <td><strong style="font-family:'DM Mono',monospace;color:${iaCol}">${u.ia_mes}</strong><span style="color:rgba(237,224,196,.45);font-size:.72rem"> / 30</span></td>
+        <td style="font-size:.76rem;color:rgba(237,224,196,.65)">${esc(fecha)}</td>
         <td>${estado}</td>
         <td>${accion}</td>
       </tr>
@@ -254,30 +326,55 @@ function render() {
   });
 
   if (filtered.length === 0) {
-    html += `<tr><td colspan="9" style="text-align:center;color:#888;padding:2rem">No hay usuarios en esta categoría.</td></tr>`;
+    html += `<tr><td colspan="8" style="text-align:center;color:rgba(237,224,196,.55);padding:2rem">No hay usuarios en esta categoría.</td></tr>`;
   }
 
-  html += '</tbody></table>';
-  html += `<div class="legend">⚠️ Verificá la matrícula contra el registro del CPIA correspondiente antes de aprobar.</div>`;
-
+  html += '</tbody></table></div>';
+  html += `<div class="legend">⚠️ Verificá la matrícula contra el registro del CPIA/CIER correspondiente antes de aprobar.</div>`;
   document.getElementById('admin-content').innerHTML = html;
 }
 
-function setFilter(f) { FILTER = f; render(); }
-function setView(v) { VIEW = v; render(); }
+function renderBiz(m) {
+  const topIa = USERS.filter(u => u.ia_mes > 0).sort((a, b) => b.ia_mes - a.ia_mes).slice(0, 10);
+  const topHtml = topIa.length
+    ? topIa.map(u => `<div class="biz-row"><span>${esc(u.nombre || u.email)}</span><span><strong style="color:#F7D888">${u.ia_mes} / 30</strong> · ~USD ${(u.ia_mes * COSTO_IA_USD).toFixed(2)}</span></div>`).join('')
+    : '<div style="font-size:.82rem;color:rgba(237,224,196,.55)">Sin consumo IA registrado en el mes actual.</div>';
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
-  });
+  const margenBrutoSaaS = Math.max(0, m.mrrUsd - m.costoIaMes);
+  return `
+    <div class="biz-grid">
+      <div class="biz-card">
+        <h3>💰 Unit Economics Mensual</h3>
+        <div class="biz-row"><span>Suscripciones pagas activas</span><strong>${m.pagosActivos} × USD ${PRECIO_PRO_USD}</strong></div>
+        <div class="biz-row"><span>Usuarios en prueba 30 días</span><strong>${m.trialsActivos}</strong></div>
+        <div class="biz-row"><span>Ingresos recurrentes (MRR)</span><strong style="color:#7BE0A0">USD ${m.mrrUsd.toFixed(2)}</strong></div>
+        <div class="biz-row"><span>Costo API Anthropic est. (${m.totalIaMes} cons.)</span><strong style="color:#F7D888">USD ${m.costoIaMes.toFixed(2)}</strong></div>
+        <div class="biz-row"><span>Margen neto tras IA</span><strong style="color:#7BE0A0">USD ${margenBrutoSaaS.toFixed(2)}</strong></div>
+      </div>
+      <div class="biz-card">
+        <h3>🤖 Top Consumo IA del Mes</h3>
+        ${topHtml}
+      </div>
+    </div>
+    <div class="biz-card">
+      <h3>⚙️ Checklist Operativo de Producción (Supabase + Mercado Pago)</h3>
+      <div class="biz-row"><span>Edge Function <code>claude-proxy</code> (límite 30/mes + CORS)</span><span class="badge b-verif">Deploy via Supabase CLI</span></div>
+      <div class="biz-row"><span>Edge Function <code>mp-crear-suscripcion</code> (Plan Profesional USD 35)</span><span class="badge b-pend">Revisar ARS vs USD oficial</span></div>
+      <div class="biz-row"><span>Edge Function <code>mp-webhook</code> (idempotencia pagos + authorized_payments)</span><span class="badge b-verif">Actualizada en repo</span></div>
+    </div>
+  `;
 }
+
+function setFilter(f) { FILTER = f; render(); }
+function setSearch(q) { SEARCH = q; render(); }
+function setView(v) { VIEW = v; render(); }
 
 function eventLabel(t) {
   return {
     user_created: 'Alta usuario',
     user_deleted: 'Baja usuario',
-    matricula_verified: 'Matricula verificada',
-    matricula_revoked: 'Matricula revocada',
+    matricula_verified: 'Matrícula verificada',
+    matricula_revoked: 'Matrícula revocada',
     plan_changed: 'Plan actualizado',
     profile_updated: 'Perfil actualizado',
   }[t] || t;
@@ -286,35 +383,31 @@ function eventLabel(t) {
 function renderEvents() {
   if (EVENTS_ERROR) {
     return `<div class="nologged" style="color:#E8B84B;text-align:left;max-width:760px;margin:0 auto">
-      <div style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem">Auditoria no disponible todavia</div>
+      <div style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem">Auditoría no disponible todavía</div>
       <div style="font-size:.88rem;line-height:1.55;color:rgba(237,224,196,.75)">
-        Falta aplicar la migracion <code>20260531161000_admin_events_audit_log.sql</code> en Supabase,
-        o revisar permisos de la tabla <code>admin_events</code>.<br>
+        Revisá permisos de la tabla <code>admin_events</code>.<br>
         Error actual: <code>${esc(EVENTS_ERROR)}</code>
       </div>
     </div>`;
   }
-  let html = `
-    <table class="adm">
-      <thead><tr>
-        <th>Fecha</th><th>Evento</th><th>Usuario afectado</th><th>Email</th><th>Detalle</th>
-      </tr></thead><tbody>
-  `;
+  let html = `<div class="tbl-wrap"><table class="adm"><thead><tr>
+    <th>Fecha</th><th>Evento</th><th>Usuario afectado</th><th>Email</th><th>Detalle</th>
+  </tr></thead><tbody>`;
   EVENTS.forEach(e => {
     const fecha = e.created_at ? new Date(e.created_at).toLocaleString('es-AR') : '-';
     const meta = e.metadata ? JSON.stringify(e.metadata) : '';
     html += `<tr>
-      <td style="font-size:.78rem;color:#5a4a32;white-space:nowrap">${esc(fecha)}</td>
-      <td><span class="badge b-empresa">${esc(eventLabel(e.event_type))}</span></td>
+      <td style="font-size:.76rem;color:rgba(237,224,196,.65);white-space:nowrap">${esc(fecha)}</td>
+      <td><span class="badge b-trial">${esc(eventLabel(e.event_type))}</span></td>
       <td><strong>${esc(e.target_name || '-')}</strong></td>
-      <td style="font-size:.8rem">${esc(e.target_email || '-')}</td>
+      <td style="font-size:.78rem">${esc(e.target_email || '-')}</td>
       <td><code style="font-family:'DM Mono',monospace;font-size:.68rem;white-space:normal;word-break:break-word">${esc(meta)}</code></td>
     </tr>`;
   });
   if (EVENTS.length === 0) {
-    html += `<tr><td colspan="5" style="text-align:center;color:#888;padding:2rem">No hay eventos de auditoria registrados todavia.</td></tr>`;
+    html += `<tr><td colspan="5" style="text-align:center;color:rgba(237,224,196,.55);padding:2rem">No hay eventos de auditoría registrados todavía.</td></tr>`;
   }
-  html += `</tbody></table><div class="legend">La auditoria registra altas, bajas y cambios sensibles desde que se aplica la migracion.</div>`;
+  html += `</tbody></table></div>`;
   return html;
 }
 
@@ -331,12 +424,13 @@ async function verificarMatricula(userId, verificar) {
 
 window.adminLogin = adminLogin;
 window.adminLogout = adminLogout;
+window.loadUsers = loadUsers;
 window.setFilter = setFilter;
+window.setSearch = setSearch;
 window.setView = setView;
 window.verificarMatricula = verificarMatricula;
 
 init();
 </script>
-
 </body>
 </html>
