@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin · AgroMotor</title>
   <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/agromotor.css?v=92">
@@ -361,8 +362,24 @@ function renderBiz(m) {
       <div class="biz-row"><span>Edge Function <code>claude-proxy</code> (límite 30/mes + CORS)</span><span class="badge b-verif">Deploy via Supabase CLI</span></div>
       <div class="biz-row"><span>Edge Function <code>mp-crear-suscripcion</code> (Plan Profesional USD 35)</span><span class="badge b-pend">Revisar ARS vs USD oficial</span></div>
       <div class="biz-row"><span>Edge Function <code>mp-webhook</code> (idempotencia pagos + authorized_payments)</span><span class="badge b-verif">Actualizada en repo</span></div>
+      <div class="biz-row"><span>Seguridad HTTP (<code>vercel.json</code> CSP + HSTS + <code>api/_guard.js</code>)</span><span class="badge b-verif">Activa</span></div>
     </div>
+    ${renderClientErrorsCard()}
   `;
+}
+
+function renderClientErrorsCard() {
+  const errs = typeof window.amGetClientErrors === 'function' ? window.amGetClientErrors() : [];
+  const rows = errs.length
+    ? errs.slice(0, 8).map(e => `<div class="biz-row"><span><code style="color:#F69C7B">${esc(e.src || 'app')}</code> · ${esc(e.msg)}</span><span style="font-size:.7rem;color:rgba(237,224,196,.55);white-space:nowrap">v${esc(e.ver)} · ${esc(String(e.ts || '').slice(5, 16).replace('T', ' '))}</span></div>`).join('')
+    : '<div style="font-size:.82rem;color:#8FF0B0">✅ Sin errores JS registrados en este navegador.</div>';
+  return `<div class="biz-card" style="margin-top:1rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+      <h3 style="margin:0">🩺 Telemetría de Errores JS Cliente (${errs.length})</h3>
+      ${errs.length ? '<button class="act act-rev" onclick="window.amClearClientErrors&&window.amClearClientErrors();render()">Limpiar</button>' : ''}
+    </div>
+    ${rows}
+  </div>`;
 }
 
 function setFilter(f) { FILTER = f; render(); }

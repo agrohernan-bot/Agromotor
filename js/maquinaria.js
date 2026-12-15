@@ -425,8 +425,13 @@
     var usdLote = Math.round(usdHa * ha);
 
     var sobreTol = kgMaq > ref.tol;
+    var causaCab = cult === 'Maiz'
+      ? 'en <strong>cabezal maicero</strong> revisar apertura de placas espigadoras, velocidad de cadenas/rolos arrancadores, altura de puntones y velocidad de avance (<=7–8 km/h).'
+      : (cult === 'Girasol'
+        ? 'en <strong>cabezal girasolero</strong> revisar altura de bandejas, velocidad del molinete destroncador y avance suave.'
+        : 'revisar altura de corte, velocidad de molinete (15–20% > avance), estado de cuchillas/punteras y velocidad de avance.');
     var causa = kgCab >= kgCola
-      ? 'Mayor pérdida en <strong>Cabezal (' + kgCab + ' kg/ha)</strong>: revisar altura de corte, velocidad de molinete (15–20% > avance), estado de cuchillas y velocidad de avance.'
+      ? 'Mayor pérdida en <strong>Cabezal (' + kgCab + ' kg/ha)</strong>: ' + causaCab
       : 'Mayor pérdida en <strong>Cola / Trilla (' + kgCola + ' kg/ha)</strong>: revisar apertura de cóncavo, RPM de rotor/cilindro, viento de limpieza y apertura de zarandas.';
 
     _ultimoPrecop = { cult: cult, kgPre: kgPre, kgCab: kgCab, kgCola: kgCola, kgMaq: kgMaq, kgTot: kgTot, tol: ref.tol, usdHa: usdHa, usdLote: usdLote, ha: ha };

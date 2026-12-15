@@ -1743,6 +1743,89 @@ Elaborá un análisis conciso (3-4 párrafos, español rioplatense, directo y si
     setTimeout(calcLive, 900);
   }
 
+  // ── PÉRDIDAS DE COSECHA (INTA PRECOP — Tab 7 en Monitoreo/Cosecha) ──
+  const COS_PRECOP_REF = {
+    Soja:    { granosPor10Kg: 6.2,  tol: 80,  precioDef: 295 },
+    Maiz:    { granosPor10Kg: 3.3,  tol: 120, precioDef: 195 },
+    Trigo:   { granosPor10Kg: 28.0, tol: 70,  precioDef: 210 },
+    Cebada:  { granosPor10Kg: 23.0, tol: 70,  precioDef: 205 },
+    Girasol: { granosPor10Kg: 16.0, tol: 50,  precioDef: 345 },
+    Sorgo:   { granosPor10Kg: 36.0, tol: 80,  precioDef: 170 }
+  };
+  let _cosUltimoPrecop = null;
+
+  function cosSyncPrecop() {
+    readState();
+    const cultMap = { soja: 'Soja', maiz: 'Maiz', trigo: 'Trigo', cebada: 'Cebada', girasol: 'Girasol', sorgo: 'Sorgo' };
+    const ck = cultMap[String(S.cultivo || '').toLowerCase()] || 'Soja';
+    if ($('mpre-cult')) $('mpre-cult').value = ck;
+    if ($('mpre-precio') && S.precioUSD > 0) $('mpre-precio').value = Math.round(S.precioUSD);
+    if ($('mpre-ha') && S.ha > 0) $('mpre-ha').value = S.ha;
+    return cosCalcPerdidas();
+  }
+
+  function cosCalcPerdidas() {
+    const cult = ($('mpre-cult') && $('mpre-cult').value) || 'Soja';
+    const ref = COS_PRECOP_REF[cult] || COS_PRECOP_REF.Soja;
+    const precioRaw = parseFloat(($('mpre-precio') || {}).value);
+    const precio = (isFinite(precioRaw) && precioRaw > 0) ? precioRaw : ref.precioDef;
+    const preG  = Math.max(0, parseFloat(($('mpre-pre') || {}).value) || 0);
+    const cabG  = Math.max(0, parseFloat(($('mpre-cab') || {}).value) || 0);
+    const colaG = Math.max(0, parseFloat(($('mpre-cola') || {}).value) || 0);
+    const ha    = Math.max(1, parseFloat(($('mpre-ha') || {}).value) || 50);
+
+    const kgPre  = Math.round((preG / ref.granosPor10Kg) * 10);
+    const kgCab  = Math.round((cabG / ref.granosPor10Kg) * 10);
+    const kgCola = Math.round((colaG / ref.granosPor10Kg) * 10);
+    const kgMaq  = kgCab + kgCola;
+    const kgTot  = kgPre + kgMaq;
+    const usdHa  = Math.round((kgMaq / 1000) * precio * 10) / 10;
+    const usdLote = Math.round(usdHa * ha);
+
+    const sobreTol = kgMaq > ref.tol;
+    let causaCabezal = 'revisar altura de corte, velocidad de molinete (15–20% > avance), estado de cuchillas/punteras y velocidad de avance.';
+    if (cult === 'Maiz') {
+      causaCabezal = 'en <strong>cabezal maicero</strong> revisar apertura de placas espigadoras, velocidad de cadenas/rolos arrancadores, altura de puntones y no exceder 7–8 km/h.';
+    } else if (cult === 'Girasol') {
+      causaCabezal = 'en <strong>cabezal girasolero</strong> revisar altura de bandejas, velocidad del molinete destroncador y avance suave para evitar desgrane.';
+    }
+    const causa = kgCab >= kgCola
+      ? 'Mayor pérdida en <strong>Cabezal (' + kgCab + ' kg/ha)</strong>: ' + causaCabezal
+      : 'Mayor pérdida en <strong>Cola / Trilla (' + kgCola + ' kg/ha)</strong>: revisar apertura de cóncavo, RPM de rotor/cilindro, viento de limpieza y apertura de zarandas.';
+
+    _cosUltimoPrecop = { cult, kgPre, kgCab, kgCola, kgMaq, kgTot, tol: ref.tol, usdHa, usdLote, ha };
+
+    const box = $('mpre-res');
+    if (box) {
+      box.innerHTML =
+        '<div class="maq-cal-grid">' +
+          '<div class="maq-cal-kpi"><div class="kl">Pérdida Máquina</div><div class="kv" style="color:' + (sobreTol ? '#F69C7B' : '#7BE0A0') + '">' + kgMaq + ' kg/ha</div><div class="ku">Tol. INTA: ' + ref.tol + ' kg/ha</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Cabezal / Cola</div><div class="kv">' + kgCab + ' / ' + kgCola + '</div><div class="ku">Precosecha: ' + kgPre + ' kg/ha</div></div>' +
+          '<div class="maq-cal-kpi"><div class="kl">Impacto económico</div><div class="kv">USD ' + usdHa.toFixed(1) + '/ha</div><div class="ku">USD ' + usdLote.toLocaleString('es-AR') + ' en ' + ha + ' ha</div></div>' +
+        '</div>' +
+        '<div class="maq-diag-box ' + (sobreTol ? 'is-bad' : '') + '">' +
+          (sobreTol
+            ? '🔴 <strong>FUERA DE TOLERANCIA (+' + (kgMaq - ref.tol) + ' kg/ha sobre INTA PRECOP):</strong> frenar y regular cosechadora. ' + causa
+            : '🟢 <strong>DENTRO DE TOLERANCIA INTA PRECOP (' + kgMaq + ' ≤ ' + ref.tol + ' kg/ha):</strong> pérdida aceptable. ' + causa) +
+        '</div>' +
+        '<button type="button" class="btn btn-p btn-full" style="margin-top:.85rem" onclick="window.cosGuardarPrecopBitacora&&window.cosGuardarPrecopBitacora()">📓 Registrar control PRECOP en Bitácora</button>';
+    }
+    return _cosUltimoPrecop;
+  }
+
+  function cosGuardarPrecopBitacora() {
+    if (!_cosUltimoPrecop) cosCalcPerdidas();
+    if (!_cosUltimoPrecop) return;
+    if (typeof window.amBitacoraAgregar === 'function') {
+      window.amBitacoraAgregar({
+        tipo: 'cosecha',
+        titulo: 'Control PRECOP Cosecha · ' + _cosUltimoPrecop.cult,
+        nota: 'Pérdida máquina: ' + _cosUltimoPrecop.kgMaq + ' kg/ha (Cabezal ' + _cosUltimoPrecop.kgCab + ' + Cola ' + _cosUltimoPrecop.kgCola + ' · Precosecha ' + _cosUltimoPrecop.kgPre + ') vs Tol. ' + _cosUltimoPrecop.tol + ' kg/ha · Impacto USD ' + _cosUltimoPrecop.usdHa + '/ha.'
+      });
+      if (typeof window.amToast === 'function') window.amToast('📓 Control PRECOP guardado en Bitácora del lote', 'ok');
+    }
+  }
+
   window.cosInit = function () {
     if (window._cosInitDone) { heredarContextoLote(); calcLive(); return; }
     window._cosInitDone = true;
@@ -1754,6 +1837,9 @@ Elaborá un análisis conciso (3-4 párrafos, español rioplatense, directo y si
   window.calcLive = calcLive;
   window.calcDecision = calcDecision;
   window.cosShowTab = showTab;
+  window.cosSyncPrecop = cosSyncPrecop;
+  window.cosCalcPerdidas = cosCalcPerdidas;
+  window.cosGuardarPrecopBitacora = cosGuardarPrecopBitacora;
   window.cosSetTipoPrecio = setTipoPrecio;
   window.cosSetPrecioFuturoPct = setPrecioFuturoPct;
   window.cosAutoTarifaFlete = autoTarifaFlete;

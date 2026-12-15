@@ -9,7 +9,7 @@ window.AM_CONFIG = {
     url:     'https://xsbaqlqztppdpdcjgazz.supabase.co',
     anonKey: 'sb_publishable_v37KGDs2Z4CPbF4I5RHUXA_Rlz8RrRK'
   },
-  assetVersion: '297',
+  assetVersion: '298',
   claudeProxy: 'https://xsbaqlqztppdpdcjgazz.supabase.co/functions/v1/claude-proxy',
   ensoProxy: '/api/enso',
   weatherProxy: '/api/weather',
@@ -119,5 +119,60 @@ window.AM_SB = supabase.createClient(
       try { window.amGetPreciosGrano(false); } catch (_) {}
     }
     return { fob: REF[k].fob, disponible: REF[k].disp, fecha: null, fuente: 'Referencia' };
+  };
+})();
+
+// ── Telemetría liviana de errores JS en cliente (O-1) ──
+(function () {
+  var ERR_KEY = 'am_client_errors_v1';
+  var MAX_ERR = 30;
+  var _sentThisSession = 0;
+
+  function _readErrors() {
+    try {
+      var raw = localStorage.getItem(ERR_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  function _recordError(msg, src, line) {
+    try {
+      var cleanMsg = String(msg || 'Error desconocido').slice(0, 220);
+      if (!cleanMsg || /Script error\.?$/i.test(cleanMsg)) return;
+      var arr = _readErrors();
+      var modAct = (typeof document !== 'undefined' && document.querySelector && document.querySelector('.module-panel.active'))
+        ? document.querySelector('.module-panel.active').id : '';
+      var entry = {
+        ts: new Date().toISOString(),
+        ver: (window.AM_CONFIG && window.AM_CONFIG.assetVersion) || '',
+        mod: modAct,
+        msg: cleanMsg,
+        src: String(src || '').split('/').slice(-1)[0] + (line ? (':' + line) : '')
+      };
+      // Deduplicar mismo error consecutivo
+      if (arr.length && arr[0].msg === entry.msg && arr[0].src === entry.src) return;
+      arr.unshift(entry);
+      if (arr.length > MAX_ERR) arr.length = MAX_ERR;
+      localStorage.setItem(ERR_KEY, JSON.stringify(arr));
+      _sentThisSession++;
+    } catch (_) {}
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('error', function (ev) {
+      if (_sentThisSession > 15) return;
+      _recordError(ev && ev.message, ev && ev.filename, ev && ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) {
+      if (_sentThisSession > 15) return;
+      var r = ev && ev.reason;
+      _recordError((r && r.message) || String(r || 'Unhandled promise rejection'), 'promise', 0);
+    });
+  }
+
+  window.amGetClientErrors = _readErrors;
+  window.amClearClientErrors = function () {
+    try { localStorage.removeItem(ERR_KEY); } catch (_) {}
   };
 })();

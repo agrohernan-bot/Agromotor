@@ -9,7 +9,7 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgroMotor — Motor Agronómico de Decisión · Argentina</title>
-  <meta name="description" content="Motor agronómico de decisión: 15 módulos con datos satelitales en tiempo real, IA con criterio INTA, exclusivo para ingenieros agrónomos matriculados.">
+  <meta name="description" content="Motor agronómico de decisión v2: 20+ módulos con Sentinel-2, balance hídrico ENSO, Margen Real, Huella de Carbono ISCC e IA con criterio INTA para ingenieros agrónomos matriculados.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://agromotor.com.ar/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -20,7 +20,7 @@
   <!-- OG / Twitter -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="AgroMotor — La herramienta del Ingeniero Agrónomo argentino">
-  <meta property="og:description" content="15 módulos agronómicos · Datos NASA, Open-Meteo, SoilGrids · IA con criterio INTA · Para profesionales matriculados.">
+  <meta property="og:description" content="20+ módulos agronómicos v2 · Sentinel-2, Open-Meteo, SoilGrids, ENSO · Margen Real y Huella de Carbono ISCC · IA con criterio INTA.">
   <meta property="og:url" content="https://agromotor.com.ar/">
   <meta property="og:image" content="https://agromotor.com.ar/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -364,15 +364,15 @@
 
 <!-- ══ MÓDULO MAQUINARIA ══ -->
 <div id="mod-maquinaria" class="module-panel">
-  <div class="module-title">Maquinaria y <em>Calibración a Campo</em>
+  <div class="module-title">Maquinaria y <em>Calibración de Siembra</em>
     <span id="mod-lote-badge-maquinaria" class="am-lote-badge" style="display:none"></span>
   </div>
-  <div class="module-subtitle">30 sembradoras argentinas · Autonomía de tolvas · Calibración de siembra · Pérdidas de cosecha INTA PRECOP</div>
+  <div class="module-subtitle">30 sembradoras argentinas · Autonomía de tolvas · Calibración de sembradora en cabecera · Conectado a Planificación</div>
 
   <div class="maq-tabs" role="tablist">
     <button type="button" class="maq-tab active" data-maq-tab="prod" onclick="window.maqSwitchTab&&window.maqSwitchTab('prod')">🚜 Sembradora y Autonomía</button>
     <button type="button" class="maq-tab" data-maq-tab="cal" onclick="window.maqSwitchTab&&window.maqSwitchTab('cal')">🌱 Calibración de Siembra</button>
-    <button type="button" class="maq-tab" data-maq-tab="precop" onclick="window.maqSwitchTab&&window.maqSwitchTab('precop')">🌾 Pérdidas Cosecha (PRECOP)</button>
+    <button type="button" class="maq-tab" style="margin-left:auto;border-color:rgba(109,191,130,.38);color:#A6F2BF" onclick="if(typeof irAModulo==='function'){irAModulo('cosecha');setTimeout(function(){if(typeof cosShowTab==='function')cosShowTab('precop');if(typeof cosSyncPrecop==='function')cosSyncPrecop();},250);}">🌾 Pérdidas Cosecha (en Monitoreo) →</button>
   </div>
 
   <!-- TAB 1: SEMBRADORA Y PRODUCTIVIDAD -->
@@ -512,39 +512,6 @@
       <div class="card">
         <div class="card-title">📏 Objetivos exactos de calibración</div>
         <div id="mcal-res"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 3: PÉRDIDAS DE COSECHA (INTA PRECOP) -->
-  <div id="maq-pane-precop" class="hidden">
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-title">🌾 Metodología INTA PRECOP (4 aros de 0,25 m² = 1 m²)</div>
-        <div class="grid-2">
-          <div class="fg"><label>Cultivo a cosechar</label>
-            <select id="mpre-cult" onchange="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()">
-              <option value="Soja">Soja (tol. 80 kg/ha)</option>
-              <option value="Maiz">Maíz (tol. 120 kg/ha)</option>
-              <option value="Trigo">Trigo (tol. 70 kg/ha)</option>
-              <option value="Cebada">Cebada (tol. 70 kg/ha)</option>
-              <option value="Girasol">Girasol (tol. 50 kg/ha)</option>
-              <option value="Sorgo">Sorgo (tol. 80 kg/ha)</option>
-            </select>
-          </div>
-          <div class="fg"><label>Precio grano (USD/t)</label><input type="number" id="mpre-precio" value="205" step="5" oninput="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()"></div>
-        </div>
-        <div class="grid-3">
-          <div class="fg"><label>Precosecha (granos/m²)</label><input type="number" id="mpre-pre" value="10" min="0" oninput="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()"></div>
-          <div class="fg"><label>Cabezal (granos/m²)</label><input type="number" id="mpre-cab" value="35" min="0" oninput="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()"></div>
-          <div class="fg"><label>Cola / trilla (granos/m²)</label><input type="number" id="mpre-cola" value="20" min="0" oninput="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()"></div>
-        </div>
-        <div class="fg"><label>Superficie del lote (ha)</label><input type="number" id="mpre-ha" value="50" step="0.5" min="1" oninput="window.maqCalcPerdidasCosecha&&window.maqCalcPerdidasCosecha()"></div>
-        <div class="alert info" style="margin-top:.6rem"><span class="ai">ℹ️</span><div class="ac">Tirá 4 aros de 56 cm de diámetro (0,25 m² c/u = 1 m² total) antes y después del paso del cabezal y detrás de la cola. En Maíz contá también espigas enteras (1 espiga en 14,3 m² ≈ 100 kg/ha).</div></div>
-      </div>
-      <div class="card">
-        <div class="card-title">⚖️ Diagnóstico de pérdidas y regulación</div>
-        <div id="mpre-res"></div>
       </div>
     </div>
   </div>
@@ -3309,6 +3276,9 @@
     <div class="mod-tab" data-tab="historial" onclick="cosShowTab('historial')">
       <div class="tab-num">6</div> 🗂️ Historial
     </div>
+    <div class="mod-tab" data-tab="precop" onclick="cosShowTab('precop');window.cosSyncPrecop&&window.cosSyncPrecop()">
+      <div class="tab-num">7</div> 🌾 Pérdidas (PRECOP)
+    </div>
   </div>
 
   <!-- ═══════════ PANEL 1: DATOS DEL LOTE ═══════════ -->
@@ -3989,6 +3959,56 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- ═══════════ PANEL 7: PÉRDIDAS DE COSECHA (INTA PRECOP) ═══════════ -->
+  <div class="mod-panel" id="panel-precop">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">🌾 Control de Pérdidas de Cosecha — INTA PRECOP</div>
+            <div class="card-sub">4 aros de 0,25 m² (= 1 m²) · Hereda cultivo, hectáreas y precio real del Tab 1</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="grid-2">
+            <div class="fg"><label class="fl">Cultivo a cosechar</label>
+              <select id="mpre-cult" onchange="window.cosCalcPerdidas&&window.cosCalcPerdidas()">
+                <option value="Soja">Soja (tol. 80 kg/ha)</option>
+                <option value="Maiz">Maíz (tol. 120 kg/ha)</option>
+                <option value="Trigo">Trigo (tol. 70 kg/ha)</option>
+                <option value="Cebada">Cebada (tol. 70 kg/ha)</option>
+                <option value="Girasol">Girasol (tol. 50 kg/ha)</option>
+                <option value="Sorgo">Sorgo (tol. 80 kg/ha)</option>
+              </select>
+            </div>
+            <div class="fg"><label class="fl">Precio grano (USD/t)</label><input type="number" inputmode="decimal" id="mpre-precio" value="205" step="5" oninput="window.cosCalcPerdidas&&window.cosCalcPerdidas()"></div>
+          </div>
+          <div class="grid-3">
+            <div class="fg"><label class="fl">Precosecha (granos/m²)</label><input type="number" inputmode="numeric" id="mpre-pre" value="10" min="0" oninput="window.cosCalcPerdidas&&window.cosCalcPerdidas()"></div>
+            <div class="fg"><label class="fl">Cabezal (granos/m²)</label><input type="number" inputmode="numeric" id="mpre-cab" value="35" min="0" oninput="window.cosCalcPerdidas&&window.cosCalcPerdidas()"></div>
+            <div class="fg"><label class="fl">Cola / trilla (granos/m²)</label><input type="number" inputmode="numeric" id="mpre-cola" value="20" min="0" oninput="window.cosCalcPerdidas&&window.cosCalcPerdidas()"></div>
+          </div>
+          <div class="fg"><label class="fl">Superficie del lote (ha)</label><input type="number" inputmode="decimal" id="mpre-ha" value="50" step="0.5" min="1" oninput="window.cosCalcPerdidas&&window.cosCalcPerdidas()"></div>
+          <div class="info-box" style="margin-top:.75rem">
+            <div class="info-box-icon">ℹ️</div>
+            <div>Tirá 4 aros de 56 cm de diámetro (0,25 m² c/u = 1 m² total) antes del paso (precosecha), detrás del cabezal (sin cola) y detrás de la cola. En Maíz contá también espigas enteras (1 espiga en 14,3 m² ≈ 100 kg/ha).</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">⚖️ Diagnóstico de Pérdidas y Regulación</div>
+            <div class="card-sub">Comparación vs tolerancia INTA PRECOP e impacto económico en el lote</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="mpre-res"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -6043,7 +6063,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=296"></script>
+<script src="js/config.js?v=297"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>

@@ -48,15 +48,44 @@ function checkRateLimit(key, limit, now) {
   };
 }
 
+function parseBearerJwt(authHeader) {
+  const m = String(authHeader || '').match(/^Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i);
+  if (!m) return null;
+  try {
+    const payloadB64 = m[1].split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(Buffer.from(payloadB64, 'base64').toString('utf8'));
+    if (!json || typeof json !== 'object') return null;
+    if (json.exp && (json.exp * 1000) < Date.now()) return { expired: true, sub: json.sub || null };
+    return { expired: false, sub: json.sub || null, role: json.role || null };
+  } catch (_) {
+    return null;
+  }
+}
+
+function isAllowedReferer(referer) {
+  if (!referer) return true;
+  try {
+    const u = new URL(String(referer));
+    return isAllowedOrigin(u.origin);
+  } catch (_) {
+    return false;
+  }
+}
+
 function applyApiGuard(req, res, opts = {}) {
   const methods = Array.isArray(opts.methods) ? opts.methods : ['GET'];
   const bucket = opts.bucket || 'api';
   const hdrs = (req && req.headers) || {};
   const origin = hdrs.origin || hdrs.Origin || '';
+  const referer = hdrs.referer || hdrs.Referer || '';
 
   if (origin && !isAllowedOrigin(origin)) {
     res.setHeader('Vary', 'Origin');
     res.status(403).json({ ok: false, error: 'Origen no autorizado' });
+    return false;
+  }
+  if (!origin && referer && !isAllowedReferer(referer)) {
+    res.status(403).json({ ok: false, error: 'Referer no autorizado' });
     return false;
   }
 
@@ -72,11 +101,19 @@ function applyApiGuard(req, res, opts = {}) {
     return false;
   }
 
-  const hasBearer = /^Bearer\s+\S+/i.test(String(hdrs.authorization || hdrs.Authorization || ''));
+  const authRaw = String(hdrs.authorization || hdrs.Authorization || '');
+  const jwtInfo = parseBearerJwt(authRaw);
+  const validJwt = !!(jwtInfo && !jwtInfo.expired && jwtInfo.sub);
+  const requireAuth = Boolean(opts.requireAuth || process.env.REQUIRE_API_AUTH === 'true');
+  if (requireAuth && !validJwt) {
+    res.status(401).json({ ok: false, error: 'Autenticación requerida' });
+    return false;
+  }
+
   const baseLimit = Number(opts.maxPerMin) || 60;
-  const limit = hasBearer ? Math.round(baseLimit * 2) : baseLimit;
-  const ip = extractClientIp(req);
-  const rl = checkRateLimit(bucket + ':' + ip, limit);
+  const limit = validJwt ? Math.round(baseLimit * 2) : baseLimit;
+  const identity = validJwt ? ('u:' + jwtInfo.sub) : ('ip:' + extractClientIp(req));
+  const rl = checkRateLimit(bucket + ':' + identity, limit);
   res.setHeader('X-RateLimit-Limit', String(limit));
   res.setHeader('X-RateLimit-Remaining', String(rl.remaining));
 
@@ -92,6 +129,8 @@ function applyApiGuard(req, res, opts = {}) {
 module.exports = {
   applyApiGuard,
   isAllowedOrigin,
+  isAllowedReferer,
+  parseBearerJwt,
   checkRateLimit,
   _resetRateLimits: () => _buckets.clear(),
 };

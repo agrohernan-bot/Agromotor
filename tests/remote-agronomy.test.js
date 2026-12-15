@@ -3643,3 +3643,48 @@ test('Maquinaria v2 (Calibracion + INTA PRECOP) y Matriz de Decision v2 (6 culti
   assert.equal(maiz.precioDisp, 195, 'Debe usar precio real de Maiz sin derivarlo de Soja');
   assert.ok(maiz.margenBruto > 600, 'Maiz en El Nino con precio real y sin doble DEX debe mostrar margen realista');
 });
+
+test('PRECOP en Cosecha Tab 7 (maicero), CSP en vercel.json, api/_guard JWT/Referer y telemetria errores (v298)', () => {
+  // 1. PRECOP movido a Tab 7 de Cosecha + consejo especifico de cabezal maicero
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(appHtml.includes('id="panel-precop"') && appHtml.includes("cosShowTab('precop')"), 'PRECOP debe vivir como Tab 7 de Cosecha');
+  assert.ok(!appHtml.includes('id="maq-pane-precop"'), 'Maquinaria ya no debe duplicar el panel PRECOP');
+
+  const cosSrc = fs.readFileSync(path.join(ROOT, 'js/cosecha.js'), 'utf8');
+  assert.ok(cosSrc.includes('cabezal maicero') && cosSrc.includes('placas espigadoras') && cosSrc.includes('window.cosSyncPrecop = cosSyncPrecop'));
+
+  // 2. CSP en vercel.json y favicon SVG
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const globalHdrs = vercelCfg.headers[0].headers;
+  const csp = globalHdrs.find(h => h.key === 'Content-Security-Policy');
+  assert.ok(csp && csp.value.includes("object-src 'none'") && csp.value.includes('xsbaqlqztppdpdcjgazz.supabase.co'), 'vercel.json debe incluir CSP completa');
+  assert.ok(fs.existsSync(path.join(ROOT, 'favicon.svg')), 'favicon.svg debe existir');
+
+  // 3. api/_guard Referer + JWT user_id + requireAuth estricto
+  const guard = require(path.join(ROOT, 'api/_guard.js'));
+  guard._resetRateLimits();
+  let lastStatus = 200;
+  let lastBody = null;
+  const mkRes = () => ({
+    setHeader() {},
+    status(c) { lastStatus = c; return { json(b) { lastBody = b; }, end() {} }; }
+  });
+  const okBadRef = guard.applyApiGuard({ method: 'GET', headers: { referer: 'https://evil-scraper.example/p' } }, mkRes(), { bucket: 't1' });
+  assert.equal(okBadRef, false);
+  assert.equal(lastStatus, 403);
+
+  const okStrictNoJwt = guard.applyApiGuard({ method: 'GET', headers: { origin: 'https://agromotor.com.ar' } }, mkRes(), { bucket: 't2', requireAuth: true });
+  assert.equal(okStrictNoJwt, false);
+  assert.equal(lastStatus, 401);
+
+  const fakePayload = Buffer.from(JSON.stringify({ sub: 'usr-abc', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+  const fakeJwt = 'hdr.' + fakePayload + '.sig';
+  const okStrictWithJwt = guard.applyApiGuard({ method: 'GET', headers: { origin: 'https://agromotor.com.ar', authorization: 'Bearer ' + fakeJwt } }, mkRes(), { bucket: 't3', requireAuth: true });
+  assert.equal(okStrictWithJwt, true);
+
+  // 4. Telemetría errores en config.js y visor en admin.html
+  const cfgSrc = fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8');
+  assert.ok(cfgSrc.includes('am_client_errors_v1') && cfgSrc.includes('window.amGetClientErrors'));
+  const admSrc = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+  assert.ok(admSrc.includes('renderClientErrorsCard') && admSrc.includes('favicon.svg'));
+});
