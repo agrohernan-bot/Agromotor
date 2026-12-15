@@ -121,7 +121,7 @@ El monitoreo NDVI nunca calcula sustitutos fenológicos. Intenta Agromonitoring,
 ## 💰 Modelo comercial
 
 ```
-Prueba          30 días sin cargo · sin medio de pago
+Prueba          14 días sin cargo · sin medio de pago (10 consultas IA en prueba)
 Profesional     USD 35/mes · 20 lotes · IA 30 cons/mes · todos los módulos
 Lotes extra     USD 1/lote/mes
 ```

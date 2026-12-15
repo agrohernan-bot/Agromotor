@@ -23,8 +23,9 @@ test('la oferta pública no conserva la promoción vencida ni planes legacy', ()
 
   assert.doesNotMatch(publicCopy, /1(?:°)? de agosto de 2026|gratis hasta agosto/i);
   assert.doesNotMatch(publicCopy, /USD\s*(?:90|230)/i);
-  assert.match(publicCopy, /30 días sin cargo/i);
+  assert.match(publicCopy, /14 días sin cargo/i);
   assert.match(publicCopy, /USD 35/i);
+  assert.match(publicCopy, /USD 350/i);
   assert.match(publicCopy, /20 lotes/i);
 });
 
@@ -35,19 +36,22 @@ test('el proxy IA exige vigencia y usa el cupo Profesional único', () => {
   assert.match(proxy, /asesor:\s+30/);
   assert.match(proxy, /pro:\s+30/);
   assert.match(proxy, /empresa:\s+30/);
+  assert.match(proxy, /IA_LIMITE_TRIAL\s*=\s*10/);
   assert.match(proxy, /planPago \|\| enTrial/);
   assert.doesNotMatch(proxy, /EN_PROMO|PROMO_FIN/);
 });
 
-test('registro, cobro y base de datos comparten la prueba Profesional', () => {
+test('registro, cobro y base de datos comparten la prueba Profesional de 14 dias y tarifa dinamica USD 35/350', () => {
   const app = read('app.html');
   const checkout = read('supabase/functions/mp-crear-suscripcion/index.ts');
-  const migration = read('supabase/migrations/20260901120000_professional_trial_30_days.sql');
+  const migration = read('supabase/migrations/20261215161253_trial_14_days.sql');
 
   assert.match(app, /id="am-reg-plan" value="asesor"/);
   assert.doesNotMatch(checkout, /usd:\s*(?:90|230)/);
-  assert.match(checkout, /asesor:\s*\{ ars: 50000, usd: 35/);
-  assert.match(migration, /INTERVAL '30 days'/);
+  assert.match(checkout, /asesor:\s*\{ arsFallback: 58000,\s*usd: 35/);
+  assert.match(checkout, /asesor_anual:\s*\{ arsFallback: 580000,\s*usd: 350/);
+  assert.match(checkout, /dolarapi\.com\/v1\/dolares\/oficial/);
+  assert.match(migration, /INTERVAL '14 days'/);
 });
 
 test('el alta y el perfil no confían privilegios al navegador', () => {

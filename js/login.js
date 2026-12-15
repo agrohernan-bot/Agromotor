@@ -654,10 +654,10 @@ function amMostrarPerfil() {
 // ── HELPER: seleccionar plan desde modal ──────────────
 // Si el user ya está logueado y elige un plan pago → va directo a MP.
 // Si no, abre el form de registro con el plan preseleccionado.
-function amRegistrarPlan(plan) {
+function amRegistrarPlan(plan, periodo) {
   // User logueado eligiendo plan pago → suscribirse en MP
   if (AM_SESION && plan !== 'free') {
-    amSuscribir(plan);
+    amSuscribir(plan, periodo || 'mensual');
     return;
   }
   // Sin sesión → registro
@@ -668,17 +668,18 @@ function amRegistrarPlan(plan) {
 
 // ── INICIAR SUSCRIPCIÓN MERCADOPAGO ───────────────────
 // Si el user está logueado → llama a la edge function que crea el preapproval
-// y redirige al checkout de MP.
-async function amSuscribir(plan) {
+// y redirige al checkout de MP (mensual USD 35 o anual USD 350 al oficial).
+async function amSuscribir(plan, periodo) {
   if (!AM_SESION) {
     amToast('Iniciá sesión primero para suscribirte.', 'err');
     amMostrarModal('login');
     return;
   }
-  if (!['asesor','pro','empresa'].includes(plan)) {
+  if (!['asesor','pro','empresa','asesor_anual'].includes(plan)) {
     amToast('Plan inválido.', 'err');
     return;
   }
+  const per = (periodo === 'anual' || plan === 'asesor_anual') ? 'anual' : 'mensual';
   try {
     const { data: { session } } = await AM_SB.auth.getSession();
     if (!session) { amToast('Sesión expirada.', 'err'); return; }
@@ -687,7 +688,7 @@ async function amSuscribir(plan) {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
-      body: JSON.stringify({ plan }),
+      body: JSON.stringify({ plan: plan === 'asesor_anual' ? 'asesor' : plan, periodo: per }),
     });
     const data = await r.json();
     if (!r.ok || !data.init_point) {

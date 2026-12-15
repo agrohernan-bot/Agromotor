@@ -43,13 +43,13 @@ serve(async (req: Request) => {
       });
       const sub = await r.json();
 
-      // external_reference = "userId|plan"
-      const [userId, plan] = (sub.external_reference || '').split('|');
-
+      // external_reference = "userId|plan|periodo"
+      const [userId, plan, periodoRaw] = (sub.external_reference || '').split('|');
       const newStatus = (sub.status === 'authorized' || sub.status === 'paused' ||
                         sub.status === 'cancelled' || sub.status === 'pending') ? sub.status : 'pending';
-
-      const usdRef = (plan === 'asesor' || plan === 'pro' || plan === 'empresa') ? 35 : 0;
+      const esAnual = periodoRaw === 'anual' || Number(sub.auto_recurring?.frequency) === 12;
+      const diasPeriodo = esAnual ? 366 : 31;
+      const usdRef = (plan === 'asesor' || plan === 'pro' || plan === 'empresa') ? (esAnual ? 350 : 35) : 0;
 
       // Actualizar tabla subscriptions (preservando amount_usd de referencia)
       await supabase.from('subscriptions').upsert({
@@ -62,14 +62,14 @@ serve(async (req: Request) => {
         next_payment_at: sub.next_payment_date,
       }, { onConflict: 'mp_preapproval_id' });
 
-      // Si se autorizó, extender plan_hasta del user 1 mes (idempotente: no suma doble si ya vence >25 días)
+      // Si se autorizó, extender plan_hasta del user según período (idempotente)
       if (newStatus === 'authorized' && userId && plan) {
         const { data: profAct } = await supabase.from('profiles')
           .select('plan_hasta').eq('id', userId).single();
         const ahora = new Date();
         const actualHasta = profAct?.plan_hasta ? new Date(profAct.plan_hasta) : null;
-        const yaVigente = actualHasta && (actualHasta.getTime() - ahora.getTime()) > 25 * 24 * 60 * 60 * 1000;
-        const planHasta = yaVigente ? actualHasta : new Date(ahora.getTime() + 31 * 24 * 60 * 60 * 1000);
+        const yaVigente = actualHasta && (actualHasta.getTime() - ahora.getTime()) > (diasPeriodo - 6) * 24 * 60 * 60 * 1000;
+        const planHasta = yaVigente ? actualHasta : new Date(ahora.getTime() + diasPeriodo * 24 * 60 * 60 * 1000);
         await supabase.from('profiles').update({
           plan,
           plan_hasta: planHasta.toISOString(),

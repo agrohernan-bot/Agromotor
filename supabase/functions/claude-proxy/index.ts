@@ -32,6 +32,7 @@ const IA_LIMITES: Record<string, number> = {
   pro:     30,
   empresa: 30,
 };
+const IA_LIMITE_TRIAL = 10; // Cupo acotado durante los 14 días de prueba gratis
 
 serve(async (req: Request) => {
   const CORS = corsHeaders(req);
@@ -86,7 +87,7 @@ serve(async (req: Request) => {
     }
 
     // ── 3. Verificar y actualizar contador mensual ────
-    const limite = IA_LIMITES[planActivo];
+    const limite = planPago ? IA_LIMITES[planActivo] : Math.min(IA_LIMITES[planActivo], IA_LIMITE_TRIAL);
     const hoyStr = ahora.toISOString().split('T')[0];
 
     let callsUsadas = profile?.ia_calls_this_month ?? 0;
