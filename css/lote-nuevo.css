@@ -7,26 +7,26 @@
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(10,18,12,.78);
-  backdrop-filter: blur(4px);
+  background: rgba(6,13,9,.84);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: .85rem;
   animation: dlFadeIn .18s ease;
 }
 
 .lnv-box {
   background: #0F1F14;
-  border: 1px solid rgba(237,224,196,.1);
+  border: 1px solid rgba(109,191,130,.28);
   border-radius: 18px;
-  width: 100%;
-  max-width: 640px;
-  max-height: 92vh;
+  width: min(1220px, 96vw);
+  height: min(90vh, 860px);
+  max-height: 94vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 80px rgba(0,0,0,.5);
+  box-shadow: 0 28px 90px rgba(0,0,0,.62);
 }
 
 /* ── Cabecera ─────────────────────────────────────────── */
@@ -66,14 +66,28 @@
   border-color: rgba(212,82,42,.3);
 }
 
-/* ── Cuerpo ───────────────────────────────────────────── */
+/* ── Cuerpo en 2 columnas (form izq + mapa grande der) ── */
 .lnv-body {
-  padding: 1.1rem 1.25rem;
+  padding: 1rem 1.2rem;
   overflow-y: auto;
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 1.15rem;
+  flex: 1;
+  min-height: 0;
+}
+.lnv-col-form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  flex: 1;
+  gap: .85rem;
+  overflow-y: auto;
+  padding-right: .2rem;
+}
+.lnv-col-map {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-height: 0;
 }
 
 /* ── Grupos de formulario ─────────────────────────────── */
@@ -164,10 +178,38 @@
   color: #6DBF82;
 }
 .lnv-mapa-hint {
-  font-size: .72rem;
-  color: rgba(237,224,196,.3);
-  margin-bottom: .35rem;
-  font-style: italic;
+  font-size: .82rem;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1.4;
+  color: #FFF3D1;
+  background: linear-gradient(135deg, rgba(232,184,75,.2), rgba(232,184,75,.09));
+  border: 1px solid rgba(232,184,75,.52);
+  border-radius: 10px;
+  padding: .62rem .85rem;
+  margin-bottom: .15rem;
+  transition: all .2s ease;
+}
+.lnv-mapa-hint.is-drawing {
+  color: #DDF6FF;
+  background: linear-gradient(135deg, rgba(56,198,228,.2), rgba(56,198,228,.08));
+  border-color: rgba(56,198,228,.55);
+}
+.lnv-mapa-hint.is-ready {
+  color: #D7FCE2;
+  background: linear-gradient(135deg, rgba(63,155,98,.26), rgba(42,122,74,.14));
+  border-color: rgba(109,191,130,.65);
+}
+.lnv-poly-btn-close {
+  flex: 1.4;
+  background: linear-gradient(135deg, #247A46, #3A9E62) !important;
+  border-color: rgba(132,232,168,.65) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 14px rgba(42,122,74,.38);
+}
+.lnv-poly-btn-close:hover {
+  filter: brightness(1.08);
 }
 
 /* Controles de corrección del polígono */
@@ -203,11 +245,24 @@
   color: #E87A5A;
 }
 .lnv-mapa {
-  height: 280px;
-  border-radius: 10px;
+  flex: 1;
+  min-height: 430px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(237,224,196,.1);
-  background: rgba(15,31,20,.5);
+  border: 1.5px solid rgba(109,191,130,.32);
+  background: rgba(10,22,14,.75);
+  cursor: crosshair;
+}
+.lnv-mapa.is-closed {
+  cursor: grab;
+}
+.lnv-vertex-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #E8B84B;
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 8px rgba(0,0,0,.65);
 }
 .lnv-coord {
   font-size: .75rem;
@@ -280,9 +335,15 @@
 }
 
 /* ── Responsive ──────────────────────────────────────── */
+@media (max-width: 900px) {
+  .lnv-box { width: 98vw; height: 94vh; }
+  .lnv-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .lnv-col-form { overflow-y: visible; padding-right: 0; }
+  .lnv-mapa { min-height: 340px; height: 360px; }
+}
 @media (max-width: 500px) {
-  .lnv-mapa { height: 220px; }
+  .lnv-mapa { min-height: 290px; height: 310px; }
   .lnv-fg-row { flex-direction: column; }
-  .lnv-box { border-radius: 14px 14px 0 0; }
+  .lnv-box { border-radius: 14px 14px 0 0; width: 100vw; height: 95vh; }
   .lnv-overlay { align-items: flex-end; padding: 0; }
 }

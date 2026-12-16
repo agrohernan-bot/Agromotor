@@ -11,6 +11,7 @@
   var _mapa     = null;   // instancia Leaflet
   var _marker   = null;   // marcador de punto
   var _poly     = null;   // polígono dibujado
+  var _vertexMarkers = []; // marcadores visibles de cada esquina
   var _puntos   = [];     // puntos del polígono en construcción
   var _coords   = null;   // { lat, lng } del punto/centroide
   var _supPoly  = 0;      // superficie calculada del polígono (has)
@@ -94,72 +95,78 @@
           '<button class="lnv-close" onclick="window.dlCerrarModalLote()" title="Cerrar">✕</button>',
         '</div>',
 
-        // ── Cuerpo
+        // ── Cuerpo en 2 columnas (formulario izquierda + mapa satelital amplio derecha)
         '<div class="lnv-body">',
 
-          // Nombre
-          '<div class="lnv-fg">',
-            '<label class="lnv-label">Nombre del lote <span class="lnv-req">*</span></label>',
-            '<input id="lnv-nombre" class="lnv-input" type="text"',
-            '  placeholder="Ej: Lote Sur, La Esperanza, Campo 3..."',
-            '  value="' + escAttr(loteEdit ? loteEdit.nombre : '') + '"',
-            '  autocomplete="off" oninput="this.style.borderColor=\'\'">',
-          '</div>',
+          '<div class="lnv-col-form">',
+            // Nombre
+            '<div class="lnv-fg">',
+              '<label class="lnv-label">Nombre del lote <span class="lnv-req">*</span></label>',
+              '<input id="lnv-nombre" class="lnv-input" type="text"',
+              '  placeholder="Ej: Lote Sur, La Esperanza, Campo 3..."',
+              '  value="' + escAttr(loteEdit ? loteEdit.nombre : '') + '"',
+              '  autocomplete="off" oninput="this.style.borderColor=\'\'">',
+            '</div>',
 
-          // Cliente
-          '<div class="lnv-fg">',
-            '<label class="lnv-label">Cliente <span class="lnv-opt">(para agrupar)</span></label>',
-            '<select id="lnv-cliente-sel" class="lnv-select" onchange="window.lnvOnClienteChange(this)">',
-              (typeof window.amClienteOptions === 'function'
-                ? window.amClienteOptions(d.clienteId || '')
-                : '<option value="">Sin cliente asignado</option><option value="__nuevo__">+ Nuevo cliente...</option>'),
-            '</select>',
-          '</div>',
+            // Cliente
+            '<div class="lnv-fg">',
+              '<label class="lnv-label">Cliente <span class="lnv-opt">(para agrupar)</span></label>',
+              '<select id="lnv-cliente-sel" class="lnv-select" onchange="window.lnvOnClienteChange(this)">',
+                (typeof window.amClienteOptions === 'function'
+                  ? window.amClienteOptions(d.clienteId || '')
+                  : '<option value="">Sin cliente asignado</option><option value="__nuevo__">+ Nuevo cliente...</option>'),
+              '</select>',
+            '</div>',
 
-          // Cultivo inicial
-          '<div class="lnv-fg">',
-            '<label class="lnv-label">Cultivo inicial <span class="lnv-opt">(opcional)</span></label>',
-            '<select id="lnv-cultivo" class="lnv-select">' + cultivoOpts + '</select>',
-          '</div>',
+            // Cultivo inicial
+            '<div class="lnv-fg">',
+              '<label class="lnv-label">Cultivo inicial <span class="lnv-opt">(opcional)</span></label>',
+              '<select id="lnv-cultivo" class="lnv-select">' + cultivoOpts + '</select>',
+            '</div>',
 
-          // Mapa
-          '<div class="lnv-fg">',
-            '<div class="lnv-mapa-header">',
-              '<label class="lnv-label">Ubicación del lote</label>',
-              '<div class="lnv-mapa-modos">',
-                '<span class="lnv-modo-fijo">✏ Polígono obligatorio</span>',
+            // Importar KML / KMZ / GeoJSON
+            '<div style="display:flex;flex-direction:column;gap:.45rem;padding:.7rem .8rem;border-radius:10px;background:rgba(42,109,78,.14);border:1px dashed rgba(109,191,130,.48)">',
+              '<span style="font-size:.75rem;color:rgba(237,224,196,.9);font-weight:600">📂 ¿Ya tenés el límite en Google Earth o GIS?</span>',
+              '<label style="cursor:pointer;text-align:center;background:rgba(109,191,130,.22);border:1px solid rgba(109,191,130,.52);color:#B4F2C6;border-radius:8px;padding:.42rem .75rem;font-size:.75rem;font-weight:700">Importar KML / KMZ / GeoJSON<input id="lnv-file-geo" type="file" accept=".kml,.kmz,.geojson,.json" onchange="window.lnvImportarArchivoGeo(this)" style="display:none"></label>',
+            '</div>',
+            '<div id="lnv-multi-import" style="display:none"></div>',
+
+            // Superficie
+            '<div class="lnv-fg-row">',
+              '<div class="lnv-fg lnv-half">',
+                '<label class="lnv-label">Superficie <span class="lnv-opt">(has)</span></label>',
+                '<input id="lnv-sup" class="lnv-input" type="number"',
+                '  placeholder="Se calcula sola" min="0.1" max="99999" step="0.1" value="' + escAttr(d.superficie || '') + '">',
+              '</div>',
+              '<div class="lnv-fg lnv-half" id="lnv-sup-auto-wrap" style="display:none">',
+                '<label class="lnv-label">Área del polígono</label>',
+                '<div id="lnv-sup-calc" class="lnv-sup-calc">— has</div>',
               '</div>',
             '</div>',
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.55rem .7rem;margin-bottom:.55rem;border-radius:10px;background:rgba(42,109,78,.14);border:1px dashed rgba(109,191,130,.45)">',
-  '<span style="font-size:.73rem;color:rgba(237,224,196,.85)">📂 ¿Tenés el límite en Google Earth o GIS?</span>',
-  '<label style="cursor:pointer;background:rgba(109,191,130,.2);border:1px solid rgba(109,191,130,.48);color:#A8E6BB;border-radius:8px;padding:.3rem .65rem;font-size:.73rem;font-weight:700">Importar KML / KMZ / GeoJSON<input id="lnv-file-geo" type="file" accept=".kml,.kmz,.geojson,.json" onchange="window.lnvImportarArchivoGeo(this)" style="display:none"></label>',
-'</div>',
-'<div id="lnv-multi-import" style="display:none;margin-bottom:.6rem"></div>',
-'<div style="display:flex;gap:.5rem;margin-bottom:.2rem">',
-              '<input id="lnv-search-box" class="lnv-input" type="text" placeholder="Buscar localidad (ej: Concepción del Uruguay)" style="margin-bottom:0;flex:1">',
-              '<button type="button" class="lnv-poly-btn" onclick="window.lnvBuscarLocalidad()" style="width:auto;padding:.4rem .8rem;margin:0;font-weight:700">🔍 Buscar</button>',
-            '</div>',
-            '<div style="font-size:.58rem;color:#9ca3af;margin-bottom:.55rem;text-align:right">Datos de búsqueda por © <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:inherit;text-decoration:underline">OpenStreetMap</a> contributors</div>',
-            '<div class="lnv-mapa-hint" id="lnv-hint">Hacé click para agregar puntos al polígono. Doble-click para cerrarlo.</div>',
-            '<div class="lnv-poly-controles" id="lnv-poly-controles">',
-              '<button class="lnv-poly-btn" id="lnv-btn-deshacer" onclick="window.lnvDeshacer()">← Deshacer último punto</button>',
-              '<button class="lnv-poly-btn lnv-poly-btn-danger" id="lnv-btn-reiniciar" onclick="window.lnvReiniciar()">↺ Reiniciar</button>',
-            '</div>',
-            '<div id="lnv-mapa" class="lnv-mapa"></div>',
             '<div id="lnv-coord-display" class="lnv-coord"></div>',
           '</div>',
 
-          // Superficie
-          '<div class="lnv-fg-row">',
-            '<div class="lnv-fg lnv-half">',
-              '<label class="lnv-label">Superficie <span class="lnv-opt">(has)</span></label>',
-              '<input id="lnv-sup" class="lnv-input" type="number"',
-              '  placeholder="Ej: 120" min="0.1" max="99999" step="0.1" value="' + escAttr(d.superficie || '') + '">',
+          // Columna derecha: mapa satelital a pantalla amplia
+          '<div class="lnv-col-map">',
+            '<div class="lnv-mapa-header">',
+              '<label class="lnv-label">Ubicación y contorno del lote</label>',
+              '<div class="lnv-mapa-modos">',
+                '<span class="lnv-modo-fijo">✏️ Dibujá el polígono en el mapa</span>',
+              '</div>',
             '</div>',
-            '<div class="lnv-fg lnv-half" id="lnv-sup-auto-wrap" style="display:none">',
-              '<label class="lnv-label">Calculada del polígono</label>',
-              '<div id="lnv-sup-calc" class="lnv-sup-calc">— has</div>',
+            '<div style="display:flex;gap:.45rem;flex-wrap:wrap">',
+              '<input id="lnv-search-box" class="lnv-input" type="text" placeholder="Buscar localidad (ej: San Salvador, Entre Ríos)" style="margin-bottom:0;flex:1;min-width:170px">',
+              '<button type="button" class="lnv-poly-btn" onclick="window.lnvBuscarLocalidad()" style="flex:0 0 auto;padding:.45rem .85rem;font-weight:700">🔍 Buscar</button>',
+              '<button type="button" class="lnv-poly-btn" onclick="window.lnvCentrarGPS()" style="flex:0 0 auto;padding:.45rem .8rem;font-weight:700" title="Centrar mapa en mi ubicación actual">📍 Mi GPS</button>',
             '</div>',
+            '<div class="lnv-mapa-hint" id="lnv-hint">✏️ PASO 1: Buscá tu zona y hacé click en la primera esquina del lote para empezar a dibujar el polígono.</div>',
+            '<div class="lnv-poly-controles" id="lnv-poly-controles">',
+              '<button type="button" class="lnv-poly-btn lnv-poly-btn-close" id="lnv-btn-cerrar" style="display:none" onclick="window.lnvCerrarPoligono()">✅ Cerrar polígono</button>',
+              '<button type="button" class="lnv-poly-btn" id="lnv-btn-deshacer" onclick="window.lnvDeshacer()">← Deshacer punto</button>',
+              '<button type="button" class="lnv-poly-btn lnv-poly-btn-danger" id="lnv-btn-reiniciar" onclick="window.lnvReiniciar()">↺ Reiniciar</button>',
+            '</div>',
+            '<div id="lnv-mapa" class="lnv-mapa"></div>',
+            '<div style="font-size:.58rem;color:#9ca3af;text-align:right">Búsqueda por © <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:inherit;text-decoration:underline">OpenStreetMap</a> · Satélite Esri World Imagery</div>',
           '</div>',
 
         '</div>', // .lnv-body
@@ -216,14 +223,19 @@
     _mapa.on('click', onMapaClick);
     _mapa.on('dblclick', cerrarPoligono);
     cargarLoteEditadoEnMapa();
+    setTimeout(function () { if (_mapa && typeof _mapa.invalidateSize === 'function') _mapa.invalidateSize(); }, 140);
   }
 
   function actualizarBotonesControl() {
     var cont        = document.getElementById('lnv-poly-controles');
+    var btnCerrar   = document.getElementById('lnv-btn-cerrar');
     var btnDeshacer = document.getElementById('lnv-btn-deshacer');
+    var mapEl       = document.getElementById('lnv-mapa');
     var tienePuntos = _puntos.length > 0;
     if (cont)        cont.style.display        = tienePuntos ? 'flex' : 'none';
-    if (btnDeshacer) btnDeshacer.style.display  = _poligonoCerrado ? 'none' : '';
+    if (btnCerrar)   btnCerrar.style.display   = (!_poligonoCerrado && _puntos.length >= 3) ? '' : 'none';
+    if (btnDeshacer) btnDeshacer.style.display = _poligonoCerrado ? 'none' : '';
+    if (mapEl)       mapEl.classList.toggle('is-closed', !!_poligonoCerrado);
   }
 
   function onMapaClick(e) {
@@ -235,11 +247,12 @@
     redibujarPoligono();
     actualizarBotonesControl();
 
-    if (_puntos.length === 1) {
-      actualizarHint('Seguí haciendo click para agregar puntos. Doble-click para cerrar.');
-    }
     if (_puntos.length >= 3) {
       calcularSuperficiePoly();
+      actualizarHint('🟢 Llevás ' + _puntos.length + ' vértices (~' + _supPoly + ' has) — Seguí marcando esquinas o tocá "✅ Cerrar polígono" (o doble-click).', 'ready');
+    } else {
+      var faltan = 3 - _puntos.length;
+      actualizarHint('📍 Llevás ' + _puntos.length + ' esquina' + (_puntos.length > 1 ? 's' : '') + ' — Marcá ' + faltan + ' esquina' + (faltan > 1 ? 's' : '') + ' más para formar el lote.', 'drawing');
     }
   }
 
@@ -255,18 +268,40 @@
     }).addTo(_mapa);
   }
 
+  function limpiarVertices() {
+    _vertexMarkers.forEach(function (m) { try { m.remove(); } catch (_) {} });
+    _vertexMarkers = [];
+  }
+
   function redibujarPoligono() {
-    if (_poly) _poly.remove();
-    if (_puntos.length < 2) return;
+    if (_poly) { _poly.remove(); _poly = null; }
+    limpiarVertices();
+    if (!_mapa || _puntos.length === 0) return;
+
+    // Mostrar puntos visibles en cada esquina marcada (incluso desde el 1er click)
+    if (!_poligonoCerrado) {
+      _puntos.forEach(function (pt) {
+        var vm = L.marker(pt, {
+          interactive: false,
+          icon: L.divIcon({ className: '', html: '<div class="lnv-vertex-dot"></div>', iconSize: [12, 12], iconAnchor: [6, 6] })
+        }).addTo(_mapa);
+        _vertexMarkers.push(vm);
+      });
+    }
+
+    if (_puntos.length === 2) {
+      _poly = L.polyline(_puntos, { color: '#6DBF82', weight: 2.5, opacity: 0.95, dashArray: '6 4' }).addTo(_mapa);
+      return;
+    }
+    if (_puntos.length < 3) return;
 
     _poly = L.polygon(_puntos, {
       color: '#6DBF82',
-      weight: 2,
-      opacity: 0.9,
+      weight: 2.5,
+      opacity: 0.95,
       fillColor: '#6DBF82',
-      fillOpacity: 0.18
+      fillOpacity: _poligonoCerrado ? 0.24 : 0.16
     }).addTo(_mapa);
-
   }
 
   function cerrarPoligono(e) {
@@ -275,9 +310,32 @@
     _poligonoCerrado = true;
     redibujarPoligono();
     calcularSuperficiePoly();
-    actualizarHint('✅ Polígono cerrado. Podés ajustar la superficie o usar ↺ Reiniciar para redibujarlo.');
+    actualizarHint('✅ ¡Polígono listo! ' + _puntos.length + ' vértices · ' + _supPoly + ' has calculadas. Ya podés tocar "Crear lote →" o ↺ Reiniciar.', 'ready');
     actualizarBotonesControl();
   }
+
+  window.lnvCerrarPoligono = function () {
+    cerrarPoligono();
+  };
+
+  window.lnvCentrarGPS = function () {
+    if (!navigator.geolocation || !_mapa) {
+      if (typeof window.amToast === 'function') window.amToast('Tu navegador no tiene GPS disponible.', 'warn');
+      return;
+    }
+    actualizarHint('📡 Obteniendo tu ubicación GPS actual…', 'drawing');
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        _mapa.setView([pos.coords.latitude, pos.coords.longitude], 15);
+        actualizarHint('✏️ Ubicación centrada. Tocá en el mapa la primera esquina de tu lote para dibujar el polígono.');
+      },
+      function () {
+        if (typeof window.amToast === 'function') window.amToast('No se pudo obtener el GPS. Buscá tu localidad arriba.', 'warn');
+        actualizarHint('✏️ PASO 1: Buscá tu zona y hacé click en la primera esquina del lote para empezar a dibujar el polígono.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
 
   window.lnvDeshacer = function () {
     if (_poligonoCerrado || _puntos.length === 0) return;
@@ -294,13 +352,18 @@
       if (coordEl) coordEl.innerHTML  = '';
     }
     if (_puntos.length === 0) {
-      actualizarHint('Hacé click en el mapa para comenzar a dibujar el polígono.');
+      actualizarHint('✏️ PASO 1: Tocá en el mapa la primera esquina de tu lote para comenzar a dibujar el polígono.');
+    } else if (_puntos.length < 3) {
+      actualizarHint('📍 Llevás ' + _puntos.length + ' esquina' + (_puntos.length > 1 ? 's' : '') + ' — Marcá al menos 3 esquinas del lote.', 'drawing');
+    } else {
+      actualizarHint('🟢 Llevás ' + _puntos.length + ' vértices (~' + _supPoly + ' has) — Seguí marcando o tocá "✅ Cerrar polígono".', 'ready');
     }
     actualizarBotonesControl();
   };
 
   window.lnvReiniciar = function () {
     if (_poly) { _poly.remove(); _poly = null; }
+    limpiarVertices();
     _puntos          = [];
     _coords          = null;
     _supPoly         = 0;
@@ -311,7 +374,7 @@
     if (wrap)    wrap.style.display = 'none';
     if (supInp)  supInp.value       = '';
     if (coordEl) coordEl.innerHTML  = '';
-    actualizarHint('Polígono eliminado. Hacé click para empezar de nuevo.');
+    actualizarHint('✏️ Polígono reiniciado. Tocá en el mapa la primera esquina del lote para volver a dibujarlo.');
     actualizarBotonesControl();
   };
 
@@ -353,9 +416,13 @@
     if (el) el.innerHTML = '📍 <strong>' + lat + ', ' + lng + '</strong>';
   }
 
-  function actualizarHint(txt) {
+  function actualizarHint(txt, tone) {
     var el = document.getElementById('lnv-hint');
-    if (el) el.textContent = txt;
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.remove('is-drawing', 'is-ready');
+    if (tone === 'drawing') el.classList.add('is-drawing');
+    else if (tone === 'ready') el.classList.add('is-ready');
   }
 
   // ── Cambio de modo mapa ───────────────────────────────
