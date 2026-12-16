@@ -3957,4 +3957,43 @@ test('Arranque sin pestaneos y Onboarding v2.1 (v305): anti-FOUC, SW controllerc
   assert.match(onbSrc, /chips:\s*\[/);
   assert.match(onbSrc, /amOnbCrearPrimerLote/);
   assert.match(onbSrc, /Cargar mi primer lote/);
+  assert.match(onbSrc, /window\.dlCrearLote/);
+
+  // Verificar en VM real: usuario nuevo (solo Lote Principal) ve el boton 'Cargar mi primer lote'
+  // en el paso 4 centrado y al tocarlo abre window.dlCrearLote()
+  const appended = [];
+  const mkNode = () => ({
+    id: '', innerHTML: '', style: {},
+    classList: { add(){}, remove(){}, contains(){ return false; } },
+    addEventListener(){}, remove(){},
+    getBoundingClientRect(){ return { top: 0, bottom: 0, left: 0, right: 0, width: 420, height: 260 }; }
+  });
+  let dlCrearCalled = false;
+  const onbCtx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean,
+    setTimeout: (fn) => { fn(); return 0; }, clearTimeout: () => {}, setInterval: () => 0,
+    localStorage: makeStorage(),
+    innerWidth: 1280, innerHeight: 800,
+    AM_SESION: { nombre: 'Juan Perez' },
+    AM_LOTES: [{ id: 'default', nombre: 'Lote Principal', data: {} }],
+    dlCrearLote: () => { dlCrearCalled = true; },
+    document: {
+      createElement: () => { const n = mkNode(); appended.push(n); return n; },
+      querySelector: () => null,
+      getElementById: () => null,
+      body: { appendChild: () => {} },
+      addEventListener: () => {}
+    },
+    window: null
+  };
+  onbCtx.window = onbCtx;
+  vm.createContext(onbCtx);
+  vm.runInContext(onbSrc, onbCtx);
+  onbCtx.amOnbStart();
+  onbCtx.amOnbNext(); onbCtx.amOnbNext(); onbCtx.amOnbNext(); onbCtx.amOnbNext(); // paso 4 (index 4)
+  const tooltipEl = appended.find(n => n.id === 'am-onboarding-tooltip');
+  assert.ok(tooltipEl && tooltipEl.innerHTML.includes('Cargar mi primer lote'), 'Usuario sin lotes reales debe ver CTA Cargar mi primer lote en paso 4');
+  assert.ok(parseFloat(tooltipEl.style.top) >= 40, 'Paso 4 debe quedar centrado en viewport y nunca recortado arriba');
+  onbCtx.amOnbCrearPrimerLote();
+  assert.equal(dlCrearCalled, true, 'amOnbCrearPrimerLote debe abrir el modal completo dlCrearLote()');
 });

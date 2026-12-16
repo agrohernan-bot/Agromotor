@@ -47,8 +47,8 @@
         return 'Consultá al Asistente IA por texto, voz o foto de campo con la memoria completa del lote y convertí respuestas en Bitácora u Órdenes de Trabajo con link sin login (campo.html) para el contratista.';
       },
       chips: ['📷 Diagnóstico por foto', '🧠 Memoria viva del lote', '📋 OT WhatsApp sin login'],
-      target: '#btn-ia-header',
-      placement: 'bottom',
+      target: null,
+      placement: 'center',
     },
     {
       icon: '📄',
@@ -57,8 +57,8 @@
         return 'Generá el Informe Integral PDF v2 con tu matrícula CPIA/CIER o mandá el Parte Semanal por WhatsApp. Si te quedás sin señal en el campo, AgroMotor encola tus registros y sincroniza solo al volver.';
       },
       chips: ['✍️ Firma CPIA/CIER', '📲 Parte Semanal WA', '📡 Funciona sin señal'],
-      target: '#btn-pdf',
-      placement: 'bottom',
+      target: null,
+      placement: 'center',
     },
   ];
 
@@ -166,7 +166,7 @@
     }
 
     var gap = 14;
-    var top = Math.min(visibleRect.bottom + gap, vh - ttRect.height - 16);
+    var top = Math.max(16, Math.min(visibleRect.bottom + gap, vh - ttRect.height - 16));
     var left = Math.max(14, Math.min(visibleRect.left + visibleRect.width / 2 - ttRect.width / 2, vw - ttRect.width - 14));
     if (placement === 'top') top = Math.max(16, visibleRect.top - ttRect.height - gap);
     tooltip.style.top = top + 'px';
@@ -238,7 +238,7 @@
   window.amOnbCrearPrimerLote = function() {
     markCompleted();
     cleanup();
-    if (typeof window.dlAbrirNuevoLote === 'function') window.dlAbrirNuevoLote();
+    if (typeof window.dlCrearLote === 'function') window.dlCrearLote();
     else if (typeof window.amCrearLoteGlobal === 'function') window.amCrearLoteGlobal();
   };
   window.amOnbStart = function() {
