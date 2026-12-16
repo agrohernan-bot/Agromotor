@@ -438,9 +438,9 @@
       padding: 3rem 1.5rem;
     }
     .planes-grid-l {
-      display: grid; grid-template-columns: minmax(280px, 520px);
+      display: grid; grid-template-columns: repeat(2, minmax(280px, 460px));
       justify-content: center;
-      gap: 1rem; margin-top: 2.4rem;
+      gap: 1.25rem; margin-top: 2.4rem;
     }
     .plan-card {
       background: rgba(15,31,20,.55);
@@ -500,7 +500,7 @@
       box-shadow: 0 4px 14px rgba(200,162,85,.35);
     }
     .plan-card.featured .plan-cta:hover { transform: translateY(-1px); }
-    @media (max-width: 1024px) { .planes-grid-l { grid-template-columns: minmax(280px, 520px); } }
+    @media (max-width: 900px) { .planes-grid-l { grid-template-columns: minmax(280px, 520px); } }
     @media (max-width: 600px) { .planes-grid-l { grid-template-columns: 1fr; } }
 
     /* ── FUNDADORES ── */
@@ -847,8 +847,8 @@
 <!-- ════════ PLAN PROFESIONAL ════════ -->
 <section class="planes" id="planes">
   <div class="pillars-title">
-    <div class="pillars-eyebrow">Un solo plan, sin complicaciones</div>
-    <h2 class="pillars-h2">Todo el motor agronómico por USD 35 al mes</h2>
+    <div class="pillars-eyebrow">Planes claros, sin letra chica</div>
+    <h2 class="pillars-h2">Para el asesor independiente o tu equipo agronómico</h2>
   </div>
 
   <div class="planes-grid-l">
@@ -860,8 +860,8 @@
       <div class="plan-price-unit">o <strong>USD 350/año</strong> (2 meses gratis) · 20 lotes incluidos · + USD 1/lote adicional</div>
       <ul class="plan-features">
         <li>✅ <strong>Todos los módulos v2 integrados</strong></li>
-        <li>✅ Soja, maíz, trigo, cebada, girasol y sorgo</li>
-        <li>✅ Sentinel-2 real (NDVI · NDMI · NDRE + focos GPS)</li>
+        <li>✅ Soja, maíz, trigo, cebada, girasol, sorgo y <strong>Arroz Pro</strong></li>
+        <li>✅ Sentinel-2 real (NDVI · NDMI · NDRE · MNDWI + focos GPS)</li>
         <li>✅ Balance hídrico ENSO + Nutrición + Calidad de agua</li>
         <li>✅ Margen Bruto Real + Cosecha + Huella de Carbono ISCC</li>
         <li>✅ Asistente IA con Visión · 30 cons./mes (10 en prueba)</li>
@@ -869,6 +869,24 @@
         <li>✅ Modo Campo Offline-First (PWA) con sincronización automática</li>
       </ul>
       <a href="app.html?signup=1&plan=asesor" class="plan-cta">Probar 14 días sin cargo</a>
+    </div>
+
+    <div class="plan-card" style="border-color:rgba(72,202,228,.45);background:linear-gradient(155deg,rgba(12,35,50,.85),rgba(13,29,21,.9))">
+      <div class="plan-badge" style="background:rgba(72,202,228,.16);color:#90E0EF;border-color:rgba(72,202,228,.42)">Equipos · Cooperativas · Arroceras</div>
+      <div class="plan-icon">🏢</div>
+      <div class="plan-name">Equipos y Empresas</div>
+      <div class="plan-price" style="font-size:1.85rem">A medida<span style="font-size:.82rem;color:rgba(237,224,196,.55);font-weight:400"> · desde 5 ing.</span></div>
+      <div class="plan-price-unit">Licencias corporativas · <strong>Descuento por volumen</strong> · Facturación empresarial</div>
+      <ul class="plan-features">
+        <li>✅ <strong>5 a 50+ ingenieros</strong> con gestión centralizada</li>
+        <li>✅ <strong>Lotes ilimitados</strong> y cartera multi-campo compartida</li>
+        <li>✅ <strong>Vertical Arroz Pro completa</strong> (MNDWI real, bombeo, frío R2–R4, cáscara)</li>
+        <li>✅ Cupo ampliado de Asistente IA para todo el equipo</li>
+        <li>✅ Informes PDF con <strong>logo e identidad de tu empresa</strong></li>
+        <li>✅ Capacitación inicial en vivo + soporte prioritario directo</li>
+        <li>✅ Facturación local y renovación anual bonificada</li>
+      </ul>
+      <a href="mailto:hola@agromotor.com.ar?subject=Propuesta%20Plan%20Equipos%20y%20Empresas%20AgroMotor&body=Hola%2C%20quiero%20consultar%20por%20el%20Plan%20Equipos%20y%20Empresas%20(extensivos%20%2F%20Arroz%20Pro)." class="plan-cta" style="background:linear-gradient(135deg,#0086B3,#00B4D8);color:#041520">Solicitar propuesta empresarial →</a>
     </div>
   </div>
   <p style="text-align:center;margin-top:1rem;color:rgba(237,224,196,.62);font-size:.8rem">Sin medio de pago ni débito automático durante la prueba. Al finalizar, vos decidís si continuar.</p>

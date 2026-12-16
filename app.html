@@ -156,6 +156,7 @@
     <div class="nav-tab" data-mod="bitacora" onclick="switchMod('bitacora')"><span class="dot"></span>📓 Bitácora</div>
     <div class="nav-tab" data-mod="huella-carbono" onclick="switchMod('huella-carbono')"><span class="dot"></span>🌍 Huella CO₂</div>
     <div class="nav-tab" data-mod="hist-campanas" onclick="switchMod('hist-campanas')"><span class="dot"></span>📊 Campañas</div>
+    <div class="nav-tab" data-mod="arroz" onclick="switchMod('arroz')"><span class="dot"></span>💧 Arroz Pro</div>
   </div>
 </nav>
 
@@ -4218,6 +4219,12 @@
               font-weight:700;font-size:.8rem;cursor:pointer;font-family:inherit">
               ⭐ Plan Anual: USD 350/año (2 meses gratis)
             </button>
+            <div style="margin-top:.65rem;padding:.65rem .8rem;border-radius:10px;background:#eef8fb;border:1px solid rgba(0,134,179,.3);display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">
+              <div style="font-size:.73rem;color:#0b394a;line-height:1.35">
+                <strong>🏢 Equipos y Empresas (5+ ing. / Arroceras):</strong> lotes ilimitados, Arroz Pro y reportes con tu marca.
+              </div>
+              <a href="mailto:hola@agromotor.com.ar?subject=Plan%20Equipos%20y%20Empresas%20AgroMotor&body=Hola%2C%20quiero%20consultar%20por%20el%20Plan%20Equipos%20y%20Empresas." style="background:#007ea8;color:#fff;text-decoration:none;font-size:.72rem;font-weight:700;padding:.38rem .72rem;border-radius:8px;white-space:nowrap">Consultar →</a>
+            </div>
           </div>
         </div>
       </div>
@@ -5938,6 +5945,15 @@ function _fsRender(res, diasTranscurridos) {
 
   <div class="footer-note" style="margin-top:4rem">AgroMotor v3.9 · Open-Meteo · NASA POWER · SoilGrids · ENSO/NOAA · Balance Hídrico · Cultivares RECSO/INTA · Pulverización · Mapa Distribuidores · Asistente IA · PDF · INTA Argentina</div>
 
+  <!-- ══ MÓDULO ARROZ PRO (Vertical Arrocera · INTA / Proarroz) ══ -->
+  <div id="mod-arroz" class="module-panel">
+    <div class="module-title">AgroMotor <em>Arroz Pro</em>
+      <span id="mod-lote-badge-arroz" class="am-lote-badge" style="display:none"></span>
+    </div>
+    <div class="module-subtitle">Lámina satelital Sentinel-2 MNDWI/NDMI real · Focos secos GPS · Fenología Counce + alerta frío R2–R4 · Bombeo · Pyricularia · Economía cáscara</div>
+    <div id="arroz-root"></div>
+  </div>
+
   <div id="am-disclaimer-bar">
     <span>⚖</span>
     <span>AgroMotor entrega información técnica orientativa basada en modelos y fuentes externas. No reemplaza el criterio profesional, el monitoreo a campo ni análisis de laboratorio cuando correspondan.</span>
@@ -6078,7 +6094,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=305"></script>
+<script src="js/config.js?v=306"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
@@ -6133,6 +6149,7 @@ function _fsRender(res, diasTranscurridos) {
 <script src="js/malezas.js?v=86"></script>
 <script src="js/huella-carbono.js?v=86"></script>
 <script src="js/historial-campanas.js?v=85"></script>
+<script src="js/arroz.js?v=1"></script>
 
 <!-- ══ CAPA 4: MÓDULOS LAZY — se cargan al tocar la pestaña ══
   Gestionados por nav.js con amCargarModulo():

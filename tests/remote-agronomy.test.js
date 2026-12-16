@@ -3997,3 +3997,89 @@ test('Arranque sin pestaneos y Onboarding v2.1 (v305): anti-FOUC, SW controllerc
   onbCtx.amOnbCrearPrimerLote();
   assert.equal(dlCrearCalled, true, 'amOnbCrearPrimerLote debe abrir el modal completo dlCrearLote()');
 });
+
+
+test('Vertical Arroz Pro (v307): Counce, Pyricularia real, Bombeo L/s/ha, Economia cascara + entero y Bitacora sin inventos', () => {
+  const arrozSrc = fs.readFileSync(path.join(ROOT, 'js/arroz.js'), 'utf8');
+  assert.doesNotMatch(arrozSrc, /seededRandom|Math\.random/, 'Arroz Pro no debe usar datos satelitales sinteticos aleatorios');
+
+  const bitLogs = [];
+  const rootEl = { innerHTML: '' };
+  const loteArroz = {
+    id: 'l-arroz-ss',
+    nombre: 'Chacra San Salvador',
+    data: { cultivo: 'Arroz', superficie: 80, coord: '-31.624, -58.505' }
+  };
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, Number, String, Boolean, RegExp, parseFloat, parseInt, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: makeStorage(),
+    document: { getElementById: (id) => (id === 'arroz-root' ? rootEl : null), querySelectorAll: () => [], addEventListener: () => {} },
+    amGetLoteActivo: () => loteArroz,
+    amGetLotePorId: (id) => (id === 'l-arroz-ss' ? loteArroz : null),
+    amGuardarLotesEstado: () => {},
+    amBitacoraAgregar: (e) => { bitLogs.push(e); },
+    amToast: () => {},
+    window: null
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(arrozSrc, ctx);
+
+  // 1. Fenologia Counce en etapa reproductiva critica
+  const fenFlo = ctx.arrozEvaluarFenologia('2026-09-20', 1240);
+  assert.equal(fenFlo.etapa.code, 'R4–R5');
+  assert.equal(fenFlo.etapa.riesgoFrio, true);
+
+  // 2. Pyricularia alto riesgo con clima humedo y calido en ventana vulnerable
+  const diasHum = Array.from({ length: 7 }, () => ({ tmean: 24, hr: 88 }));
+  const pyriAlto = ctx.arrozEvaluarPyricularia(diasHum, 'R4–R5');
+  assert.equal(pyriAlto.nivel, 'alto');
+  assert.ok(pyriAlto.score >= 80);
+
+  // 3. Calculadora de bombeo con caudal especifico INTA
+  const b = ctx.arrozCalcBombeoData({ superficieHa: 80, caudalLs: 160, eficienciaPct: 82, sueloTipo: 'vertisol', fuenteEnergia: 'gasoil', consumoLh: 22, precioGasoilUsd: 1.15, diasRiegoCampana: 95, fechaSiembra: '2026-10-15' }, { et0Dia: 6.0, lluvia7d: 7, gddAcum: 850 });
+  assert.equal(b.caudalEspecifico, 2.0);
+  assert.ok(b.horasDia > 0 && b.costoHaCampana > 0);
+  assert.match(b.alertaCaudal, /adecuado/i);
+
+  // 4. Economia arroz cascara con bonificacion por % grano entero (>58% base)
+  const ec = ctx.arrozCalcEconomiaData({ superficieHa: 80, rindeKgHa: 8500, precioCascaraUsdT: 265, enteroPct: 62, baseEnteroPct: 58, costoLabores: 210, costoSemilla: 145, costoFert: 260, costoFito: 185, costoBombeo: 290, costoSecadoFlete: 230, costoAlquiler: 280 });
+  assert.ok(ec.precioEfectivoT > 265, 'Mayor % de grano entero debe bonificar precio efectivo');
+  assert.ok(ec.margenHa > 0 && ec.peKgHa > 0);
+
+  // 5. Renderiza UI y registra en Bitacora sin inventar campos no evaluados
+  ctx.arrozInit();
+  assert.ok(rootEl.innerHTML.includes('Lámina Satelital') && rootEl.innerHTML.includes('Bombeo'));
+  ctx.arrozRegistrarBitacora('sanidad', 'pyricularia');
+  assert.equal(bitLogs.length, 1);
+  assert.equal(bitLogs[0].quick.stand, 'Sin evaluar');
+  assert.equal(bitLogs[0].quick.agua, 'Sin evaluar');
+  assert.equal(bitLogs[0].quick.malezas, 'Sin evaluar');
+});
+
+test('Integracion Arroz Pro + MNDWI real en api/ndvi.js + Plan Equipos y Empresas (v307)', () => {
+  const ndviApi = fs.readFileSync(path.join(ROOT, 'api/ndvi.js'), 'utf8');
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
+  const lnvSrc = fs.readFileSync(path.join(ROOT, 'js/lote-nuevo.js'), 'utf8');
+  const iaSrc = fs.readFileSync(path.join(ROOT, 'js/asistente.js'), 'utf8');
+  const pdfSrc = fs.readFileSync(path.join(ROOT, 'js/pdf.js'), 'utf8');
+
+  assert.match(ndviApi, /function mndwiRgb/);
+  assert.match(ndviApi, /pctInundado/);
+  assert.match(ndviApi, /pctAguaLibre/);
+  assert.match(ndviApi, /pctSeco/);
+  assert.match(appHtml, /id="mod-arroz"/);
+  assert.match(appHtml, /js\/arroz\.js/);
+  assert.match(appHtml, /Equipos y Empresas/);
+  assert.match(indexHtml, /Equipos y Empresas/);
+  assert.match(indexHtml, /Arroz Pro/);
+  assert.match(swSrc, /\.\/js\/arroz\.js/);
+  assert.match(navSrc, /window\.arrozInit/);
+  assert.match(lnvSrc, /value="Arroz"/);
+  assert.match(iaSrc, /ARROZ PRO/);
+  assert.match(pdfSrc, /VERTICAL ARROZ PRO/);
+});

@@ -82,6 +82,7 @@ const ASSETS_LOCAL = [
   './js/bitacora.js',
   './js/rendimiento-predictor.js',
   './js/notificaciones.js',
+  './js/arroz.js',
   './js/malezas.js',
   './js/huella-carbono.js',
   './js/historial-campanas.js',

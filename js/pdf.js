@@ -133,8 +133,9 @@
     var cosecha = ld.cosechaAnalisis || null;
     var ultimaCosecha = ld.ultimaCosecha || null;
 
-    // Huella de Carbono
+    // Huella de Carbono + Vertical Arroz Pro
     var carbono = ld.huellaCarbono || null;
+    var arroz = (ld.arroz && typeof ld.arroz === 'object') ? ld.arroz : null;
 
     // Bitácora + OTs
     var bitacora = Array.isArray(ld.bitacora) ? ld.bitacora.slice(-5).reverse() : [];
@@ -168,6 +169,7 @@
       calidadAgua: calidadAgua,
       pulvLive: pulvLive,
       margenReal: margenReal,
+      arroz: arroz,
       ecoPlan: ecoPlan,
       cosecha: cosecha,
       ultimaCosecha: ultimaCosecha,
@@ -545,6 +547,21 @@
         r.bitacora.forEach(function (b) {
           fila((b.fecha || 'Registro') + ' · ' + (b.titulo || b.tipo || 'Nota'), String(b.nota || '').slice(0, 150), null, (b8 = !b8));
         });
+        y += 3;
+      }
+
+      if (r.arroz) {
+        seccion('9. VERTICAL ARROZ PRO (LAMINA SATELITAL, BOMBEO Y CASCARA)');
+        var rz = r.arroz;
+        var lamPdf = rz.ultimoSat && rz.ultimoSat.lamina;
+        var ecPdf = typeof window.arrozCalcEconomiaData === 'function' ? window.arrozCalcEconomiaData(rz) : null;
+        fila('Cultivar / Tecnologia', (rz.cultivarId || 'Arroz') + ' · ' + (rz.tecnologia || '—') + ' · Siembra: ' + (rz.fechaSiembra || '—'), null, false);
+        if (lamPdf) {
+          fila('Lamina Sentinel-2 (MNDWI real)', lamPdf.pctInundado + '% inundado · ' + lamPdf.pctSeco + '% seco · MNDWI ' + Number(rz.ultimoSat.mndwi || 0).toFixed(2), lamPdf.pctInundado >= 70 ? VERDE : AMBAR, true);
+        }
+        if (ecPdf) {
+          fila('Economia Arroz Cascara', ecPdf.rindeKg + ' kg/ha (' + (rz.enteroPct || 58) + '% entero) · Bombeo USD ' + (rz.costoBombeo || 0) + '/ha · Margen USD ' + ecPdf.margenHa + '/ha', ecPdf.margenHa >= 0 ? VERDE : ROJO, false);
+        }
         y += 3;
       }
 

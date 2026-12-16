@@ -69,6 +69,7 @@
         { mod: 'cosecha',          emoji: '🌾', titulo: 'Cosecha',                  desc: 'Estimación de rendimiento y logística de cosecha' },
         { mod: 'bitacora',         emoji: '📓', titulo: 'Bitácora de labores',       desc: 'Registro cronológico de todas las labores del lote' },
         { mod: 'huella-carbono',   emoji: '🌍', titulo: 'Huella de carbono',         desc: 'Cálculo de emisiones CO₂ del lote en la campaña' },
+        { mod: 'arroz',            emoji: '💧', titulo: 'Arroz Pro · Lámina & Bombeo', desc: 'MNDWI Sentinel-2 real, focos secos GPS, frío R2–R4, Pyricularia y economía cáscara' },
       ]
     }
   };
@@ -1330,6 +1331,14 @@
       var _dMon   = diasDesdeIso(_fchMon);
       var _esPreMon = !(_srMon && _srMon.fecha) && (_dMon !== null && _dMon < 0);
 
+      if (modKey === 'arroz') {
+        var rz = _dSec.arroz;
+        if (rz && rz.ultimoSat && rz.ultimoSat.lamina) {
+          var pIn = rz.ultimoSat.lamina.pctInundado;
+          return { txt: '💧 ' + pIn + '% inundado', tone: pIn >= 70 ? 'ok' : pIn >= 40 ? 'warn' : 'bad' };
+        }
+        return /arroz/i.test(String(_dSec.cultivo || '')) ? { txt: '💧 Cabina Arroz activa', tone: 'info' } : null;
+      }
       if (modKey === 'pulverizacion') {
         var pvC = lote && lote._climaPulvLive;
         if (pvC && pvC.label) {

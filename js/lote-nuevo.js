@@ -79,6 +79,7 @@
       '<option value="Cebada">🌾 Cebada</option>',
       '<option value="Colza">🟡 Colza</option>',
       '<option value="Sorgo">🌾 Sorgo</option>',
+      '<option value="Arroz">💧 Arroz (Inundación · Pro)</option>',
     ].join('');
 
     return [

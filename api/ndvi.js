@@ -525,7 +525,16 @@ function ndreRgb(value) {
   return [196, 52, 39];
 }
 
+function mndwiRgb(value) {
+  if (value > 0.30) return [0, 148, 214];
+  if (value > 0.10) return [56, 198, 228];
+  if (value > -0.05) return [92, 184, 128];
+  if (value > -0.20) return [245, 190, 72];
+  return [220, 68, 55];
+}
+
 function indexRgb(indexType, value) {
+  if (indexType === 'mndwi') return mndwiRgb(value);
   if (indexType === 'ndmi') return ndmiRgb(value);
   if (indexType === 'ndre') return ndreRgb(value);
   return ndviRgb(value);
@@ -533,6 +542,7 @@ function indexRgb(indexType, value) {
 
 function normalizeIndexType(raw) {
   const s = String(raw || 'ndvi').toLowerCase().trim();
+  if (s === 'mndwi' || s === 'arroz' || s === 'lamina') return 'mndwi';
   if (s === 'ndmi' || s === 'ndwi') return 'ndmi';
   if (s === 'ndre') return 'ndre';
   return 'ndvi';
@@ -608,26 +618,31 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
   const redAsset = item.assets && item.assets.red;
   const nirAsset = item.assets && item.assets.nir;
   const sclAsset = item.assets && item.assets.scl;
+  const greenAsset = item.assets && (item.assets.green || item.assets.B03);
   const swirAsset = item.assets && (item.assets.swir16 || item.assets.B11);
   const reAsset = item.assets && (item.assets.rededge1 || item.assets.B05);
   if (!redAsset || !nirAsset || !sclAsset) throw new Error('Escena Sentinel sin bandas red/nir/SCL');
   const epsg = epsgFromItem(item);
   const project = proj4('EPSG:4326', utmDefinition(epsg));
   const rings = projectedRings(geometry, project);
+  const needSwir = (includeImage || indexType === 'mndwi' || indexType === 'ndmi') && !!swirAsset;
+  const needGreen = indexType === 'mndwi' && !!greenAsset;
 
-  const [redTiff, nirTiff, sclTiff, swirTiff, reTiff] = await Promise.all([
+  const [redTiff, nirTiff, sclTiff, swirTiff, reTiff, greenTiff] = await Promise.all([
     fromUrl(redAsset.href),
     fromUrl(nirAsset.href),
     fromUrl(sclAsset.href),
-    includeImage && swirAsset ? fromUrl(swirAsset.href).catch(() => null) : Promise.resolve(null),
+    needSwir ? fromUrl(swirAsset.href).catch(() => null) : Promise.resolve(null),
     includeImage && reAsset ? fromUrl(reAsset.href).catch(() => null) : Promise.resolve(null),
+    needGreen ? fromUrl(greenAsset.href).catch(() => null) : Promise.resolve(null),
   ]);
-  const [redImage, nirImage, sclImage, swirImage, reImage] = await Promise.all([
+  const [redImage, nirImage, sclImage, swirImage, reImage, greenImage] = await Promise.all([
     redTiff.getImage(),
     nirTiff.getImage(),
     sclTiff.getImage(),
     swirTiff ? swirTiff.getImage().catch(() => null) : Promise.resolve(null),
     reTiff ? reTiff.getImage().catch(() => null) : Promise.resolve(null),
+    greenTiff ? greenTiff.getImage().catch(() => null) : Promise.resolve(null),
   ]);
   const redTransform = assetTransform(redAsset);
   const sclTransform = assetTransform(sclAsset);
@@ -637,12 +652,13 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
   const sclWindow = pixelWindow(rings, sclTransform, sclImage.getWidth(), sclImage.getHeight());
   const swirWindow = swirImage && swirTransform ? pixelWindow(rings, swirTransform, swirImage.getWidth(), swirImage.getHeight()) : null;
   const reWindow = reImage && reTransform ? pixelWindow(rings, reTransform, reImage.getWidth(), reImage.getHeight()) : null;
-  const [redRaster, nirRaster, sclRaster, swirRaster, reRaster] = await Promise.all([
+  const [redRaster, nirRaster, sclRaster, swirRaster, reRaster, greenRaster] = await Promise.all([
     redImage.readRasters({ window: redWindow, interleave: true }),
     nirImage.readRasters({ window: redWindow, interleave: true }),
     sclImage.readRasters({ window: sclWindow, interleave: true }),
     swirImage && swirWindow ? swirImage.readRasters({ window: swirWindow, interleave: true }).catch(() => null) : Promise.resolve(null),
     reImage && reWindow ? reImage.readRasters({ window: reWindow, interleave: true }).catch(() => null) : Promise.resolve(null),
+    greenImage ? greenImage.readRasters({ window: redWindow, interleave: true }).catch(() => null) : Promise.resolve(null),
   ]);
 
   const width = redWindow[2] - redWindow[0];
@@ -655,6 +671,10 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
   const values = [];
   const ndmiValues = [];
   const ndreValues = [];
+  const mndwiValues = [];
+  let aguaLibreCount = 0;
+  let inundadoCount = 0;
+  let secoCount = 0;
   const samples = [];
   let insideCount = 0;
   let cloudCount = 0;
@@ -687,14 +707,26 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
       values.push(value);
 
       let ndmiVal = null;
+      let mndwiVal = null;
       if (swirRaster && swirTransform && swirWindow) {
         const sx = Math.floor((projected[0] - swirTransform.originX) / swirTransform.pixelX) - swirWindow[0];
         const sy = Math.floor((projected[1] - swirTransform.originY) / swirTransform.pixelY) - swirWindow[1];
         if (sx >= 0 && sy >= 0 && sx < swirWidth && sy < swirHeight) {
           const rawSwir = swirRaster[sy * swirWidth + sx];
           if (rawSwir) {
-            ndmiVal = computeIndexValue(nir, reflectance(rawSwir, swirAsset));
+            const swirRefl = reflectance(rawSwir, swirAsset);
+            ndmiVal = computeIndexValue(nir, swirRefl);
             if (ndmiVal != null) ndmiValues.push(ndmiVal);
+            if (greenRaster && greenRaster[pixelIndex]) {
+              const greenRefl = reflectance(greenRaster[pixelIndex], greenAsset);
+              mndwiVal = computeIndexValue(greenRefl, swirRefl);
+              if (mndwiVal != null) {
+                mndwiValues.push(mndwiVal);
+                if (mndwiVal >= 0.05) aguaLibreCount += 1;
+                if (mndwiVal >= 0.05 || (ndmiVal != null && ndmiVal >= 0.25 && value >= 0.35)) inundadoCount += 1;
+                if (mndwiVal < -0.10 && (ndmiVal == null || ndmiVal < 0.15)) secoCount += 1;
+              }
+            }
           }
         }
       }
@@ -721,10 +753,12 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
         };
         if (ndmiVal != null) sObj.ndmi = Number(ndmiVal.toFixed(5));
         if (ndreVal != null) sObj.ndre = Number(ndreVal.toFixed(5));
+        if (mndwiVal != null) sObj.mndwi = Number(mndwiVal.toFixed(5));
         samples.push(sObj);
       }
       if (png) {
-        const activeVal = indexType === 'ndmi' ? (ndmiVal != null ? ndmiVal : value)
+        const activeVal = indexType === 'mndwi' ? (mndwiVal != null ? mndwiVal : (ndmiVal != null ? ndmiVal : value))
+          : indexType === 'ndmi' ? (ndmiVal != null ? ndmiVal : value)
           : indexType === 'ndre' ? (ndreVal != null ? ndreVal : value)
           : value;
         const color = indexRgb(indexType, activeVal);
@@ -740,8 +774,18 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
   const stats = summarizeValues(values);
   const ndmiStats = ndmiValues.length >= 10 ? summarizeValues(ndmiValues) : null;
   const ndreStats = ndreValues.length >= 10 ? summarizeValues(ndreValues) : null;
-  const activeKey = indexType === 'ndmi' && ndmiStats ? 'ndmi' : (indexType === 'ndre' && ndreStats ? 'ndre' : 'ndvi');
-  const activeStats = activeKey === 'ndmi' ? ndmiStats : (activeKey === 'ndre' ? ndreStats : stats);
+  const mndwiStats = mndwiValues.length >= 10 ? summarizeValues(mndwiValues) : null;
+  const lamina = mndwiValues.length >= 10 ? {
+    pctAguaLibre: Number(((aguaLibreCount / mndwiValues.length) * 100).toFixed(1)),
+    pctInundado: Number(((inundadoCount / mndwiValues.length) * 100).toFixed(1)),
+    pctSeco: Number(((secoCount / mndwiValues.length) * 100).toFixed(1)),
+    pixelesAnalizados: mndwiValues.length,
+  } : null;
+  const activeKey = indexType === 'mndwi' && mndwiStats ? 'mndwi'
+    : (indexType === 'ndmi' && ndmiStats ? 'ndmi'
+      : (indexType === 'ndre' && ndreStats ? 'ndre' : 'ndvi'));
+  const activeStats = activeKey === 'mndwi' ? mndwiStats
+    : (activeKey === 'ndmi' ? ndmiStats : (activeKey === 'ndre' ? ndreStats : stats));
   const focos = includeImage ? detectHotspots(samples, activeStats, activeKey, 3) : [];
   const coverage = insideCount ? values.length / insideCount * 100 : 0;
   const clouds = insideCount ? cloudCount / insideCount * 100 : null;
@@ -750,6 +794,8 @@ async function readEarthSearchScene(item, geometry, includeImage, indexType = 'n
     stats,
     ndmiStats,
     ndreStats,
+    mndwiStats,
+    lamina,
     focos,
     indiceActivo: activeKey,
     coverage,
@@ -776,7 +822,9 @@ async function analyzeEarthSearch(geometry, indexType = 'ndvi') {
   const items = await searchEarthScenes(geometry);
   if (!items.length) throw new Error('Earth Search no encontro escenas Sentinel-2 recientes');
   const readings = [];
-  for (let i = 0; i < Math.min(items.length, 5) && readings.length < 2; i += 1) {
+  const maxReadings = indexType === 'mndwi' ? 4 : 2;
+  const maxScan = indexType === 'mndwi' ? 7 : 5;
+  for (let i = 0; i < Math.min(items.length, maxScan) && readings.length < maxReadings; i += 1) {
     try {
       const reading = await readEarthSearchScene(items[i], geometry, readings.length === 0, indexType);
       if (reading.coverage >= 55) readings.push(reading);
@@ -787,11 +835,13 @@ async function analyzeEarthSearch(geometry, indexType = 'ndvi') {
   if (!readings.length) throw new Error('Earth Search no encontro una escena con cobertura util');
   const latest = readings[0];
   const previous = readings.length > 1 ? readings[1] : null;
-  const prodLabel = latest.indiceActivo === 'ndmi'
-    ? 'Sentinel-2 L2A · NDMI humedad canopeo'
-    : latest.indiceActivo === 'ndre'
-      ? 'Sentinel-2 L2A · NDRE clorofila/N'
-      : 'Sentinel-2 L2A · NDVI observado';
+  const prodLabel = latest.indiceActivo === 'mndwi'
+    ? 'Sentinel-2 L2A · MNDWI lámina de agua (B03/B11)'
+    : latest.indiceActivo === 'ndmi'
+      ? 'Sentinel-2 L2A · NDMI humedad canopeo'
+      : latest.indiceActivo === 'ndre'
+        ? 'Sentinel-2 L2A · NDRE clorofila/N'
+        : 'Sentinel-2 L2A · NDVI observado';
   return {
     ok: true,
     proveedor: 'Earth Search · AWS Open Data',
@@ -809,16 +859,22 @@ async function analyzeEarthSearch(geometry, indexType = 'ndvi') {
       delta: previous ? latest.stats.mean - previous.stats.mean : null,
       ndmi: latest.ndmiStats ? latest.ndmiStats.mean : null,
       ndre: latest.ndreStats ? latest.ndreStats.mean : null,
+      mndwi: latest.mndwiStats ? latest.mndwiStats.mean : null,
       indices: {
         ndvi: latest.stats,
         ndmi: latest.ndmiStats,
         ndre: latest.ndreStats,
+        mndwi: latest.mndwiStats,
       },
     },
+    lamina: latest.lamina || null,
     focos: latest.focos || [],
     historial: readings.slice().reverse().map((reading) => ({
       fecha: reading.fecha,
       mean: reading.stats.mean,
+      mndwi: reading.mndwiStats ? reading.mndwiStats.mean : null,
+      ndmi: reading.ndmiStats ? reading.ndmiStats.mean : null,
+      pctInundado: reading.lamina ? reading.lamina.pctInundado : null,
       nubesPct: reading.clouds,
       coberturaPct: reading.coverage,
       satelite: reading.satelite,

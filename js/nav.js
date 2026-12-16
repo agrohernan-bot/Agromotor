@@ -658,6 +658,10 @@ function _activarModulo(mod) {
   if (mod === 'hist-campanas') {
     if (typeof window.histCampanasRender === 'function') window.histCampanasRender();
   }
+  if (mod === 'arroz') {
+    if (typeof window.arrozInit === 'function') window.arrozInit();
+    if (typeof window.amActualizarBadgesLote === 'function') window.amActualizarBadgesLote();
+  }
   if (mod === 'fen-plan' || mod === 'fen-seg') {
     var activarFenologia = function() {
     // Sincronizar coordenadas del lote

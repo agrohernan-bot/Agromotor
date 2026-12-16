@@ -157,6 +157,12 @@ function iaConstruirContexto() {
       const hc = ld.huellaCarbono;
       ctx.push(`HUELLA DE CARBONO (IPCC 2019/AR6 · ${hc.cultivo || ''}):\n  - Bruta auditable: ${hc.brutaTon} kg CO₂-eq/t · Balance Neto c/suelo: ${hc.netaTon} kg CO₂-eq/t · ISCC/2BSvs: ${hc.aptoIscc ? 'APTO' : 'Sobre umbral'} · Secuestro lote: ${hc.secuestroLoteT} t/año (~USD ${hc.bonoLoteUSD})`);
     }
+    if (ld.arroz && typeof ld.arroz === 'object') {
+      const rz = ld.arroz;
+      const lam = rz.ultimoSat && rz.ultimoSat.lamina;
+      const lamTxt = lam ? `${lam.pctInundado}% inundado · ${lam.pctSeco}% seco · MNDWI ${Number(rz.ultimoSat.mndwi || 0).toFixed(2)}` : 'Sin escena satelital cargada';
+      ctx.push(`ARROZ PRO (INTA Concepción del Uruguay · ${rz.cultivarId || ''} · ${rz.tecnologia || ''}):\n  - Siembra: ${rz.fechaSiembra || '—'} · Lámina Sentinel-2: ${lamTxt}\n  - Bombeo estimado: USD ${rz.costoBombeo ?? '—'}/ha · Rinde cáscara: ${rz.rindeKgHa ?? '—'} kg/ha (${rz.enteroPct ?? '—'}% entero)`);
+    }
     if (ld.ultimaCosecha) {
       const uc = ld.ultimaCosecha;
       const ex = uc.extraccionNpk || {};
