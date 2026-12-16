@@ -3938,3 +3938,23 @@ test('Blindaje Agronomico P0.4 + P0.5 + P1.2: sin contaminacion entre lotes, vig
   assert.match(dashSrc, /Revisar alertas de enfermedades/);
   assert.doesNotMatch(dashSrc, /if \(alerts\.length > 0\) actions\.push\(\{ p:'alta', mod:'alerta-sanitaria'/);
 });
+
+
+test('Arranque sin pestaneos y Onboarding v2.1 (v305): anti-FOUC, SW controllerchange seguro, renderPanel idempotente y CTA primer lote', () => {
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  const onbSrc = fs.readFileSync(path.join(ROOT, 'js/onboarding.js'), 'utf8');
+
+  assert.match(appHtml, /<body class="dl-modo-nuevo">/);
+  assert.match(appHtml, /id="am-promo-banner" style="display:none;/);
+  assert.match(appHtml, /const _amHadController = !!navigator\.serviceWorker\.controller/);
+  assert.match(appHtml, /if \(!_amHadController \|\| _amReloading\) return;/);
+
+  assert.match(dlSrc, /_dlLastRenderKey/);
+  assert.match(dlSrc, /_dlLastRenderHtml/);
+  assert.match(dlSrc, /_dlRenderGen/);
+
+  assert.match(onbSrc, /chips:\s*\[/);
+  assert.match(onbSrc, /amOnbCrearPrimerLote/);
+  assert.match(onbSrc, /Cargar mi primer lote/);
+});

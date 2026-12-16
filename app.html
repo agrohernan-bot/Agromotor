@@ -49,11 +49,16 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1E4D2B">
+  <meta name="theme-color" content="#09150E">
+  <style>
+    /* Critical anti-FOUC: evita pestañeo claro y salto del sidebar antes de cargar CSS/JS */
+    html, body.dl-modo-nuevo { background: #09150E; color: #F5F0E6; }
+    body.dl-modo-nuevo .module-nav { display: none; }
+  </style>
 
   <!-- Analytics: ver instrucciones en index.html (landing) · usar mismo token -->
 </head>
-<body>
+<body class="dl-modo-nuevo">
 
 <script>
   // Triple clic oculto sobre el logo: refresh limpio para pruebas.
@@ -106,7 +111,7 @@
 </header>
 
 <!-- ══ PROPUESTA PROFESIONAL ══ -->
-<div id="am-promo-banner" style="background: linear-gradient(90deg, #1E4D2B, #6DBF82); color: white; text-align: center; font-size: 0.8rem; padding: 0.4rem; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+<div id="am-promo-banner" style="display:none; background: linear-gradient(90deg, #1E4D2B, #6DBF82); color: white; text-align: center; font-size: 0.8rem; padding: 0.4rem; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
   🌾 Probá AgroMotor Profesional durante <strong>14 días sin cargo</strong> · 20 lotes · 30 consultas IA/mes (10 en prueba)
 </div>
 
@@ -6073,7 +6078,7 @@ function _fsRender(res, diasTranscurridos) {
 <!-- ══ CAPA 1: CORE — primero siempre ══ -->
 <script src="js/store.js?v=85"></script>
 <script src="js/core.js?v=91"></script>
-<script src="js/config.js?v=303"></script>
+<script src="js/config.js?v=304"></script>
 <script src="js/weather-client.js?v=1"></script>
 <script src="js/login.js?v=91"></script>
 <script src="js/cache.js?v=109"></script>
@@ -6224,8 +6229,10 @@ if ('serviceWorker' in navigator) {
     return true;
   }
 
+  const _amHadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (_amReloading) return;
+    // Evita doble recarga visual en Ctrl+F5 o primera visita cuando aún no había controller previo
+    if (!_amHadController || _amReloading) return;
     _amReloading = true;
     window.location.reload();
   });

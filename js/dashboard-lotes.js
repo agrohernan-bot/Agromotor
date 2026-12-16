@@ -408,6 +408,10 @@
   }
 
   // ── RENDER PANEL RAÍZ ─────────────────────────────────
+  var _dlLastRenderKey = '';
+  var _dlLastRenderHtml = '';
+  var _dlRenderGen = 0;
+
   function renderPanel() {
     var panel = document.getElementById('mod-lotes');
     if (!panel) return;
@@ -418,26 +422,51 @@
       });
     }
 
-    _destroyMiniMaps();
+    var nextKey = '';
+    var nextHtml = '';
     if (_seccionAbierta && _loteAbierto) {
-      panel.innerHTML = renderSeccion(_loteAbierto, _seccionAbierta);
+      nextKey = 'sec:' + _loteAbierto + ':' + _seccionAbierta;
+      nextHtml = renderSeccion(_loteAbierto, _seccionAbierta);
+    } else if (_loteAbierto) {
+      nextKey = 'hub:' + _loteAbierto;
+      nextHtml = renderHub(_loteAbierto);
+    } else {
+      nextKey = 'cards';
+      nextHtml = renderCards();
+    }
+
+    // Evita pestañeos y destrucción de mini-mapas cuando varias llamadas de arranque
+    // (cache local, auth, ENSO, sync) producen exactamente el mismo HTML.
+    if (nextKey === _dlLastRenderKey && nextHtml === _dlLastRenderHtml && panel.innerHTML) {
+      return;
+    }
+    _dlLastRenderKey = nextKey;
+    _dlLastRenderHtml = nextHtml;
+    var gen = ++_dlRenderGen;
+
+    _destroyMiniMaps();
+    panel.innerHTML = nextHtml;
+
+    if (_seccionAbierta && _loteAbierto) {
       if (_seccionAbierta === 'monitoreo') {
         var _loteMon = _loteAbierto;
         setTimeout(function() {
+          if (gen !== _dlRenderGen) return;
           _fetchHubData(_loteMon);
         }, 50);
       }
     } else if (_loteAbierto) {
-      panel.innerHTML = renderHub(_loteAbierto);
       var _loteHub = _loteAbierto;
       setTimeout(function() {
+        if (gen !== _dlRenderGen) return;
         _fetchLugar(_loteHub);
       }, 50);
     } else {
-      panel.innerHTML = renderCards();
       var lotes = _agruparLotesDuplicados(window.AM_LOTES || []);
       setTimeout(function() {
+        if (gen !== _dlRenderGen) return;
         _prefetchHydricAutomationBatch(lotes).finally(function() {
+          if (gen !== _dlRenderGen) return;
           _initMiniMaps(lotes);
           _fetchClimaCards(lotes);
           _fetchSueloCards(lotes);
