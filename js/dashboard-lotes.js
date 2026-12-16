@@ -1417,12 +1417,24 @@
       return null;
     }
 
-    // Grid de módulos
+    // Grid de módulos (en lotes de Arroz, Arroz Pro sube primero y destacado!)
+    var _esArrozSec = /arroz/i.test(String((_dSec && _dSec.cultivo) || ''));
+    var modList = sec.modulos.slice();
+    if (secKey === 'monitoreo' && _esArrozSec) {
+      modList.sort(function (a, b) {
+        if (a.mod === 'arroz') return -1;
+        if (b.mod === 'arroz') return 1;
+        return 0;
+      });
+    }
     html += '<div class="dl-modulos-grid">';
-    sec.modulos.forEach(function (m) {
+    modList.forEach(function (m) {
       if (secKey === 'monitoreo' && m.mod === 'fen-seg') return;
       var st = _estadoModuloCard(m.mod);
-      html += '<div class="dl-modulo-card' + (st ? ' has-status is-' + st.tone : '') + '" id="dl-mod-card-' + esc(m.mod) + '" onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
+      var arrozHeroStyle = (m.mod === 'arroz' && _esArrozSec)
+        ? ' style="border-color:rgba(72,202,228,.6);background:linear-gradient(155deg,rgba(12,40,56,.92),rgba(10,25,35,.96));box-shadow:0 6px 24px rgba(0,180,216,.16)"'
+        : '';
+      html += '<div class="dl-modulo-card' + (st ? ' has-status is-' + st.tone : '') + '" id="dl-mod-card-' + esc(m.mod) + '"' + arrozHeroStyle + ' onclick="window.dlAbrirModulo(\'' + m.mod + '\',\'' + esc(loteId) + '\')">';
       html +=   '<div class="dl-mod-emoji">' + m.emoji + '</div>';
       html +=   '<div class="dl-mod-cuerpo">';
       html +=     '<div class="dl-mod-titulo">' + m.titulo + '</div>';
@@ -1734,9 +1746,26 @@
       html += '</div>';
     }
 
-    // Estado actual: primero se identifica claramente el dato guardado y luego
-    // se reemplaza por el perfil actual de Open-Meteo + umbrales del lote.
-    if (tieneCoords || pctAgua >= 0) {
+    // Estado hídrico: en lotes de Arroz se evalúa LÁMINA DE INUNDACIÓN (no secano)
+    var _esLoteArrozMon = /arroz/i.test(String(d.cultivo || ''));
+    if (_esLoteArrozMon) {
+      var rzMon = d.arroz || {};
+      var lamMon = rzMon.ultimoSat && rzMon.ultimoSat.lamina;
+      var pInMon = lamMon ? lamMon.pctInundado : null;
+      var colArz = pInMon == null ? '#48CAE4' : pInMon >= 70 ? '#48CAE4' : pInMon >= 42 ? '#F7B955' : '#F67B7B';
+      html += '<div class="dlw-card" id="dlw-hidrico-' + esc(lote.id) + '" style="border-color:rgba(72,202,228,.4)">';
+      html +=   '<div class="dlw-card-titulo" style="color:#90E0EF">💧 Lámina de agua arrocera · Riego por inundación</div>';
+      if (pInMon != null) {
+        html += '<div class="dlw-valor" style="color:' + colArz + '">' + pInMon + '% del lote inundado</div>';
+        html += '<div class="dlw-barra-wrap"><div class="dlw-barra-label"><span>MNDWI ' + Number(rzMon.ultimoSat.mndwi || 0).toFixed(2) + ' · Seco ' + lamMon.pctSeco + '%</span><span style="color:' + colArz + '">' + pInMon + '%</span></div><div class="dlw-barra"><div class="dlw-barra-fill" style="width:' + Math.min(100, pInMon) + '%;background:' + colArz + '"></div></div></div>';
+        html += '<div class="dlw-meta">Escena Sentinel-2 real: ' + esc(String(rzMon.ultimoSat.fechaEscena || '').slice(0, 10)) + ' · El arroz regado no usa balance de secano.</div>';
+      } else {
+        html += '<div class="dlw-valor" style="color:#48CAE4">Riego por inundación</div>';
+        html += '<div class="dlw-meta">El balance hídrico de secano no aplica a arrozales inundados. Analizá la lámina real con Sentinel-2 (MNDWI/NDMI) y el bombeo en Arroz Pro.</div>';
+      }
+      html +=   '<button type="button" onclick="window.dlAbrirModulo(\'arroz\',\'' + esc(lote.id) + '\')" style="margin-top:.75rem;width:100%;padding:.55rem .85rem;border-radius:10px;border:none;background:linear-gradient(135deg,#0086B3,#00B4D8);color:#041520;font-weight:800;font-size:.8rem;cursor:pointer;font-family:inherit">💧 Abrir Arroz Pro (Lámina MNDWI & Bombeo) →</button>';
+      html += '</div>';
+    } else if (tieneCoords || pctAgua >= 0) {
       html += '<div class="dlw-card" id="dlw-hidrico-' + esc(lote.id) + '">';
       html +=   '<div class="dlw-card-titulo">💧 Estado hídrico actual</div>';
       if (pctAgua >= 0) {
@@ -1854,6 +1883,8 @@
     var el = document.getElementById('dlw-hidrico-' + loteId);
     if (!el || !perfil || perfil.pct == null) return;
     var loteW = getLote(loteId);
+    // Nunca pisar el widget de lámina arrocera con el balance hídrico de secano
+    if (loteW && loteW.data && /arroz/i.test(String(loteW.data.cultivo || ''))) return;
     var ckW = (loteW && loteW.data && loteW.data.calcKeys) || {};
     var bhMmW = parseFloat(ckW['am_hidrico_agua_actual_mm']);
     var bhCcW = parseFloat(ckW['am_hidrico_cap_max_mm']);

@@ -4082,4 +4082,11 @@ test('Integracion Arroz Pro + MNDWI real en api/ndvi.js + Plan Equipos y Empresa
   assert.match(lnvSrc, /value="Arroz"/);
   assert.match(iaSrc, /ARROZ PRO/);
   assert.match(pdfSrc, /VERTICAL ARROZ PRO/);
+
+  const loginSrc = fs.readFileSync(path.join(ROOT, 'js/login.js'), 'utf8');
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard-lotes.js'), 'utf8');
+  assert.match(loginSrc, /'arroz'/, 'arroz debe estar habilitado en AM_PLANES');
+  assert.match(loginSrc, /AM_SESION\.rol === 'admin'\) return true/);
+  assert.match(dlSrc, /Lámina de agua arrocera · Riego por inundación/);
+  assert.match(dlSrc, /if \(a\.mod === 'arroz'\) return -1/);
 });

@@ -29,16 +29,16 @@ const AM_PLANES = {
     modulos: [
       'siembra','suelo','decision','economia','nutricion',
       'maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar',
-      'seguimiento','plagas','pulverizacion',
-      'lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas'
+      'seguimiento','plagas','pulverizacion','arroz',
+      'lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas','arroz'
     ],
     color: '#3A7A4A',
     icon: '🌾',
     desc: 'Para asesores · 20 lotes base · lotes extra USD 1/mes c/u · Todo el motor agronómico'
   },
   // Alias legacy para usuarios con plan pro/empresa — redirigen a asesor en UI
-  pro:     { nombre: 'Profesional', precio: 'USD 35/mes', lotes: 20, iaCallsMes: 30, modulos: ['lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas'], color: '#3A7A4A', icon: '🌾', desc: '' },
-  empresa: { nombre: 'Profesional', precio: 'USD 35/mes', lotes: 20, iaCallsMes: 30, modulos: ['lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas'], color: '#3A7A4A', icon: '🌾', desc: '' }
+  pro:     { nombre: 'Profesional', precio: 'USD 35/mes', lotes: 20, iaCallsMes: 30, modulos: ['lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas','arroz'], color: '#3A7A4A', icon: '🌾', desc: '' },
+  empresa: { nombre: 'Profesional', precio: 'USD 35/mes', lotes: 20, iaCallsMes: 30, modulos: ['lotes','dashboard','siembra','suelo','decision','economia','nutricion','maquinaria','hidrico','cultivares','asistente','mapa','donde-comprar','seguimiento','plagas','pulverizacion','cosecha','alerta-sanitaria','siembra-variable','rotacion','fen-plan','fen-seg','malezas','bitacora','huella-carbono','hist-campanas','arroz'], color: '#3A7A4A', icon: '🌾', desc: '' }
 };
 
 // ── FECHA FIN DE PROMOCIÓN ────────────────────────────
@@ -165,6 +165,7 @@ function amTieneAcceso(modulo) {
   }
 
   if (!AM_SESION) return false;
+  if (AM_SESION.rol === 'admin') return true;
 
   const plan = AM_PLANES[AM_SESION.plan];
   if (!plan?.modulos?.includes(modulo)) return false;
