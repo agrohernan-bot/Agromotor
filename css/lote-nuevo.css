@@ -90,22 +90,43 @@
 .lnv-req  { color: #D4522A; }
 .lnv-opt  { color: rgba(237,224,196,.25); font-weight: 400; text-transform: none; letter-spacing: 0; }
 
+.lnv-box input.lnv-input,
+.lnv-box select.lnv-select,
+.lnv-box input[type="text"],
+.lnv-box input[type="number"],
+.lnv-box input[type="date"],
+.lnv-box select,
 .lnv-input,
 .lnv-select {
-  background: rgba(255,255,255,.04);
-  border: 1px solid rgba(237,224,196,.12);
+  background-color: #132619 !important;
+  border: 1px solid rgba(109,191,130,.28) !important;
   border-radius: 8px;
-  color: rgba(237,224,196,.9);
+  color: #F5F0E6 !important;
   font-family: inherit;
   font-size: .88rem;
   padding: .55rem .75rem;
   outline: none;
-  transition: border-color .15s;
+  transition: border-color .15s, box-shadow .15s;
   width: 100%;
+  box-sizing: border-box;
 }
-.lnv-input::placeholder { color: rgba(237,224,196,.25); }
-.lnv-input:focus, .lnv-select:focus { border-color: rgba(109,191,130,.4); }
-.lnv-select option { background: #1A2A20; }
+.lnv-box select.lnv-select,
+.lnv-box select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23A8E6BB' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+  padding-right: 2.2rem !important;
+}
+.lnv-box input::placeholder,
+.lnv-input::placeholder { color: rgba(237,224,196,.48) !important; }
+.lnv-box input:focus,
+.lnv-box select:focus,
+.lnv-input:focus, .lnv-select:focus {
+  border-color: #6DBF82 !important;
+  box-shadow: 0 0 0 3px rgba(109,191,130,.18) !important;
+}
+.lnv-box select option,
+.lnv-select option { background: #102217 !important; color: #F5F0E6 !important; }
 
 /* ── Mapa ─────────────────────────────────────────────── */
 .lnv-mapa-header {

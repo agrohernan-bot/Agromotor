@@ -10892,3 +10892,41 @@ body.dl-en-modulo :is(#mod-fen-plan, #mod-fen-seg) canvas {
   font-family: inherit;
 }
 .am-al-empty { padding: 1.4rem; text-align: center; color: #A6F2BF; font-size: .86rem; background: rgba(42, 122, 74, .12); border-radius: 10px; }
+
+
+/* ── VERTICAL ARROZ PRO — Contraste Dark Executive + Aqua ────────────────── */
+#mod-arroz .card {
+  background: linear-gradient(155deg, rgba(14, 34, 44, .92), rgba(10, 23, 30, .96)) !important;
+  border: 1px solid rgba(72, 202, 228, .24) !important;
+  color: #F5F0E6 !important;
+}
+#mod-arroz .card-title { color: #F7D888 !important; }
+#mod-arroz .fg label { color: #90E0EF !important; }
+#mod-arroz input[type="text"],
+#mod-arroz input[type="number"],
+#mod-arroz input[type="date"],
+#mod-arroz select,
+#mod-arroz textarea {
+  background-color: #091821 !important;
+  color: #F5F0E6 !important;
+  border: 1px solid rgba(72, 202, 228, .32) !important;
+  border-radius: 8px;
+}
+#mod-arroz select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2390E0EF' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+  padding-right: 2.2rem !important;
+}
+#mod-arroz select option { background: #0B1D27 !important; color: #F5F0E6 !important; }
+#mod-arroz input:focus,
+#mod-arroz select:focus {
+  border-color: #48CAE4 !important;
+  box-shadow: 0 0 0 3px rgba(72, 202, 228, .18) !important;
+}
+#mod-arroz .kpi {
+  background: rgba(8, 22, 32, .85) !important;
+  border: 1px solid rgba(72, 202, 228, .24) !important;
+}
+#mod-arroz .kpi-l { color: rgba(144, 224, 239, .75) !important; }
+#mod-arroz .kpi-s { color: rgba(237, 224, 196, .68) !important; }
